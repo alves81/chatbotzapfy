@@ -31,7 +31,7 @@ import { Button } from "./ui/button";
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }>; roles?: AppRole[] };
 
 const operationItems: Item[] = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Instâncias", url: "/instances", icon: Smartphone },
   { title: "Contatos", url: "/contacts", icon: Users },
   { title: "Conversas", url: "/conversations", icon: MessageSquare },
