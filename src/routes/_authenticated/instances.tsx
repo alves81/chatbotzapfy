@@ -1,11 +1,352 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AppShell, PagePlaceholder } from "@/components/app-shell";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import {
+  Smartphone,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Power,
+  Trash2,
+  Loader2,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+} from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useAuth } from "@/components/auth-provider";
+import {
+  listInstances,
+  createInstance,
+  getInstanceQR,
+  refreshInstanceStatus,
+  disconnectInstance,
+  deleteInstance,
+} from "@/lib/instances.functions";
 
-export const Route = createFileRoute("/_authenticated/instances")({ component: Page });
-function Page() {
+export const Route = createFileRoute("/_authenticated/instances")({ component: InstancesPage });
+
+type InstanceRow = {
+  id: string;
+  name: string;
+  instance_name: string;
+  status: string;
+  phone_number: string | null;
+  last_activity: string | null;
+  created_at: string;
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string; icon: typeof CheckCircle2 }> = {
+    connected: { label: "Conectado", cls: "bg-success/15 text-success border-success/30", icon: CheckCircle2 },
+    connecting: { label: "Conectando", cls: "bg-warning/15 text-warning border-warning/30", icon: Clock },
+    disconnected: { label: "Desconectado", cls: "bg-muted text-muted-foreground border-border", icon: CircleAlert },
+  };
+  const cfg = map[status] ?? map.disconnected;
+  const Icon = cfg.icon;
   return (
-    <AppShell title="Instâncias">
-      <PagePlaceholder title="Instâncias do WhatsApp" description="Conecte e gerencie instâncias via Evolution API." />
+    <Badge variant="outline" className={cfg.cls}>
+      <Icon className="mr-1 h-3 w-3" /> {cfg.label}
+    </Badge>
+  );
+}
+
+function InstancesPage() {
+  const { hasAnyRole } = useAuth();
+  const canManage = hasAnyRole(["super_admin", "admin"]);
+  const qc = useQueryClient();
+  const listFn = useServerFn(listInstances);
+  const createFn = useServerFn(createInstance);
+  const qrFn = useServerFn(getInstanceQR);
+  const refreshFn = useServerFn(refreshInstanceStatus);
+  const disconnectFn = useServerFn(disconnectInstance);
+  const deleteFn = useServerFn(deleteInstance);
+
+  const { data: instances = [], isLoading } = useQuery({
+    queryKey: ["instances"],
+    queryFn: () => listFn() as Promise<InstanceRow[]>,
+  });
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrInstance, setQrInstance] = useState<InstanceRow | null>(null);
+  const [qrImage, setQrImage] = useState<string | null>(null);
+
+  const create = useMutation({
+    mutationFn: (name: string) => createFn({ data: { name } }),
+    onSuccess: (res) => {
+      toast.success("Instância criada");
+      setCreateOpen(false);
+      setNewName("");
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+      if (res.qrcode) {
+        setQrImage(res.qrcode);
+        setQrInstance(res.instance as InstanceRow);
+        setQrOpen(true);
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const openQr = useMutation({
+    mutationFn: (inst: InstanceRow) => qrFn({ data: { id: inst.id } }),
+    onSuccess: (res, inst) => {
+      setQrInstance(inst);
+      setQrImage(res.qrcode);
+      setQrOpen(true);
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const refresh = useMutation({
+    mutationFn: (id: string) => refreshFn({ data: { id } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const disconnect = useMutation({
+    mutationFn: (id: string) => disconnectFn({ data: { id } }),
+    onSuccess: () => {
+      toast.success("Instância desconectada");
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    onSuccess: () => {
+      toast.success("Instância removida");
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <AppShell
+      title="Instâncias"
+      actions={
+        canManage && (
+          <Button onClick={() => setCreateOpen(true)} size="sm">
+            <Plus className="mr-2 h-4 w-4" /> Nova instância
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">Instâncias do WhatsApp</h2>
+          <p className="text-sm text-muted-foreground">
+            Conecte números à plataforma via Evolution API.
+          </p>
+        </div>
+
+        {isLoading ? (
+          <div className="grid place-items-center py-20">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : instances.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <div className="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
+                <Smartphone className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="font-medium">Nenhuma instância ainda</p>
+                <p className="text-sm text-muted-foreground">
+                  Crie sua primeira instância para conectar um número.
+                </p>
+              </div>
+              {canManage && (
+                <Button onClick={() => setCreateOpen(true)} size="sm">
+                  <Plus className="mr-2 h-4 w-4" /> Criar instância
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {instances.map((inst) => (
+              <Card key={inst.id} className="overflow-hidden">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <CardTitle className="truncate text-base">{inst.name}</CardTitle>
+                      <CardDescription className="truncate font-mono text-[10px]">
+                        {inst.instance_name}
+                      </CardDescription>
+                    </div>
+                    <StatusBadge status={inst.status} />
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="text-xs text-muted-foreground">
+                    {inst.phone_number ? (
+                      <span className="font-medium text-foreground">{inst.phone_number}</span>
+                    ) : (
+                      "Sem número conectado"
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="default"
+                      onClick={() => openQr.mutate(inst)}
+                      disabled={openQr.isPending}
+                    >
+                      <QrCode className="mr-1.5 h-3.5 w-3.5" />
+                      {inst.status === "connected" ? "Reconectar" : "QR Code"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => refresh.mutate(inst.id)}
+                      disabled={refresh.isPending}
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} />
+                    </Button>
+                    {inst.status === "connected" && canManage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => disconnect.mutate(inst.id)}
+                        disabled={disconnect.isPending}
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {canManage && (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Remover instância?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Isso desconecta o número e remove a instância da Evolution. Esta ação não pode ser desfeita.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => remove.mutate(inst.id)}>
+                              Remover
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Create dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nova instância</DialogTitle>
+            <DialogDescription>
+              Dê um nome de identificação. O número será vinculado ao escanear o QR Code.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="inst-name">Nome</Label>
+            <Input
+              id="inst-name"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Ex: Comercial SP"
+              maxLength={60}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => create.mutate(newName)}
+              disabled={create.isPending || newName.trim().length < 2}
+            >
+              {create.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Criar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* QR dialog */}
+      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Escaneie o QR Code</DialogTitle>
+            <DialogDescription>
+              Abra WhatsApp → Aparelhos conectados → Conectar aparelho.
+              {qrInstance && <span className="block mt-1 font-medium text-foreground">{qrInstance.name}</span>}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center justify-center py-4">
+            {qrImage ? (
+              <img
+                src={qrImage.startsWith("data:") ? qrImage : `data:image/png;base64,${qrImage}`}
+                alt="QR Code"
+                className="h-64 w-64 rounded-lg border bg-white p-2"
+              />
+            ) : (
+              <div className="flex h-64 w-64 flex-col items-center justify-center gap-2 rounded-lg border bg-muted text-center text-sm text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Gerando QR Code...
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => qrInstance && openQr.mutate(qrInstance)}
+              disabled={openQr.isPending}
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${openQr.isPending ? "animate-spin" : ""}`} />
+              Atualizar
+            </Button>
+            <Button onClick={() => setQrOpen(false)}>Concluir</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
