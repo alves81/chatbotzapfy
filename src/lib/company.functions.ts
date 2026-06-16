@@ -15,7 +15,7 @@ export const getMyCompany = createServerFn({ method: "GET" })
     const { data: profile } = await context.supabase
       .from("users")
       .select("company_id, role")
-      .eq("id", context.userId)
+      .eq("id", String(context.userId))
       .maybeSingle();
     if (!profile) throw new Error("Perfil não encontrado");
     const { data, error } = await context.supabase
@@ -34,7 +34,7 @@ export const updateMyCompany = createServerFn({ method: "POST" })
     const { data: profile } = await context.supabase
       .from("users")
       .select("company_id, role")
-      .eq("id", context.userId)
+      .eq("id", String(context.userId))
       .maybeSingle();
     if (!profile) throw new Error("Perfil não encontrado");
     if (!["super_admin", "admin"].includes(profile.role))

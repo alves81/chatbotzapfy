@@ -42,7 +42,7 @@ export const createInstance = createServerFn({ method: "POST" })
     const { data: profile, error: pErr } = await context.supabase
       .from("users")
       .select("company_id, role")
-      .eq("id", context.userId)
+      .eq("id", String(context.userId))
       .maybeSingle();
     if (pErr || !profile) throw new Error("Perfil não encontrado");
     if (!["super_admin", "admin"].includes(profile.role))
@@ -152,7 +152,7 @@ export const deleteInstance = createServerFn({ method: "POST" })
     const { data: profile } = await context.supabase
       .from("users")
       .select("role")
-      .eq("id", context.userId)
+      .eq("id", String(context.userId))
       .maybeSingle();
     if (!profile || !["super_admin", "admin"].includes(profile.role))
       throw new Error("Apenas administradores podem remover instâncias");
