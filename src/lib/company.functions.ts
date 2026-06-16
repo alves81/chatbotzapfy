@@ -17,7 +17,7 @@ export const getMyCompany = createServerFn({ method: "GET" })
       .select("company_id, role")
       .eq("id", String(context.userId))
       .maybeSingle();
-    if (!profile) throw new Error("Perfil não encontrado");
+    if (!profile || !profile.company_id) throw new Error("Perfil não encontrado");
     const { data, error } = await context.supabase
       .from("companies")
       .select("id, name, cnpj, address, logo_url, plan, created_at")
@@ -36,7 +36,7 @@ export const updateMyCompany = createServerFn({ method: "POST" })
       .select("company_id, role")
       .eq("id", String(context.userId))
       .maybeSingle();
-    if (!profile) throw new Error("Perfil não encontrado");
+    if (!profile || !profile.company_id) throw new Error("Perfil não encontrado");
     if (!["super_admin", "admin"].includes(profile.role))
       throw new Error("Apenas administradores podem editar a empresa");
 

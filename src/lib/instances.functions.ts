@@ -44,7 +44,7 @@ export const createInstance = createServerFn({ method: "POST" })
       .select("company_id, role")
       .eq("id", String(context.userId))
       .maybeSingle();
-    if (pErr || !profile) throw new Error("Perfil não encontrado");
+    if (pErr || !profile || !profile.company_id) throw new Error("Perfil não encontrado");
     if (!["super_admin", "admin"].includes(profile.role))
       throw new Error("Apenas administradores podem criar instâncias");
 
