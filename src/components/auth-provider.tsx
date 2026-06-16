@@ -1,0 +1,94 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { Session, User } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+
+export type AppRole = "super_admin" | "admin" | "supervisor" | "operator";
+
+export type AppUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: AppRole;
+  company_id: string;
+  is_active: boolean;
+  avatar_url: string | null;
+};
+
+type AuthContextValue = {
+  session: Session | null;
+  user: User | null;
+  profile: AppUser | null;
+  loading: boolean;
+  signOut: () => Promise<void>;
+  hasRole: (role: AppRole) => boolean;
+  hasAnyRole: (roles: AppRole[]) => boolean;
+  refresh: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function fetchProfile(userId: string): Promise<AppUser | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .select("id, email, name, role, company_id, is_active, avatar_url")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as AppUser;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<AppUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadProfile = async (uid: string | undefined) => {
+    if (!uid) {
+      setProfile(null);
+      return;
+    }
+    const p = await fetchProfile(uid);
+    setProfile(p);
+  };
+
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      // defer fetch to avoid deadlock in callback
+      setTimeout(() => {
+        void loadProfile(s?.user.id);
+      }, 0);
+    });
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      loadProfile(data.session?.user.id).finally(() => setLoading(false));
+    });
+
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const value: AuthContextValue = {
+    session,
+    user: session?.user ?? null,
+    profile,
+    loading,
+    signOut: async () => {
+      await supabase.auth.signOut();
+      setProfile(null);
+    },
+    hasRole: (role) => profile?.role === role,
+    hasAnyRole: (roles) => !!profile && roles.includes(profile.role),
+    refresh: async () => {
+      if (session?.user.id) await loadProfile(session.user.id);
+    },
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}
