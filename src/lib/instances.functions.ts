@@ -36,7 +36,7 @@ export const createInstance = createServerFn({ method: "POST" })
   .inputValidator((input: { name: string }) => ({ name: nameSchema.parse(input.name) }))
   .handler(async ({ data, context }) => {
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = getEvolutionConfig();
+    const cfg = await getEvolutionConfig();
 
     // Get user's company
     const { data: profile, error: pErr } = await context.supabase
@@ -82,7 +82,7 @@ export const getInstanceQR = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
     const { evolution, getEvolutionConfig, mapState } = await import("@/lib/evolution.server");
-    const cfg = getEvolutionConfig();
+    const cfg = await getEvolutionConfig();
 
     const { data: inst, error } = await context.supabase
       .from("instances")
@@ -110,7 +110,7 @@ export const refreshInstanceStatus = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
     const { evolution, getEvolutionConfig, mapState } = await import("@/lib/evolution.server");
-    const cfg = getEvolutionConfig();
+    const cfg = await getEvolutionConfig();
     const { data: inst, error } = await context.supabase
       .from("instances")
       .select("id, instance_name")
@@ -131,7 +131,7 @@ export const disconnectInstance = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = getEvolutionConfig();
+    const cfg = await getEvolutionConfig();
     const { data: inst } = await context.supabase
       .from("instances")
       .select("instance_name")
@@ -148,7 +148,7 @@ export const deleteInstance = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = getEvolutionConfig();
+    const cfg = await getEvolutionConfig();
     const { data: profile } = await context.supabase
       .from("users")
       .select("role")

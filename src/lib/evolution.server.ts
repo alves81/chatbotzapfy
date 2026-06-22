@@ -1,18 +1,31 @@
 /**
  * Evolution API client — runs on the server only.
- * Reads global credentials from secrets:
- *   - EVOLUTION_API_URL
- *   - EVOLUTION_API_KEY
+ * Reads credentials from platform_settings table (set by super_admin via UI),
+ * falling back to env secrets EVOLUTION_API_URL / EVOLUTION_API_KEY.
  */
 
 export type EvolutionConfig = { url: string; apikey: string };
 
-export function getEvolutionConfig(): EvolutionConfig {
+export async function getEvolutionConfig(): Promise<EvolutionConfig> {
+  // Try DB first
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("platform_settings")
+      .select("evolution_url, evolution_api_key")
+      .eq("id", true)
+      .maybeSingle();
+    if (data?.evolution_url && data?.evolution_api_key) {
+      return { url: String(data.evolution_url).replace(/\/$/, ""), apikey: String(data.evolution_api_key) };
+    }
+  } catch {
+    // ignore and try env
+  }
   const url = process.env.EVOLUTION_API_URL;
   const apikey = process.env.EVOLUTION_API_KEY;
   if (!url || !apikey) {
     throw new Error(
-      "Evolution API não configurada. Defina os secrets EVOLUTION_API_URL e EVOLUTION_API_KEY."
+      "Evolution API não configurada. Peça ao super admin para configurar URL e API key em Configurações → Evolution."
     );
   }
   return { url: url.replace(/\/$/, ""), apikey };
@@ -85,6 +98,12 @@ export const evolution = {
   delete(cfg: EvolutionConfig, instanceName: string) {
     return call<unknown>(cfg, `/instance/delete/${encodeURIComponent(instanceName)}`, {
       method: "DELETE",
+    });
+  },
+  sendText(cfg: EvolutionConfig, instanceName: string, number: string, text: string) {
+    return call<unknown>(cfg, `/message/sendText/${encodeURIComponent(instanceName)}`, {
+      method: "POST",
+      body: JSON.stringify({ number, text }),
     });
   },
 };
