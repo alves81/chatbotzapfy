@@ -197,3 +197,105 @@ function SettingsPage() {
     </AppShell>
   );
 }
+
+function EvolutionCredentialsCard() {
+  const { hasRole } = useAuth();
+  const qc = useQueryClient();
+  const getFn = useServerFn(getPlatformSettings);
+  const updateFn = useServerFn(updatePlatformSettings);
+  const clearFn = useServerFn(clearPlatformEvolution);
+  const isSuper = hasRole("super_admin");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["platform-settings"],
+    queryFn: () => getFn() as Promise<{ evolution_url: string; evolution_api_key: string; configured: boolean; updated_at: string | null }>,
+    enabled: isSuper,
+  });
+
+  const [url, setUrl] = useState("");
+  const [key, setKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
+
+  useEffect(() => {
+    if (data) {
+      setUrl(data.evolution_url ?? "");
+      setKey(data.evolution_api_key ?? "");
+    }
+  }, [data]);
+
+  const save = useMutation({
+    mutationFn: () => updateFn({ data: { evolution_url: url.trim(), evolution_api_key: key.trim() } }),
+    onSuccess: () => {
+      toast.success("Credenciais Evolution salvas");
+      void qc.invalidateQueries({ queryKey: ["platform-settings"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const clear = useMutation({
+    mutationFn: () => clearFn(),
+    onSuccess: () => {
+      toast.success("Credenciais removidas");
+      setUrl("");
+      setKey("");
+      void qc.invalidateQueries({ queryKey: ["platform-settings"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (!isSuper) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Integração Evolution API</CardTitle>
+          <CardDescription>Apenas o super administrador pode editar as credenciais globais.</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Integração Evolution API</CardTitle>
+            <CardDescription>Credenciais globais da plataforma. Aplicam-se a todas as empresas.</CardDescription>
+          </div>
+          <Badge variant={data?.configured ? "default" : "outline"}>
+            {data?.configured ? "Configurada" : "Não configurada"}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {isLoading ? (
+          <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="evo_url">URL da API</Label>
+              <Input id="evo_url" placeholder="https://evolution.seu-host.com" value={url} onChange={(e) => setUrl(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="evo_key">API Key</Label>
+              <div className="flex gap-2">
+                <Input id="evo_key" type={showKey ? "text" : "password"} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sua-api-key" />
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowKey((v) => !v)}>{showKey ? "Ocultar" : "Mostrar"}</Button>
+              </div>
+            </div>
+            <div className="flex justify-between">
+              <Button variant="ghost" onClick={() => clear.mutate()} disabled={clear.isPending || (!url && !key)}>
+                Remover credenciais
+              </Button>
+              <Button onClick={() => save.mutate()} disabled={save.isPending || !url.trim() || !key.trim()}>
+                {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Salvar
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
