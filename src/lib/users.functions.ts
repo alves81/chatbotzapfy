@@ -29,7 +29,7 @@ export const listUsers = createServerFn({ method: "GET" })
       .from("users")
       .select("id, name, email, role, is_active, avatar_url, company_id, created_at, companies(name)")
       .order("created_at", { ascending: false });
-    if (me.role !== "super_admin") q = q.eq("company_id", me.company_id);
+    if (me.role !== "super_admin") q = q.eq("company_id", me.company_id ?? "");
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     return { users: data ?? [], me };
@@ -108,7 +108,7 @@ export const updateUser = createServerFn({ method: "POST" })
       if (data.role === "super_admin") throw new Error("Apenas super admin pode atribuir super_admin");
     }
 
-    const patch: Record<string, unknown> = {};
+    const patch: { name?: string; role?: string; is_active?: boolean } = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.role !== undefined) patch.role = data.role;
     if (data.is_active !== undefined) patch.is_active = data.is_active;
