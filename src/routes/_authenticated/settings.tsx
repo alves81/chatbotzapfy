@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/components/auth-provider";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyCompany, updateMyCompany } from "@/lib/company.functions";
+import { getPlatformSettings, updatePlatformSettings, clearPlatformEvolution } from "@/lib/platform.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({ component: SettingsPage });
 
