@@ -189,18 +189,8 @@ function SettingsPage() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Integração Evolution API</CardTitle>
-                <CardDescription>
-                  As credenciais são globais da plataforma (configuradas via secrets).
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                Para habilitar instâncias, defina os secrets <code className="rounded bg-muted px-1 py-0.5 text-xs">EVOLUTION_API_URL</code> e{" "}
-                <code className="rounded bg-muted px-1 py-0.5 text-xs">EVOLUTION_API_KEY</code> no painel de Cloud.
-              </CardContent>
-            </Card>
+            <EvolutionCredentialsCard />
+
           </>
         )}
       </div>
