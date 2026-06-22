@@ -1,15 +1,380 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { AppShell, PagePlaceholder } from "@/components/app-shell";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/components/auth-provider";
+import {
+  listUsers, inviteUser, updateUser, deleteUser, resetUserPassword, listCompaniesForSelect,
+} from "@/lib/users.functions";
 
 export const Route = createFileRoute("/_authenticated/users")({ component: Page });
+
+type UserRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: "super_admin" | "admin" | "supervisor" | "operator";
+  is_active: boolean;
+  company_id: string | null;
+  companies?: { name: string } | null;
+  created_at: string;
+};
+
+const ROLES = [
+  { value: "super_admin", label: "Super Admin" },
+  { value: "admin", label: "Admin" },
+  { value: "supervisor", label: "Supervisor" },
+  { value: "operator", label: "Operador" },
+] as const;
+
 function Page() {
-  const { hasAnyRole, loading } = useAuth();
+  const { hasAnyRole, hasRole, loading, profile } = useAuth();
+  const qc = useQueryClient();
+  const listFn = useServerFn(listUsers);
+  const inviteFn = useServerFn(inviteUser);
+  const updateFn = useServerFn(updateUser);
+  const deleteFn = useServerFn(deleteUser);
+  const resetFn = useServerFn(resetUserPassword);
+  const companiesFn = useServerFn(listCompaniesForSelect);
+
+  const isSuper = hasRole("super_admin");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["users-admin"],
+    queryFn: () => listFn() as Promise<{ users: UserRow[]; me: { id: string; role: string; company_id: string | null } }>,
+    enabled: !loading && hasAnyRole(["super_admin", "admin"]),
+  });
+
+  const { data: companies = [] } = useQuery({
+    queryKey: ["companies-select"],
+    queryFn: () => companiesFn() as Promise<{ id: string; name: string }[]>,
+    enabled: isSuper,
+  });
+
+  const [search, setSearch] = useState("");
+  const [openInvite, setOpenInvite] = useState(false);
+  const [editing, setEditing] = useState<UserRow | null>(null);
+  const [resetting, setResetting] = useState<UserRow | null>(null);
+  const [deleting, setDeleting] = useState<UserRow | null>(null);
+
+  const rows = useMemo(() => {
+    const all = data?.users ?? [];
+    const s = search.trim().toLowerCase();
+    if (!s) return all;
+    return all.filter((u) => u.name.toLowerCase().includes(s) || u.email.toLowerCase().includes(s));
+  }, [data?.users, search]);
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["users-admin"] });
+
+  const invite = useMutation({
+    mutationFn: (payload: { name: string; email: string; password: string; role: UserRow["role"]; company_id: string | null }) =>
+      inviteFn({ data: payload }),
+    onSuccess: () => { toast.success("Usuário criado"); setOpenInvite(false); invalidate(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const update = useMutation({
+    mutationFn: (payload: Partial<UserRow> & { id: string }) =>
+      updateFn({ data: payload as any }),
+    onSuccess: () => { toast.success("Atualizado"); setEditing(null); invalidate(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteFn({ data: { id } }),
+    onSuccess: () => { toast.success("Usuário removido"); setDeleting(null); invalidate(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reset = useMutation({
+    mutationFn: (payload: { id: string; password: string }) => resetFn({ data: payload }),
+    onSuccess: () => { toast.success("Senha redefinida"); setResetting(null); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   if (loading) return null;
   if (!hasAnyRole(["super_admin", "admin"])) return <Navigate to="/dashboard" replace />;
+
   return (
     <AppShell title="Usuários">
-      <PagePlaceholder title="Gestão de usuários" description="Convide membros e atribua papéis (admin, supervisor, operador)." />
+      <div className="space-y-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Gestão de usuários</h2>
+            <p className="text-sm text-muted-foreground">
+              {isSuper ? "Você é super administrador — gerencia todos os usuários da plataforma." : "Convide e gerencie sua equipe."}
+            </p>
+          </div>
+          <Button onClick={() => setOpenInvite(true)}><Plus className="mr-2 h-4 w-4" /> Novo usuário</Button>
+        </div>
+
+        <Card>
+          <CardContent className="space-y-4 pt-6">
+            <Input placeholder="Buscar por nome ou e-mail" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
+            {isLoading ? (
+              <div className="grid place-items-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+            ) : rows.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nome</TableHead>
+                      <TableHead>E-mail</TableHead>
+                      <TableHead>Papel</TableHead>
+                      {isSuper && <TableHead>Empresa</TableHead>}
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((u) => (
+                      <TableRow key={u.id}>
+                        <TableCell className="font-medium flex items-center gap-2">
+                          {u.role === "super_admin" && <ShieldCheck className="h-4 w-4 text-primary" />}
+                          {u.name}
+                          {u.id === profile?.id && <Badge variant="outline" className="ml-1 text-xs">você</Badge>}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{u.email}</TableCell>
+                        <TableCell><Badge variant="secondary">{ROLES.find((r) => r.value === u.role)?.label ?? u.role}</Badge></TableCell>
+                        {isSuper && <TableCell className="text-muted-foreground text-sm">{u.companies?.name ?? "—"}</TableCell>}
+                        <TableCell>
+                          <Switch
+                            checked={u.is_active}
+                            disabled={u.id === profile?.id || update.isPending}
+                            onCheckedChange={(v) => update.mutate({ id: u.id, is_active: v })}
+                          />
+                        </TableCell>
+                        <TableCell className="text-right space-x-1">
+                          <Button size="icon" variant="ghost" onClick={() => setEditing(u)} title="Editar"><Pencil className="h-4 w-4" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => setResetting(u)} title="Redefinir senha"><KeyRound className="h-4 w-4" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => setDeleting(u)} disabled={u.id === profile?.id} title="Remover">
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <InviteDialog
+        open={openInvite}
+        onOpenChange={setOpenInvite}
+        isSuper={isSuper}
+        companies={companies}
+        loading={invite.isPending}
+        onSubmit={(payload) => invite.mutate(payload)}
+      />
+
+      <EditDialog
+        user={editing}
+        onClose={() => setEditing(null)}
+        isSuper={isSuper}
+        loading={update.isPending}
+        onSubmit={(patch) => update.mutate(patch)}
+      />
+
+      <ResetPasswordDialog
+        user={resetting}
+        onClose={() => setResetting(null)}
+        loading={reset.isPending}
+        onSubmit={(password) => resetting && reset.mutate({ id: resetting.id, password })}
+      />
+
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover usuário</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.name} ({deleting?.email}) será removido permanentemente. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleting && remove.mutate(deleting.id)} className="bg-destructive">
+              {remove.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
+  );
+}
+
+function InviteDialog({
+  open, onOpenChange, isSuper, companies, loading, onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  isSuper: boolean;
+  companies: { id: string; name: string }[];
+  loading: boolean;
+  onSubmit: (p: { name: string; email: string; password: string; role: UserRow["role"]; company_id: string | null }) => void;
+}) {
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "operator" as UserRow["role"], company_id: "" });
+  const reset = () => setForm({ name: "", email: "", password: "", role: "operator", company_id: "" });
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Novo usuário</DialogTitle>
+          <DialogDescription>O usuário poderá entrar imediatamente com o e-mail e senha definidos.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid gap-2">
+            <Label>Nome</Label>
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="grid gap-2">
+            <Label>E-mail</Label>
+            <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Senha provisória</Label>
+            <Input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="mín. 6 caracteres" />
+          </div>
+          <div className="grid gap-2">
+            <Label>Papel</Label>
+            <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as UserRow["role"] })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ROLES.filter((r) => isSuper || r.value !== "super_admin").map((r) => (
+                  <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {isSuper && (
+            <div className="grid gap-2">
+              <Label>Empresa</Label>
+              <Select value={form.company_id} onValueChange={(v) => setForm({ ...form, company_id: v })}>
+                <SelectTrigger><SelectValue placeholder="(minha empresa)" /></SelectTrigger>
+                <SelectContent>
+                  {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button
+            disabled={loading || form.name.length < 2 || !form.email.includes("@") || form.password.length < 6}
+            onClick={() => onSubmit({ ...form, company_id: form.company_id || null })}
+          >
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditDialog({
+  user, onClose, isSuper, loading, onSubmit,
+}: {
+  user: UserRow | null;
+  onClose: () => void;
+  isSuper: boolean;
+  loading: boolean;
+  onSubmit: (p: { id: string; name?: string; role?: UserRow["role"] }) => void;
+}) {
+  const [name, setName] = useState(user?.name ?? "");
+  const [role, setRole] = useState<UserRow["role"]>(user?.role ?? "operator");
+
+  // sync when user changes
+  useMemo(() => {
+    if (user) { setName(user.name); setRole(user.role); }
+  }, [user]);
+
+  if (!user) return null;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Editar {user.name}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid gap-2">
+            <Label>Nome</Label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Papel</Label>
+            <Select value={role} onValueChange={(v) => setRole(v as UserRow["role"])}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {ROLES.filter((r) => isSuper || r.value !== "super_admin").map((r) => (
+                  <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button disabled={loading || name.length < 2} onClick={() => onSubmit({ id: user.id, name, role })}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ResetPasswordDialog({
+  user, onClose, loading, onSubmit,
+}: {
+  user: UserRow | null;
+  onClose: () => void;
+  loading: boolean;
+  onSubmit: (password: string) => void;
+}) {
+  const [pw, setPw] = useState("");
+  if (!user) return null;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Redefinir senha de {user.name}</DialogTitle>
+          <DialogDescription>Defina uma nova senha. O usuário poderá entrar imediatamente com ela.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          <Label>Nova senha</Label>
+          <Input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="mín. 6 caracteres" />
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button disabled={loading || pw.length < 6} onClick={() => onSubmit(pw)}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Redefinir
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
