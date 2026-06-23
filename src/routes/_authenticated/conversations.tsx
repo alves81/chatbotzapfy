@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Send, Search, UserPlus, CheckCircle2, Clock4, MessageSquare, StickyNote, Image as ImageIcon, FileText, Mic } from "lucide-react";
+import { Send, Search, CheckCircle2, Clock4, MessageSquare, StickyNote, FileText } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
