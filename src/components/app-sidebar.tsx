@@ -13,6 +13,9 @@ import {
   LogOut,
   FileText,
   Clock,
+  Inbox,
+  KanbanSquare,
+  ListChecks,
 } from "lucide-react";
 import {
   Sidebar,
