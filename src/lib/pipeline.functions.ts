@@ -112,11 +112,11 @@ export const createDeal = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("deals").insert({
       company_id: profile.company_id,
       title: data.title,
-      value: data.value ?? null,
+      value: data.value,
       pipeline_stage_id: data.pipeline_stage_id,
-      contact_id: data.contact_id ?? null,
-      notes: data.notes ?? null,
-    });
+      contact_id: data.contact_id ?? undefined,
+      notes: data.notes,
+    } as any);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
