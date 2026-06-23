@@ -34,7 +34,6 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
           });
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
         const { computeNextRunAt } = await import("@/lib/schedules.functions");
 
