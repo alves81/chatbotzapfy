@@ -262,7 +262,7 @@ function Page() {
                 </Select>
               </div>
               <div>
-                <Label>Horário (UTC)</Label>
+                <Label>Horário (America/São_Paulo)</Label>
                 <Input
                   type="time"
                   value={form.scheduled_time}
