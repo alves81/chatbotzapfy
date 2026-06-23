@@ -11,6 +11,8 @@ import {
   UserCog,
   ShieldCheck,
   LogOut,
+  FileText,
+  Clock,
 } from "lucide-react";
 import {
   Sidebar,
@@ -35,6 +37,8 @@ const operationItems: Item[] = [
   { title: "Instâncias", url: "/instances", icon: Smartphone },
   { title: "Contatos", url: "/contacts", icon: Users },
   { title: "Conversas", url: "/conversations", icon: MessageSquare },
+  { title: "Modelos", url: "/templates", icon: FileText, roles: ["super_admin", "admin", "supervisor"] },
+  { title: "Agendamentos", url: "/schedules", icon: Clock, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Campanhas", url: "/campaigns", icon: Send, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Chatbots", url: "/chatbots", icon: Bot, roles: ["super_admin", "admin", "supervisor"] },
   { title: "IA", url: "/ai", icon: Sparkles, roles: ["super_admin", "admin", "supervisor"] },
