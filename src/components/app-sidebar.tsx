@@ -37,9 +37,10 @@ type Item = { title: string; url: string; icon: React.ComponentType<{ className?
 
 const operationItems: Item[] = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Atendimento", url: "/conversations", icon: Inbox },
+  { title: "Funil de Vendas", url: "/pipeline", icon: KanbanSquare },
   { title: "Instâncias", url: "/instances", icon: Smartphone },
   { title: "Contatos", url: "/contacts", icon: Users },
-  { title: "Conversas", url: "/conversations", icon: MessageSquare },
   { title: "Modelos", url: "/templates", icon: FileText, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Agendamentos", url: "/schedules", icon: Clock, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Campanhas", url: "/campaigns", icon: Send, roles: ["super_admin", "admin", "supervisor"] },
@@ -48,6 +49,7 @@ const operationItems: Item[] = [
 ];
 
 const adminItems: Item[] = [
+  { title: "Filas", url: "/queues", icon: ListChecks, roles: ["super_admin", "admin"] },
   { title: "Usuários", url: "/users", icon: UserCog, roles: ["super_admin", "admin"] },
   { title: "Configurações", url: "/settings", icon: Settings, roles: ["super_admin", "admin"] },
 ];
