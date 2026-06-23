@@ -1,11 +1,407 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AppShell, PagePlaceholder } from "@/components/app-shell";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Send, Search, UserPlus, CheckCircle2, Clock4, MessageSquare, StickyNote, Image as ImageIcon, FileText, Mic } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  listConversations,
+  getConversation,
+  getMessages,
+  sendInboxMessage,
+  markConversationRead,
+  assignConversation,
+  setConversationStatus,
+  listNotes,
+  addNote,
+  listTeamUsers,
+  listQueuesForSelect,
+} from "@/lib/inbox.functions";
 
 export const Route = createFileRoute("/_authenticated/conversations")({ component: Page });
+
+type ConvRow = {
+  id: string;
+  status: string;
+  unread_count: number;
+  last_message: string | null;
+  last_message_at: string | null;
+  assigned_user_id: string | null;
+  queue_id: string | null;
+  contacts: { name: string | null; phone: string } | null;
+  instances: { name: string } | null;
+  queues: { name: string; color: string } | null;
+};
+
 function Page() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(listConversations);
+  const getConvFn = useServerFn(getConversation);
+  const getMsgsFn = useServerFn(getMessages);
+  const sendFn = useServerFn(sendInboxMessage);
+  const markReadFn = useServerFn(markConversationRead);
+  const assignFn = useServerFn(assignConversation);
+  const statusFn = useServerFn(setConversationStatus);
+  const listNotesFn = useServerFn(listNotes);
+  const addNoteFn = useServerFn(addNote);
+  const usersFn = useServerFn(listTeamUsers);
+  const queuesFn = useServerFn(listQueuesForSelect);
+
+  const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
+  const [mine, setMine] = useState(false);
+  const [q, setQ] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [noteDraft, setNoteDraft] = useState("");
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const { data: convs = [] } = useQuery({
+    queryKey: ["inbox-convs", filter, mine, q],
+    queryFn: () => listFn({ data: { status: filter, mine, q } }),
+    refetchInterval: 5000,
+  });
+
+  const { data: conv } = useQuery({
+    queryKey: ["inbox-conv", selectedId],
+    queryFn: () => getConvFn({ data: { id: selectedId! } }),
+    enabled: !!selectedId,
+  });
+
+  const { data: messages = [] } = useQuery({
+    queryKey: ["inbox-msgs", selectedId],
+    queryFn: () => getMsgsFn({ data: { conversation_id: selectedId! } }),
+    enabled: !!selectedId,
+    refetchInterval: 3000,
+  });
+
+  const { data: notes = [] } = useQuery({
+    queryKey: ["inbox-notes", selectedId],
+    queryFn: () => listNotesFn({ data: { conversation_id: selectedId! } }),
+    enabled: !!selectedId,
+  });
+
+  const { data: users = [] } = useQuery({ queryKey: ["team-users"], queryFn: () => usersFn() });
+  const { data: queues = [] } = useQuery({ queryKey: ["queues-select"], queryFn: () => queuesFn() });
+
+  useEffect(() => {
+    if (selectedId) markReadFn({ data: { id: selectedId } }).then(() => qc.invalidateQueries({ queryKey: ["inbox-convs"] }));
+  }, [selectedId, markReadFn, qc]);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages.length, selectedId]);
+
+  const sendMut = useMutation({
+    mutationFn: () => sendFn({ data: { conversation_id: selectedId!, text: draft } }),
+    onSuccess: () => {
+      setDraft("");
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao enviar"),
+  });
+
+  const noteMut = useMutation({
+    mutationFn: () => addNoteFn({ data: { conversation_id: selectedId!, content: noteDraft } }),
+    onSuccess: () => {
+      setNoteDraft("");
+      qc.invalidateQueries({ queryKey: ["inbox-notes", selectedId] });
+      toast.success("Nota adicionada");
+    },
+  });
+
+  const assignMut = useMutation({
+    mutationFn: (vars: { user_id?: string | null; queue_id?: string | null }) =>
+      assignFn({ data: { id: selectedId!, ...vars } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    },
+  });
+
+  const statusMut = useMutation({
+    mutationFn: (s: "open" | "pending" | "closed") =>
+      statusFn({ data: { id: selectedId!, status: s } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    },
+  });
+
+  const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
+
   return (
-    <AppShell title="Conversas">
-      <PagePlaceholder title="Inbox de conversas" description="Atendimento centralizado das suas instâncias." />
+    <AppShell title="Atendimento" wide>
+      <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_1fr_280px]">
+        {/* LEFT — list */}
+        <div className="flex min-h-0 flex-col rounded-md border bg-card">
+          <div className="space-y-2 border-b p-3">
+            <div className="relative">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input className="pl-8" placeholder="Buscar nome, telefone…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="open">Abertos</TabsTrigger>
+                <TabsTrigger value="pending">Pend.</TabsTrigger>
+                <TabsTrigger value="closed">Fech.</TabsTrigger>
+                <TabsTrigger value="all">Todos</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+              Apenas atribuídos a mim
+            </label>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {sortedConvs.length === 0 && (
+              <p className="p-6 text-center text-sm text-muted-foreground">Nenhuma conversa.</p>
+            )}
+            {sortedConvs.map((c) => {
+              const active = c.id === selectedId;
+              const name = c.contacts?.name ?? c.contacts?.phone ?? "?";
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => setSelectedId(c.id)}
+                  className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent ${
+                    active ? "bg-accent" : ""
+                  }`}
+                >
+                  <Avatar className="h-9 w-9">
+                    <AvatarFallback className="text-xs">{name.charAt(0).toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-sm font-medium">{name}</span>
+                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                        {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">{c.last_message ?? "—"}</p>
+                    <div className="mt-1 flex items-center gap-1">
+                      {c.queues && (
+                        <Badge variant="outline" className="h-4 text-[10px]" style={{ borderColor: c.queues.color, color: c.queues.color }}>
+                          {c.queues.name}
+                        </Badge>
+                      )}
+                      {c.unread_count > 0 && (
+                        <Badge className="h-4 px-1.5 text-[10px]">{c.unread_count}</Badge>
+                      )}
+                      {c.status !== "open" && (
+                        <Badge variant="secondary" className="h-4 text-[10px]">{c.status}</Badge>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* CENTER — chat */}
+        <div className="flex min-h-0 flex-col rounded-md border bg-card">
+          {!selectedId ? (
+            <div className="grid flex-1 place-items-center text-center text-sm text-muted-foreground">
+              <div>
+                <MessageSquare className="mx-auto mb-2 h-8 w-8 opacity-50" />
+                Selecione uma conversa
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 border-b p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">
+                    {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {(conv as any)?.contacts?.phone} · {(conv as any)?.instances?.name}
+                  </p>
+                </div>
+                <div className="flex gap-1">
+                  {(conv as any)?.status !== "closed" ? (
+                    <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")}>
+                      <CheckCircle2 className="h-4 w-4" /> Fechar
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => statusMut.mutate("open")}>
+                      <Clock4 className="h-4 w-4" /> Reabrir
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
+                {messages.map((m: any) => (
+                  <MessageBubble key={m.id} m={m} />
+                ))}
+                {messages.length === 0 && (
+                  <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
+                )}
+              </div>
+              <div className="border-t p-3">
+                <div className="flex gap-2">
+                  <Textarea
+                    rows={2}
+                    placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        if (draft.trim()) sendMut.mutate();
+                      }
+                    }}
+                  />
+                  <Button onClick={() => sendMut.mutate()} disabled={!draft.trim() || sendMut.isPending}>
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* RIGHT — context */}
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3">
+          {!selectedId ? (
+            <p className="text-center text-xs text-muted-foreground">—</p>
+          ) : (
+            <>
+              <div>
+                <p className="text-[10px] font-medium uppercase text-muted-foreground">Contato</p>
+                <p className="text-sm font-semibold">{(conv as any)?.contacts?.name ?? "—"}</p>
+                <p className="text-xs text-muted-foreground">{(conv as any)?.contacts?.phone}</p>
+                {(conv as any)?.contacts?.email && (
+                  <p className="text-xs text-muted-foreground">{(conv as any).contacts.email}</p>
+                )}
+              </div>
+              <div>
+                <p className="mb-1 text-[10px] font-medium uppercase text-muted-foreground">Responsável</p>
+                <Select
+                  value={(conv as any)?.assigned_user_id ?? "__none"}
+                  onValueChange={(v) => assignMut.mutate({ user_id: v === "__none" ? null : v })}
+                >
+                  <SelectTrigger className="h-8">
+                    <SelectValue placeholder="Atribuir…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">Sem responsável</SelectItem>
+                    {users.map((u: any) => (
+                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <p className="mb-1 text-[10px] font-medium uppercase text-muted-foreground">Fila</p>
+                <Select
+                  value={(conv as any)?.queue_id ?? "__none"}
+                  onValueChange={(v) => assignMut.mutate({ queue_id: v === "__none" ? null : v })}
+                >
+                  <SelectTrigger className="h-8">
+                    <SelectValue placeholder="Fila…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">Sem fila</SelectItem>
+                    {queues.map((q: any) => (
+                      <SelectItem key={q.id} value={q.id}>{q.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="border-t pt-3">
+                <p className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                  <StickyNote className="h-3 w-3" /> Notas internas
+                </p>
+                <div className="mb-2 space-y-2">
+                  {notes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma nota.</p>}
+                  {notes.map((n: any) => (
+                    <div key={n.id} className="rounded border bg-amber-50/40 p-2 text-xs dark:bg-amber-900/10">
+                      <div className="mb-0.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>{n.users?.name ?? "?"}</span>
+                        <span>{new Date(n.created_at).toLocaleString("pt-BR")}</span>
+                      </div>
+                      <p>{n.content}</p>
+                    </div>
+                  ))}
+                </div>
+                <Textarea
+                  rows={2}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder="Adicionar nota interna…"
+                  className="text-xs"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 w-full"
+                  onClick={() => noteMut.mutate()}
+                  disabled={!noteDraft.trim() || noteMut.isPending}
+                >
+                  Adicionar nota
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     </AppShell>
+  );
+}
+
+function MessageBubble({ m }: { m: any }) {
+  const mine = m.from_me;
+  const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+  return (
+    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+      <div
+        className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
+          mine ? "bg-primary text-primary-foreground" : "bg-card border"
+        }`}
+      >
+        {m.message_type === "image" && m.media_url && (
+          <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
+        )}
+        {m.message_type === "audio" && m.media_url && (
+          <audio controls src={m.media_url} className="mb-1 w-full" />
+        )}
+        {m.message_type === "video" && m.media_url && (
+          <video controls src={m.media_url} className="mb-1 max-h-56 rounded" />
+        )}
+        {m.message_type === "document" && m.media_url && (
+          <a href={m.media_url} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-1 underline">
+            <FileText className="h-4 w-4" /> {m.file_name ?? "Arquivo"}
+          </a>
+        )}
+        {m.message_type === "sticker" && m.media_url && (
+          <img src={m.media_url} alt="" className="mb-1 h-24 w-24" />
+        )}
+        {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.content ?? m.caption}</p>}
+        {m.message_type !== "text" && !m.media_url && !m.content && (
+          <p className="italic opacity-75">[{m.message_type}]</p>
+        )}
+        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+          {time}
+          {mine && m.status && <span>· {m.status}</span>}
+        </div>
+      </div>
+    </div>
   );
 }
