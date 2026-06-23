@@ -83,7 +83,11 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
             text = text.replaceAll("{{nome}}", contact.name ?? "").replaceAll("{{name}}", contact.name ?? "");
             if (!text.trim()) throw new Error("Mensagem vazia");
 
-            await evolution.sendText(cfg, inst.instance_name, contact.phone, text);
+            // Normalize Brazilian phone numbers: ensure country code 55
+            const digits = String(contact.phone).replace(/\D/g, "");
+            let number = digits;
+            if (digits.length === 10 || digits.length === 11) number = `55${digits}`;
+            await evolution.sendText(cfg, inst.instance_name, number, text);
             ok++;
           } catch (e) {
             sendError = e instanceof Error ? e.message : String(e);
