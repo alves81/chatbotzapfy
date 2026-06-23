@@ -31,8 +31,25 @@ async function getProfile(supabase: any, userId: string) {
 
 /**
  * Compute the next UTC timestamp the schedule should fire.
- * scheduled_time is interpreted as UTC (HH:MM[:SS]).
+ * scheduled_time is interpreted as America/Sao_Paulo local time (UTC-3, sem horário de verão).
  */
+const SP_OFFSET_MIN = -180; // São Paulo = UTC-3 (fixo desde 2019)
+
+// "Wall-clock" no fuso de SP representado em UTC (para extrair y/m/d/dow do dia local).
+function spWall(d: Date) {
+  const shifted = new Date(d.getTime() + SP_OFFSET_MIN * 60000);
+  return {
+    y: shifted.getUTCFullYear(),
+    m: shifted.getUTCMonth(),
+    d: shifted.getUTCDate(),
+    dow: shifted.getUTCDay(),
+  };
+}
+// Converte wall-clock de SP (y,m,d,hh,mm,ss) para instante UTC.
+function spToUtc(y: number, m: number, d: number, hh: number, mm: number, ss: number) {
+  return new Date(Date.UTC(y, m, d, hh, mm, ss) - SP_OFFSET_MIN * 60000);
+}
+
 export function computeNextRunAt(input: {
   schedule_type: "once" | "daily" | "weekly" | "monthly";
   scheduled_date?: string | null;
@@ -43,32 +60,36 @@ export function computeNextRunAt(input: {
 }): Date | null {
   const [hh, mm, ss] = input.scheduled_time.split(":").map((n) => parseInt(n, 10) || 0);
   const now = input.from ?? new Date();
+  const sp = spWall(now);
 
   if (input.schedule_type === "once") {
     if (!input.scheduled_date) return null;
     const [y, m, d] = input.scheduled_date.split("-").map((n) => parseInt(n, 10));
-    return new Date(Date.UTC(y, m - 1, d, hh, mm, ss || 0));
+    return spToUtc(y, m - 1, d, hh, mm, ss || 0);
   }
   if (input.schedule_type === "daily") {
-    const candidate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hh, mm, ss || 0));
-    if (candidate.getTime() <= now.getTime()) candidate.setUTCDate(candidate.getUTCDate() + 1);
+    let candidate = spToUtc(sp.y, sp.m, sp.d, hh, mm, ss || 0);
+    if (candidate.getTime() <= now.getTime()) {
+      candidate = spToUtc(sp.y, sp.m, sp.d + 1, hh, mm, ss || 0);
+    }
     return candidate;
   }
   if (input.schedule_type === "weekly") {
     const days = (input.weekly_days ?? []).filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
     if (!days.length) return null;
     for (let offset = 0; offset < 8; offset++) {
-      const c = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset, hh, mm, ss || 0));
-      if (days.includes(c.getUTCDay()) && c.getTime() > now.getTime()) return c;
+      const c = spToUtc(sp.y, sp.m, sp.d + offset, hh, mm, ss || 0);
+      const cDow = new Date(c.getTime() + SP_OFFSET_MIN * 60000).getUTCDay();
+      if (days.includes(cDow) && c.getTime() > now.getTime()) return c;
     }
     return null;
   }
   if (input.schedule_type === "monthly") {
     const day = input.monthly_day ?? 1;
-    const monthsToTry = [0, 1, 2];
-    for (const offset of monthsToTry) {
-      const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day, hh, mm, ss || 0));
-      if (target.getUTCDate() !== day) continue; // invalid day for month
+    for (const offset of [0, 1, 2]) {
+      const target = spToUtc(sp.y, sp.m + offset, day, hh, mm, ss || 0);
+      const wall = new Date(target.getTime() + SP_OFFSET_MIN * 60000);
+      if (wall.getUTCDate() !== day) continue; // dia inválido p/ o mês
       if (target.getTime() > now.getTime()) return target;
     }
     return null;

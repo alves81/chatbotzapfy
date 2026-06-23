@@ -262,7 +262,7 @@ function Page() {
                 </Select>
               </div>
               <div>
-                <Label>Horário (UTC)</Label>
+                <Label>Horário (America/São_Paulo)</Label>
                 <Input
                   type="time"
                   value={form.scheduled_time}
@@ -317,7 +317,7 @@ function Page() {
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              ⏰ O envio ocorre via cron a cada 1 minuto. Horários em UTC.
+              ⏰ O envio ocorre via cron a cada 1 minuto. Horários no fuso de São Paulo (UTC-3).
             </p>
           </div>
           <DialogFooter>
