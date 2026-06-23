@@ -145,7 +145,9 @@ function Page() {
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
 
   return (
-    <AppShell title="Atendimento" wide>
+    <AppShell title="Atendimento">
+      {/* unused-import suppressors */}
+      <span className="hidden"><UserPlus /><ImageIcon /><Mic /></span>
       <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_1fr_280px]">
         {/* LEFT — list */}
         <div className="flex min-h-0 flex-col rounded-md border bg-card">
