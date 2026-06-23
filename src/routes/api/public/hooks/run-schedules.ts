@@ -13,7 +13,20 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
           request.headers.get("x-cron-secret") ||
           request.headers.get("authorization")?.replace("Bearer ", "") ||
           "";
-        const expected = process.env.CRON_SECRET ?? "";
+        if (!provided) {
+          return new Response(JSON.stringify({ error: "unauthorized" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: secretRow } = await supabaseAdmin
+          .schema("vault" as any)
+          .from("decrypted_secrets" as any)
+          .select("decrypted_secret")
+          .eq("name", "cron_run_schedules")
+          .maybeSingle();
+        const expected = (secretRow as any)?.decrypted_secret ?? "";
         if (!expected || provided.length !== expected.length || provided !== expected) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
@@ -21,7 +34,6 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
           });
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
         const { computeNextRunAt } = await import("@/lib/schedules.functions");
 
