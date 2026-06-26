@@ -89,6 +89,7 @@ function InstancesPage() {
   const refreshFn = useServerFn(refreshInstanceStatus);
   const disconnectFn = useServerFn(disconnectInstance);
   const deleteFn = useServerFn(deleteInstance);
+  const webhookFn = useServerFn(configureWebhook);
 
   const { data: instances = [], isLoading } = useQuery({
     queryKey: ["instances"],
