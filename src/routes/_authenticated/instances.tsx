@@ -15,6 +15,8 @@ import {
   CircleAlert,
   Clock,
   Webhook,
+  Copy,
+  PlayCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,7 @@ import {
   deleteInstance,
   configureWebhook,
 } from "@/lib/instances.functions";
+import { getWebhookInfo, listWebhookEvents, testWebhook } from "@/lib/webhooks.functions";
 
 export const Route = createFileRoute("/_authenticated/instances")({ component: InstancesPage });
 
@@ -61,6 +64,7 @@ type InstanceRow = {
   status: string;
   phone_number: string | null;
   last_activity: string | null;
+  webhook_last_event_at: string | null;
   created_at: string;
 };
 
@@ -78,6 +82,16 @@ function StatusBadge({ status }: { status: string }) {
     </Badge>
   );
 }
+
+function WebhookStatusBadge({ at }: { at: string | null }) {
+  if (!at) return <Badge variant="outline" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Sem eventos</Badge>;
+  const mins = (Date.now() - new Date(at).getTime()) / 60000;
+  if (mins < 10) return <Badge variant="outline" className="bg-success/15 text-success border-success/30"><Webhook className="mr-1 h-3 w-3" />Ativo</Badge>;
+  if (mins < 60 * 24) return <Badge variant="outline" className="bg-warning/15 text-warning border-warning/30"><Webhook className="mr-1 h-3 w-3" />Ocioso</Badge>;
+  return <Badge variant="outline" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Inativo</Badge>;
+}
+
+
 
 function InstancesPage() {
   const { hasAnyRole } = useAuth();
