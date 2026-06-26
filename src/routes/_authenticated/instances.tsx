@@ -307,11 +307,23 @@ function InstancesPage() {
                         variant="outline"
                         onClick={() => configWebhook.mutate(inst.id)}
                         disabled={configWebhook.isPending}
-                        title="Reconfigurar webhook (necessário para receber mensagens)"
+                        title="Reconfigurar webhook na Evolution"
                       >
                         <Webhook className="h-3.5 w-3.5" />
                       </Button>
                     )}
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => testWh.mutate(inst.id)}
+                        disabled={testWh.isPending}
+                        title="Testar webhook (envia evento sintético)"
+                      >
+                        <PlayCircle className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+
                     {inst.status === "connected" && canManage && (
                       <Button
                         size="sm"
