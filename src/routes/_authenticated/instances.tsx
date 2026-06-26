@@ -155,6 +155,12 @@ function InstancesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const configWebhook = useMutation({
+    mutationFn: (id: string) => webhookFn({ data: { id } }),
+    onSuccess: () => toast.success("Webhook configurado na Evolution"),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <AppShell
       title="Instâncias"
