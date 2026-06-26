@@ -66,6 +66,14 @@ export const createInstance = createServerFn({ method: "POST" })
     // Create on Evolution
     try {
       const res = await evolution.createInstance(cfg, instanceName);
+      // Configure webhook so inbound messages reach our edge function
+      try {
+        const { getWebhookUrl } = await import("@/lib/evolution.server");
+        const token = process.env.EVOLUTION_WEBHOOK_TOKEN;
+        await evolution.setWebhook(cfg, instanceName, getWebhookUrl(), token);
+      } catch (e) {
+        console.warn("setWebhook failed:", e instanceof Error ? e.message : e);
+      }
       return {
         instance: inst,
         qrcode: res.qrcode?.base64 ?? null,
@@ -75,6 +83,23 @@ export const createInstance = createServerFn({ method: "POST" })
       await context.supabase.from("instances").delete().eq("id", inst.id);
       throw e;
     }
+  });
+
+export const configureWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
+  .handler(async ({ data, context }) => {
+    const { evolution, getEvolutionConfig, getWebhookUrl } = await import("@/lib/evolution.server");
+    const cfg = await getEvolutionConfig();
+    const { data: inst, error } = await context.supabase
+      .from("instances")
+      .select("id, instance_name")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error || !inst) throw new Error("Instância não encontrada");
+    const token = process.env.EVOLUTION_WEBHOOK_TOKEN;
+    await evolution.setWebhook(cfg, inst.instance_name, getWebhookUrl(), token);
+    return { ok: true, url: getWebhookUrl() };
   });
 
 export const getInstanceQR = createServerFn({ method: "POST" })

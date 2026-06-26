@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock,
+  Webhook,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,7 @@ import {
   refreshInstanceStatus,
   disconnectInstance,
   deleteInstance,
+  configureWebhook,
 } from "@/lib/instances.functions";
 
 export const Route = createFileRoute("/_authenticated/instances")({ component: InstancesPage });
@@ -87,6 +89,7 @@ function InstancesPage() {
   const refreshFn = useServerFn(refreshInstanceStatus);
   const disconnectFn = useServerFn(disconnectInstance);
   const deleteFn = useServerFn(deleteInstance);
+  const webhookFn = useServerFn(configureWebhook);
 
   const { data: instances = [], isLoading } = useQuery({
     queryKey: ["instances"],
@@ -149,6 +152,12 @@ function InstancesPage() {
       toast.success("Instância removida");
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const configWebhook = useMutation({
+    mutationFn: (id: string) => webhookFn({ data: { id } }),
+    onSuccess: () => toast.success("Webhook configurado na Evolution"),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -235,6 +244,17 @@ function InstancesPage() {
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} />
                     </Button>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => configWebhook.mutate(inst.id)}
+                        disabled={configWebhook.isPending}
+                        title="Reconfigurar webhook (necessário para receber mensagens)"
+                      >
+                        <Webhook className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     {inst.status === "connected" && canManage && (
                       <Button
                         size="sm"
