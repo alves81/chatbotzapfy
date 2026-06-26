@@ -25,7 +25,7 @@ export const listInstances = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("instances")
-      .select("id, name, instance_name, status, phone_number, last_activity, created_at")
+      .select("id, name, instance_name, status, phone_number, last_activity, webhook_last_event_at, created_at")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
