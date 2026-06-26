@@ -263,7 +263,10 @@ function InstancesPage() {
                         {inst.instance_name}
                       </CardDescription>
                     </div>
-                    <StatusBadge status={inst.status} />
+                    <div className="flex flex-col items-end gap-1">
+                      <StatusBadge status={inst.status} />
+                      <WebhookStatusBadge at={inst.webhook_last_event_at} />
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -274,6 +277,12 @@ function InstancesPage() {
                       "Sem número conectado"
                     )}
                   </div>
+                  {inst.webhook_last_event_at && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Último evento: {new Date(inst.webhook_last_event_at).toLocaleString("pt-BR")}
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
