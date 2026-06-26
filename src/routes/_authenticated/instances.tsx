@@ -104,11 +104,27 @@ function InstancesPage() {
   const disconnectFn = useServerFn(disconnectInstance);
   const deleteFn = useServerFn(deleteInstance);
   const webhookFn = useServerFn(configureWebhook);
+  const wInfoFn = useServerFn(getWebhookInfo);
+  const wEventsFn = useServerFn(listWebhookEvents);
+  const wTestFn = useServerFn(testWebhook);
 
   const { data: instances = [], isLoading } = useQuery({
     queryKey: ["instances"],
     queryFn: () => listFn() as Promise<InstanceRow[]>,
+    refetchInterval: 15000,
   });
+
+  const { data: webhookInfo } = useQuery({
+    queryKey: ["webhook-info"],
+    queryFn: () => wInfoFn(),
+  });
+
+  const { data: webhookEvents = [] } = useQuery({
+    queryKey: ["webhook-events"],
+    queryFn: () => wEventsFn({ data: { limit: 30 } }),
+    refetchInterval: 10000,
+  });
+
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
