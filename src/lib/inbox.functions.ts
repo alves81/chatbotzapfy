@@ -191,7 +191,7 @@ export const listNotes = createServerFn({ method: "GET" })
       .eq("conversation_id", data.conversation_id)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    const userIds = Array.from(new Set((rows ?? []).map((r) => r.user_id).filter(Boolean)));
+    const userIds = Array.from(new Set((rows ?? []).map((r) => r.user_id).filter((id): id is string => !!id)));
     let names: Record<string, string> = {};
     if (userIds.length > 0) {
       const { data: us } = await context.supabase
@@ -200,7 +200,7 @@ export const listNotes = createServerFn({ method: "GET" })
         .in("id", userIds);
       names = Object.fromEntries((us ?? []).map((u) => [u.id, u.name]));
     }
-    return (rows ?? []).map((r) => ({ ...r, users: { name: names[r.user_id] ?? "" } }));
+    return (rows ?? []).map((r) => ({ ...r, users: { name: r.user_id ? names[r.user_id] ?? "" : "" } }));
   });
 
 export const addNote = createServerFn({ method: "POST" })
