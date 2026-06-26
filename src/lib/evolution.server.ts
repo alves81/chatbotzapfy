@@ -106,7 +106,41 @@ export const evolution = {
       body: JSON.stringify({ number, text }),
     });
   },
+  setWebhook(cfg: EvolutionConfig, instanceName: string, url: string, token?: string) {
+    const events = [
+      "MESSAGES_UPSERT",
+      "MESSAGES_UPDATE",
+      "CONNECTION_UPDATE",
+      "QRCODE_UPDATED",
+    ];
+    // Evolution v2 expects a nested `webhook` object; v1 accepts flat fields.
+    // Sending both shapes keeps it compatible across versions.
+    const payload: Record<string, unknown> = {
+      webhook: {
+        url,
+        enabled: true,
+        webhookByEvents: false,
+        webhookBase64: true,
+        events,
+        ...(token ? { headers: { apikey: token, authorization: `Bearer ${token}` } } : {}),
+      },
+      url,
+      enabled: true,
+      webhookByEvents: false,
+      webhookBase64: true,
+      events,
+    };
+    return call<unknown>(cfg, `/webhook/set/${encodeURIComponent(instanceName)}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
 };
+
+export function getWebhookUrl(): string {
+  const base = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
+  return `${base}/functions/v1/evolution-webhook`;
+}
 
 export function mapState(state: string | undefined): "connected" | "connecting" | "disconnected" {
   if (state === "open") return "connected";
