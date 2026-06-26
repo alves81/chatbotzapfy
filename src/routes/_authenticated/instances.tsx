@@ -191,6 +191,24 @@ function InstancesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const testWh = useMutation({
+    mutationFn: (id: string) => wTestFn({ data: { instance_id: id } }),
+    onSuccess: (res) => {
+      if (res.ok) toast.success(`Webhook OK (${res.status})`);
+      else toast.error(`Webhook falhou (${res.status})`);
+      void qc.invalidateQueries({ queryKey: ["webhook-events"] });
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const copyUrl = () => {
+    if (!webhookInfo?.url) return;
+    navigator.clipboard.writeText(webhookInfo.url);
+    toast.success("URL copiada");
+  };
+
+
   return (
     <AppShell
       title="Instâncias"
