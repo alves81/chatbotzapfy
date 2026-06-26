@@ -187,11 +187,20 @@ export const listNotes = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("internal_notes")
-      .select("id, content, user_id, created_at, users!internal_notes_user_id_fkey(name)")
+      .select("id, content, user_id, created_at")
       .eq("conversation_id", data.conversation_id)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const userIds = Array.from(new Set((rows ?? []).map((r) => r.user_id).filter(Boolean)));
+    let names: Record<string, string> = {};
+    if (userIds.length > 0) {
+      const { data: us } = await context.supabase
+        .from("users")
+        .select("id, name")
+        .in("id", userIds);
+      names = Object.fromEntries((us ?? []).map((u) => [u.id, u.name]));
+    }
+    return (rows ?? []).map((r) => ({ ...r, users: { name: names[r.user_id] ?? "" } }));
   });
 
 export const addNote = createServerFn({ method: "POST" })
