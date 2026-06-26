@@ -356,8 +356,51 @@ function InstancesPage() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
-                    )}
-                  </div>
+        )}
+
+        {/* Webhook URL + events */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Webhook className="h-4 w-4" /> Webhook da Evolution
+            </CardTitle>
+            <CardDescription>URL única para todas as instâncias desta plataforma.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Input readOnly value={webhookInfo?.url ?? ""} className="font-mono text-xs" />
+              <Button size="sm" variant="outline" onClick={copyUrl} disabled={!webhookInfo?.url}>
+                <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Últimos eventos</p>
+              {webhookEvents.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Nenhum evento recebido ainda.</p>
+              ) : (
+                <div className="max-h-72 space-y-1 overflow-y-auto rounded border">
+                  {webhookEvents.map((e: any) => (
+                    <div key={e.id} className="flex items-start gap-2 border-b px-3 py-2 text-xs last:border-0">
+                      <span className={`mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full ${e.success ? "bg-success" : "bg-destructive"}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-medium">{e.event_type}</span>
+                          <span className="text-muted-foreground">{new Date(e.created_at).toLocaleString("pt-BR")}</span>
+                        </div>
+                        <div className="text-muted-foreground truncate">
+                          {e.instance_name ?? "—"}
+                          {e.error_message && <span className="text-destructive"> · {e.error_message}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
                 </CardContent>
               </Card>
             ))}
