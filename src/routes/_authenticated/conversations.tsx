@@ -144,6 +144,41 @@ function Page() {
 
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
 
+  // New-message toast: detect rising unread_count or new last_message_at vs previous poll.
+  const prevConvsRef = useRef<Map<string, { unread: number; at: string | null }>>(new Map());
+  const firstRunRef = useRef(true);
+  useEffect(() => {
+    const next = new Map<string, { unread: number; at: string | null }>();
+    let newCount = 0;
+    let lastName = "";
+    for (const c of sortedConvs) {
+      const prev = prevConvsRef.current.get(c.id);
+      next.set(c.id, { unread: c.unread_count, at: c.last_message_at });
+      if (!firstRunRef.current && prev) {
+        if (c.unread_count > prev.unread || (c.last_message_at && c.last_message_at !== prev.at && c.unread_count > 0)) {
+          newCount++;
+          lastName = c.contacts?.name ?? c.contacts?.phone ?? lastName;
+        }
+      }
+    }
+    prevConvsRef.current = next;
+    if (firstRunRef.current) { firstRunRef.current = false; return; }
+    if (newCount > 0) {
+      try {
+        const audio = new Audio("data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+        audio.volume = 0.4; audio.play().catch(() => {});
+      } catch {}
+      toast.message(newCount === 1 ? `Nova mensagem de ${lastName}` : `${newCount} novas mensagens`);
+      if (typeof document !== "undefined") {
+        const base = document.title.replace(/^\(\d+\)\s*/, "");
+        const totalUnread = sortedConvs.reduce((s, c) => s + (c.unread_count || 0), 0);
+        document.title = totalUnread > 0 ? `(${totalUnread}) ${base}` : base;
+      }
+    }
+  }, [sortedConvs]);
+
+
+
   return (
     <AppShell title="Atendimento">
       <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_1fr_280px]">
