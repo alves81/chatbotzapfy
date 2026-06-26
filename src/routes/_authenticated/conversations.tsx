@@ -373,9 +373,12 @@ function MessageBubble({ m }: { m: any }) {
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
         className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
-          mine ? "bg-primary text-primary-foreground" : "bg-card border"
+          mine
+            ? "bg-emerald-500 text-white rounded-br-sm dark:bg-emerald-600"
+            : "bg-white text-foreground border border-border rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100"
         }`}
       >
+
         {m.message_type === "image" && m.media_url && (
           <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
         )}
