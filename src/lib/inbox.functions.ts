@@ -187,7 +187,7 @@ export const listNotes = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("internal_notes")
-      .select("id, content, user_id, created_at, users(name)")
+      .select("id, content, user_id, created_at, users!internal_notes_user_id_fkey(name)")
       .eq("conversation_id", data.conversation_id)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
