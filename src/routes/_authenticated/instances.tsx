@@ -15,6 +15,8 @@ import {
   CircleAlert,
   Clock,
   Webhook,
+  Copy,
+  PlayCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,7 @@ import {
   deleteInstance,
   configureWebhook,
 } from "@/lib/instances.functions";
+import { getWebhookInfo, listWebhookEvents, testWebhook } from "@/lib/webhooks.functions";
 
 export const Route = createFileRoute("/_authenticated/instances")({ component: InstancesPage });
 
@@ -61,6 +64,7 @@ type InstanceRow = {
   status: string;
   phone_number: string | null;
   last_activity: string | null;
+  webhook_last_event_at: string | null;
   created_at: string;
 };
 
@@ -79,6 +83,16 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function WebhookStatusBadge({ at }: { at: string | null }) {
+  if (!at) return <Badge variant="outline" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Sem eventos</Badge>;
+  const mins = (Date.now() - new Date(at).getTime()) / 60000;
+  if (mins < 10) return <Badge variant="outline" className="bg-success/15 text-success border-success/30"><Webhook className="mr-1 h-3 w-3" />Ativo</Badge>;
+  if (mins < 60 * 24) return <Badge variant="outline" className="bg-warning/15 text-warning border-warning/30"><Webhook className="mr-1 h-3 w-3" />Ocioso</Badge>;
+  return <Badge variant="outline" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Inativo</Badge>;
+}
+
+
+
 function InstancesPage() {
   const { hasAnyRole } = useAuth();
   const canManage = hasAnyRole(["super_admin", "admin"]);
@@ -90,11 +104,27 @@ function InstancesPage() {
   const disconnectFn = useServerFn(disconnectInstance);
   const deleteFn = useServerFn(deleteInstance);
   const webhookFn = useServerFn(configureWebhook);
+  const wInfoFn = useServerFn(getWebhookInfo);
+  const wEventsFn = useServerFn(listWebhookEvents);
+  const wTestFn = useServerFn(testWebhook);
 
   const { data: instances = [], isLoading } = useQuery({
     queryKey: ["instances"],
     queryFn: () => listFn() as Promise<InstanceRow[]>,
+    refetchInterval: 15000,
   });
+
+  const { data: webhookInfo } = useQuery({
+    queryKey: ["webhook-info"],
+    queryFn: () => wInfoFn(),
+  });
+
+  const { data: webhookEvents = [] } = useQuery({
+    queryKey: ["webhook-events"],
+    queryFn: () => wEventsFn({ data: { limit: 30 } }),
+    refetchInterval: 10000,
+  });
+
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -161,6 +191,24 @@ function InstancesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const testWh = useMutation({
+    mutationFn: (id: string) => wTestFn({ data: { instance_id: id } }),
+    onSuccess: (res) => {
+      if (res.ok) toast.success(`Webhook OK (${res.status})`);
+      else toast.error(`Webhook falhou (${res.status})`);
+      void qc.invalidateQueries({ queryKey: ["webhook-events"] });
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const copyUrl = () => {
+    if (!webhookInfo?.url) return;
+    navigator.clipboard.writeText(webhookInfo.url);
+    toast.success("URL copiada");
+  };
+
+
   return (
     <AppShell
       title="Instâncias"
@@ -215,7 +263,10 @@ function InstancesPage() {
                         {inst.instance_name}
                       </CardDescription>
                     </div>
-                    <StatusBadge status={inst.status} />
+                    <div className="flex flex-col items-end gap-1">
+                      <StatusBadge status={inst.status} />
+                      <WebhookStatusBadge at={inst.webhook_last_event_at} />
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -226,6 +277,12 @@ function InstancesPage() {
                       "Sem número conectado"
                     )}
                   </div>
+                  {inst.webhook_last_event_at && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Último evento: {new Date(inst.webhook_last_event_at).toLocaleString("pt-BR")}
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
@@ -250,11 +307,23 @@ function InstancesPage() {
                         variant="outline"
                         onClick={() => configWebhook.mutate(inst.id)}
                         disabled={configWebhook.isPending}
-                        title="Reconfigurar webhook (necessário para receber mensagens)"
+                        title="Reconfigurar webhook na Evolution"
                       >
                         <Webhook className="h-3.5 w-3.5" />
                       </Button>
                     )}
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => testWh.mutate(inst.id)}
+                        disabled={testWh.isPending}
+                        title="Testar webhook (envia evento sintético)"
+                      >
+                        <PlayCircle className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+
                     {inst.status === "connected" && canManage && (
                       <Button
                         size="sm"
@@ -287,8 +356,51 @@ function InstancesPage() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
-                    )}
-                  </div>
+        )}
+
+        {/* Webhook URL + events */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Webhook className="h-4 w-4" /> Webhook da Evolution
+            </CardTitle>
+            <CardDescription>URL única para todas as instâncias desta plataforma.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Input readOnly value={webhookInfo?.url ?? ""} className="font-mono text-xs" />
+              <Button size="sm" variant="outline" onClick={copyUrl} disabled={!webhookInfo?.url}>
+                <Copy className="h-4 w-4" />
+              </Button>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Últimos eventos</p>
+              {webhookEvents.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Nenhum evento recebido ainda.</p>
+              ) : (
+                <div className="max-h-72 space-y-1 overflow-y-auto rounded border">
+                  {webhookEvents.map((e: any) => (
+                    <div key={e.id} className="flex items-start gap-2 border-b px-3 py-2 text-xs last:border-0">
+                      <span className={`mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full ${e.success ? "bg-success" : "bg-destructive"}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-medium">{e.event_type}</span>
+                          <span className="text-muted-foreground">{new Date(e.created_at).toLocaleString("pt-BR")}</span>
+                        </div>
+                        <div className="text-muted-foreground truncate">
+                          {e.instance_name ?? "—"}
+                          {e.error_message && <span className="text-destructive"> · {e.error_message}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
                 </CardContent>
               </Card>
             ))}

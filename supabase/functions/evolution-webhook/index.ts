@@ -281,11 +281,19 @@ Deno.serve(async (req) => {
 
   const instance = await findInstance(instanceName);
   if (!instance) {
-    // Unknown instance — accept silently so Evolution doesn't keep retrying forever
+    await supabase.from("webhook_events").insert({
+      instance_name: instanceName,
+      event_type: event || "UNKNOWN",
+      success: false,
+      error_message: "unknown_instance",
+      payload,
+    });
     console.warn("webhook for unknown instance:", instanceName, "event:", event);
     return json({ ok: true, ignored: "unknown_instance" });
   }
 
+  let success = true;
+  let errorMessage: string | null = null;
   try {
     switch (event) {
       case "MESSAGES_UPSERT":
@@ -301,13 +309,31 @@ Deno.serve(async (req) => {
         await handleQrUpdate(instance);
         break;
       default:
-        // Ignore unhandled events but acknowledge.
-        return json({ ok: true, ignored: event });
+        // Acknowledge unhandled events but still log them.
+        break;
     }
   } catch (e) {
-    console.error("webhook handler error:", e instanceof Error ? e.message : e);
-    return json({ error: "internal" }, 500);
+    success = false;
+    errorMessage = e instanceof Error ? e.message : String(e);
+    console.error("webhook handler error:", errorMessage);
   }
 
+  await supabase.from("webhook_events").insert({
+    company_id: (instance as any).company_id,
+    instance_id: (instance as any).id,
+    instance_name: instanceName,
+    event_type: event || "UNKNOWN",
+    success,
+    error_message: errorMessage,
+    payload,
+  });
+
+  await supabase
+    .from("instances")
+    .update({ webhook_last_event_at: new Date().toISOString() })
+    .eq("id", (instance as any).id);
+
+  if (!success) return json({ error: errorMessage }, 500);
   return json({ ok: true });
 });
+

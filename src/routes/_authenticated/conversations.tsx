@@ -144,6 +144,41 @@ function Page() {
 
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
 
+  // New-message toast: detect rising unread_count or new last_message_at vs previous poll.
+  const prevConvsRef = useRef<Map<string, { unread: number; at: string | null }>>(new Map());
+  const firstRunRef = useRef(true);
+  useEffect(() => {
+    const next = new Map<string, { unread: number; at: string | null }>();
+    let newCount = 0;
+    let lastName = "";
+    for (const c of sortedConvs) {
+      const prev = prevConvsRef.current.get(c.id);
+      next.set(c.id, { unread: c.unread_count, at: c.last_message_at });
+      if (!firstRunRef.current && prev) {
+        if (c.unread_count > prev.unread || (c.last_message_at && c.last_message_at !== prev.at && c.unread_count > 0)) {
+          newCount++;
+          lastName = c.contacts?.name ?? c.contacts?.phone ?? lastName;
+        }
+      }
+    }
+    prevConvsRef.current = next;
+    if (firstRunRef.current) { firstRunRef.current = false; return; }
+    if (newCount > 0) {
+      try {
+        const audio = new Audio("data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+        audio.volume = 0.4; audio.play().catch(() => {});
+      } catch {}
+      toast.message(newCount === 1 ? `Nova mensagem de ${lastName}` : `${newCount} novas mensagens`);
+      if (typeof document !== "undefined") {
+        const base = document.title.replace(/^\(\d+\)\s*/, "");
+        const totalUnread = sortedConvs.reduce((s, c) => s + (c.unread_count || 0), 0);
+        document.title = totalUnread > 0 ? `(${totalUnread}) ${base}` : base;
+      }
+    }
+  }, [sortedConvs]);
+
+
+
   return (
     <AppShell title="Atendimento">
       <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_1fr_280px]">
@@ -373,9 +408,12 @@ function MessageBubble({ m }: { m: any }) {
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
         className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
-          mine ? "bg-primary text-primary-foreground" : "bg-card border"
+          mine
+            ? "bg-emerald-500 text-white rounded-br-sm dark:bg-emerald-600"
+            : "bg-white text-foreground border border-border rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100"
         }`}
       >
+
         {m.message_type === "image" && m.media_url && (
           <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
         )}
@@ -397,7 +435,7 @@ function MessageBubble({ m }: { m: any }) {
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}
-        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-white/80" : "text-muted-foreground"}`}>
           {time}
           {mine && m.status && <span>· {m.status}</span>}
         </div>

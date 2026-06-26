@@ -1093,6 +1093,8 @@ export type Database = {
           phone_number: string | null
           status: string
           updated_at: string
+          webhook_last_event_at: string | null
+          webhook_url: string | null
         }
         Insert: {
           assigned_user_id?: string | null
@@ -1107,6 +1109,8 @@ export type Database = {
           phone_number?: string | null
           status?: string
           updated_at?: string
+          webhook_last_event_at?: string | null
+          webhook_url?: string | null
         }
         Update: {
           assigned_user_id?: string | null
@@ -1121,6 +1125,8 @@ export type Database = {
           phone_number?: string | null
           status?: string
           updated_at?: string
+          webhook_last_event_at?: string | null
+          webhook_url?: string | null
         }
         Relationships: [
           {
@@ -1719,6 +1725,57 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      webhook_events: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          error_message: string | null
+          event_type: string
+          id: string
+          instance_id: string | null
+          instance_name: string | null
+          payload: Json | null
+          success: boolean
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          event_type: string
+          id?: string
+          instance_id?: string | null
+          instance_name?: string | null
+          payload?: Json | null
+          success?: boolean
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          error_message?: string | null
+          event_type?: string
+          id?: string
+          instance_id?: string | null
+          instance_name?: string | null
+          payload?: Json | null
+          success?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "webhook_events_instance_id_fkey"
+            columns: ["instance_id"]
+            isOneToOne: false
+            referencedRelation: "instances"
             referencedColumns: ["id"]
           },
         ]
