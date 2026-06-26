@@ -400,7 +400,7 @@ function MessageBubble({ m }: { m: any }) {
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}
-        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-white/80" : "text-muted-foreground"}`}>
           {time}
           {mine && m.status && <span>· {m.status}</span>}
         </div>
