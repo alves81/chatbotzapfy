@@ -49,6 +49,7 @@ import {
   refreshInstanceStatus,
   disconnectInstance,
   deleteInstance,
+  configureWebhook,
 } from "@/lib/instances.functions";
 
 export const Route = createFileRoute("/_authenticated/instances")({ component: InstancesPage });
