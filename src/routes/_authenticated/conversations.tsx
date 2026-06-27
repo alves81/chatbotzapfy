@@ -427,8 +427,8 @@ function MessageBubble({ m }: { m: any }) {
       <div
         className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? "bg-emerald-500 text-white rounded-br-sm dark:bg-emerald-600"
-            : "bg-white text-foreground border border-border rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100"
+            ? "bg-[#dcf8c6] text-zinc-900 rounded-br-sm dark:bg-emerald-700 dark:text-white"
+            : "bg-white text-zinc-900 border border-zinc-200 rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
         }`}
       >
 
