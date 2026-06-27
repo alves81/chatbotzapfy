@@ -63,10 +63,13 @@ function Page() {
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
 
+  const { profile } = useAuth();
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [draft, setDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
