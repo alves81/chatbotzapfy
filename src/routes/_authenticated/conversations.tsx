@@ -149,38 +149,51 @@ function Page() {
 
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
 
-  // New-message toast: detect rising unread_count or new last_message_at vs previous poll.
-  const prevConvsRef = useRef<Map<string, { unread: number; at: string | null }>>(new Map());
-  const firstRunRef = useRef(true);
+  // Update tab title with total unread count
   useEffect(() => {
-    const next = new Map<string, { unread: number; at: string | null }>();
-    let newCount = 0;
-    let lastName = "";
-    for (const c of sortedConvs) {
-      const prev = prevConvsRef.current.get(c.id);
-      next.set(c.id, { unread: c.unread_count, at: c.last_message_at });
-      if (!firstRunRef.current && prev) {
-        if (c.unread_count > prev.unread || (c.last_message_at && c.last_message_at !== prev.at && c.unread_count > 0)) {
-          newCount++;
-          lastName = c.contacts?.name ?? c.contacts?.phone ?? lastName;
-        }
-      }
-    }
-    prevConvsRef.current = next;
-    if (firstRunRef.current) { firstRunRef.current = false; return; }
-    if (newCount > 0) {
-      try {
-        const audio = new Audio("data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
-        audio.volume = 0.4; audio.play().catch(() => {});
-      } catch {}
-      toast.message(newCount === 1 ? `Nova mensagem de ${lastName}` : `${newCount} novas mensagens`);
-      if (typeof document !== "undefined") {
-        const base = document.title.replace(/^\(\d+\)\s*/, "");
-        const totalUnread = sortedConvs.reduce((s, c) => s + (c.unread_count || 0), 0);
-        document.title = totalUnread > 0 ? `(${totalUnread}) ${base}` : base;
-      }
-    }
+    if (typeof document === "undefined") return;
+    const base = document.title.replace(/^\(\d+\)\s*/, "");
+    const total = sortedConvs.reduce((s, c) => s + (c.unread_count || 0), 0);
+    document.title = total > 0 ? `(${total}) ${base}` : base;
   }, [sortedConvs]);
+
+  // Realtime: subscribe to new inbound messages for this company
+  useEffect(() => {
+    if (!profile?.company_id) return;
+    const channel = supabase
+      .channel(`inbox-${profile.company_id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages", filter: `company_id=eq.${profile.company_id}` },
+        (payload) => {
+          const m = payload.new as { conversation_id: string; from_me: boolean; content: string | null; caption: string | null; message_type: string };
+          qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+          if (m.conversation_id === selectedIdRef.current) {
+            qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedIdRef.current] });
+          }
+          if (!m.from_me) {
+            const preview = (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80);
+            toast.message("Nova mensagem", { description: preview });
+            try {
+              const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+              const o = ctx.createOscillator(); const g = ctx.createGain();
+              o.connect(g); g.connect(ctx.destination);
+              o.frequency.value = 880; g.gain.value = 0.05;
+              o.start(); o.stop(ctx.currentTime + 0.15);
+              setTimeout(() => ctx.close(), 300);
+            } catch {}
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "conversations", filter: `company_id=eq.${profile.company_id}` },
+        () => qc.invalidateQueries({ queryKey: ["inbox-convs"] }),
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [profile?.company_id, qc]);
+
 
 
 
