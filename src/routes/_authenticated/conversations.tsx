@@ -8,6 +8,8 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -61,10 +63,13 @@ function Page() {
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
 
+  const { profile } = useAuth();
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
+  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [draft, setDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -144,38 +149,51 @@ function Page() {
 
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
 
-  // New-message toast: detect rising unread_count or new last_message_at vs previous poll.
-  const prevConvsRef = useRef<Map<string, { unread: number; at: string | null }>>(new Map());
-  const firstRunRef = useRef(true);
+  // Update tab title with total unread count
   useEffect(() => {
-    const next = new Map<string, { unread: number; at: string | null }>();
-    let newCount = 0;
-    let lastName = "";
-    for (const c of sortedConvs) {
-      const prev = prevConvsRef.current.get(c.id);
-      next.set(c.id, { unread: c.unread_count, at: c.last_message_at });
-      if (!firstRunRef.current && prev) {
-        if (c.unread_count > prev.unread || (c.last_message_at && c.last_message_at !== prev.at && c.unread_count > 0)) {
-          newCount++;
-          lastName = c.contacts?.name ?? c.contacts?.phone ?? lastName;
-        }
-      }
-    }
-    prevConvsRef.current = next;
-    if (firstRunRef.current) { firstRunRef.current = false; return; }
-    if (newCount > 0) {
-      try {
-        const audio = new Audio("data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
-        audio.volume = 0.4; audio.play().catch(() => {});
-      } catch {}
-      toast.message(newCount === 1 ? `Nova mensagem de ${lastName}` : `${newCount} novas mensagens`);
-      if (typeof document !== "undefined") {
-        const base = document.title.replace(/^\(\d+\)\s*/, "");
-        const totalUnread = sortedConvs.reduce((s, c) => s + (c.unread_count || 0), 0);
-        document.title = totalUnread > 0 ? `(${totalUnread}) ${base}` : base;
-      }
-    }
+    if (typeof document === "undefined") return;
+    const base = document.title.replace(/^\(\d+\)\s*/, "");
+    const total = sortedConvs.reduce((s, c) => s + (c.unread_count || 0), 0);
+    document.title = total > 0 ? `(${total}) ${base}` : base;
   }, [sortedConvs]);
+
+  // Realtime: subscribe to new inbound messages for this company
+  useEffect(() => {
+    if (!profile?.company_id) return;
+    const channel = supabase
+      .channel(`inbox-${profile.company_id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages", filter: `company_id=eq.${profile.company_id}` },
+        (payload) => {
+          const m = payload.new as { conversation_id: string; from_me: boolean; content: string | null; caption: string | null; message_type: string };
+          qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+          if (m.conversation_id === selectedIdRef.current) {
+            qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedIdRef.current] });
+          }
+          if (!m.from_me) {
+            const preview = (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80);
+            toast.message("Nova mensagem", { description: preview });
+            try {
+              const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+              const o = ctx.createOscillator(); const g = ctx.createGain();
+              o.connect(g); g.connect(ctx.destination);
+              o.frequency.value = 880; g.gain.value = 0.05;
+              o.start(); o.stop(ctx.currentTime + 0.15);
+              setTimeout(() => ctx.close(), 300);
+            } catch {}
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "conversations", filter: `company_id=eq.${profile.company_id}` },
+        () => qc.invalidateQueries({ queryKey: ["inbox-convs"] }),
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [profile?.company_id, qc]);
+
 
 
 
@@ -280,7 +298,7 @@ function Page() {
                   )}
                 </div>
               </div>
-              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
+              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
                   <MessageBubble key={m.id} m={m} />
                 ))}
@@ -409,8 +427,8 @@ function MessageBubble({ m }: { m: any }) {
       <div
         className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? "bg-emerald-500 text-white rounded-br-sm dark:bg-emerald-600"
-            : "bg-white text-foreground border border-border rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100"
+            ? "bg-[#dcf8c6] text-zinc-900 rounded-br-sm dark:bg-emerald-700 dark:text-white"
+            : "bg-white text-zinc-900 border border-zinc-200 rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
         }`}
       >
 
@@ -435,7 +453,7 @@ function MessageBubble({ m }: { m: any }) {
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}
-        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-white/80" : "text-muted-foreground"}`}>
+        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-zinc-600 dark:text-white/80" : "text-zinc-500 dark:text-zinc-400"}`}>
           {time}
           {mine && m.status && <span>· {m.status}</span>}
         </div>
