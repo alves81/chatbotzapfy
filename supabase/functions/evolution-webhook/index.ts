@@ -257,15 +257,18 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  // Optional shared-secret check
+  // Mandatory shared-secret check — reject if token is not configured or does not match.
   const expected = Deno.env.get("EVOLUTION_WEBHOOK_TOKEN");
-  if (expected) {
-    const provided =
-      req.headers.get("apikey") ||
-      req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
-      "";
-    if (provided !== expected) return json({ error: "unauthorized" }, 401);
+  if (!expected) {
+    console.error("EVOLUTION_WEBHOOK_TOKEN is not configured; rejecting request");
+    return json({ error: "webhook not configured" }, 401);
   }
+  const provided =
+    req.headers.get("apikey") ||
+    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
+    "";
+  if (provided !== expected) return json({ error: "unauthorized" }, 401);
+
 
   let payload: any = null;
   try {
