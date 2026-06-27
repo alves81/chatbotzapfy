@@ -1785,13 +1785,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_company_id: { Args: { _user_id: string }; Returns: string }
-      get_role: { Args: { _user_id: string }; Returns: string }
-      has_any_role: {
-        Args: { _roles: string[]; _user_id: string }
-        Returns: boolean
-      }
-      has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
       verify_cron_secret: { Args: { p_secret: string }; Returns: boolean }
     }
     Enums: {
