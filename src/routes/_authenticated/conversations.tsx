@@ -298,7 +298,7 @@ function Page() {
                   )}
                 </div>
               </div>
-              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
+              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
                   <MessageBubble key={m.id} m={m} />
                 ))}
