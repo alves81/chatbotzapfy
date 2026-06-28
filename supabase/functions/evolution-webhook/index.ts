@@ -161,7 +161,10 @@ async function handleMessagesUpsert(instance: { id: string; company_id: string }
   const items: any[] = Array.isArray(data?.messages) ? data.messages : [data];
   for (const msg of items) {
     if (!msg?.key) continue;
-    const fromMe: boolean = !!msg.key.fromMe;
+    // Evolution may send fromMe as boolean or as a string. Treat only true/"true"
+    // as outbound; "false" must remain inbound so the UI can style and notify.
+    const rawFromMe = msg.key.fromMe;
+    const fromMe: boolean = rawFromMe === true || String(rawFromMe).toLowerCase() === "true";
     const remoteJid: string = msg.key.remoteJid ?? "";
     if (remoteJid.endsWith("@g.us") || remoteJid === "status@broadcast") continue; // skip groups / status
 
