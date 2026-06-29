@@ -484,7 +484,7 @@ function CampaignProgress({ campaign }: { campaign: { sent_count: number | null;
   );
 }
 
-function progressValue(campaign: Pick<Campaign, "sent_count" | "total_recipients">) {
+function progressValue(campaign: { sent_count?: number | null; total_recipients?: number | null }) {
   if (!campaign.total_recipients) return 0;
   return Math.min(100, Math.round(((campaign.sent_count ?? 0) / campaign.total_recipients) * 100));
 }
