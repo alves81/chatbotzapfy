@@ -211,7 +211,7 @@ function Page() {
                     </div>
                     <p className="text-xs text-muted-foreground">Criada em {formatDate(selected.created_at)}</p>
                   </div>
-                  <CampaignProgress campaign={selected as Campaign} />
+                  <CampaignProgress campaign={selected} />
                   <div className="flex gap-2">
                     <Button
                       variant="outline"
@@ -470,7 +470,7 @@ function StatusBadge({ status }: { status: string }) {
   return <Badge className={entry.className}><Icon className="mr-1 h-3 w-3" />{entry.label}</Badge>;
 }
 
-function CampaignProgress({ campaign }: { campaign: Campaign }) {
+function CampaignProgress({ campaign }: { campaign: { sent_count: number | null; total_recipients: number | null; error_count: number | null } }) {
   return (
     <div className="space-y-2 rounded-md border p-3">
       <div className="flex justify-between text-sm"><span>Progresso</span><span>{Math.round(progressValue(campaign))}%</span></div>
