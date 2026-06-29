@@ -135,7 +135,8 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
               .eq("id", s.id);
           }
 
-          if (s.campaign_id) {
+          const schedule = s as typeof s & { campaign_id?: string | null };
+          if (schedule.campaign_id && schedule.contact_id) {
             await supabaseAdmin
               .from("campaign_recipients")
               .update({
@@ -144,24 +145,24 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
                 sent_at: sendError ? null : new Date().toISOString(),
                 ...(sentText ? { resolved_message: sentText } : {}),
               })
-              .eq("campaign_id", s.campaign_id)
-              .eq("contact_id", s.contact_id);
+              .eq("campaign_id", schedule.campaign_id)
+              .eq("contact_id", schedule.contact_id);
 
             const [{ count: sentCount }, { count: errorCount }, { count: pendingCount }] = await Promise.all([
               supabaseAdmin
                 .from("campaign_recipients")
                 .select("id", { count: "exact", head: true })
-                .eq("campaign_id", s.campaign_id)
+                .eq("campaign_id", schedule.campaign_id)
                 .in("status", ["sent", "delivered", "read"]),
               supabaseAdmin
                 .from("campaign_recipients")
                 .select("id", { count: "exact", head: true })
-                .eq("campaign_id", s.campaign_id)
+                .eq("campaign_id", schedule.campaign_id)
                 .eq("status", "error"),
               supabaseAdmin
                 .from("campaign_recipients")
                 .select("id", { count: "exact", head: true })
-                .eq("campaign_id", s.campaign_id)
+                .eq("campaign_id", schedule.campaign_id)
                 .eq("status", "pending"),
             ]);
             const remaining = pendingCount ?? 0;
@@ -174,7 +175,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
                 started_at: new Date().toISOString(),
                 completed_at: remaining === 0 ? new Date().toISOString() : null,
               })
-              .eq("id", s.campaign_id);
+              .eq("id", schedule.campaign_id);
           }
         }
 
