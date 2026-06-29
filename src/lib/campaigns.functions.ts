@@ -36,9 +36,9 @@ function resolveText(body: string, contact: { name: string | null; phone: string
     .replaceAll("{{phone}}", contact.phone ?? "");
 }
 
-function nextScheduleAt(start: Date, index: number, minSeconds: number, maxSeconds: number) {
-  const avg = Math.max(minSeconds, Math.floor((minSeconds + maxSeconds) / 2));
-  return new Date(start.getTime() + index * avg * 1000);
+function nextScheduleAt(start: Date, index: number, minMinutes: number, maxMinutes: number) {
+  const avgMinutes = Math.max(minMinutes, Math.floor((minMinutes + maxMinutes) / 2));
+  return new Date(start.getTime() + index * avgMinutes * 60_000);
 }
 
 export const listCampaigns = createServerFn({ method: "GET" })
