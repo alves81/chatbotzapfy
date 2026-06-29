@@ -49,6 +49,23 @@ type ConvRow = {
   queues: { name: string; color: string } | null;
 };
 
+type InboxMessage = {
+  id: string;
+  conversation_id?: string;
+  from_me: boolean | string | number | null;
+  message_type: string;
+  content: string | null;
+  media_url?: string | null;
+  file_name?: string | null;
+  caption: string | null;
+  status: string | null;
+  timestamp: string | null;
+};
+
+function isOutbound(value: unknown) {
+  return value === true || value === 1 || String(value).toLowerCase() === "true";
+}
+
 function Page() {
   const qc = useQueryClient();
   const listFn = useServerFn(listConversations);
@@ -92,6 +109,7 @@ function Page() {
     enabled: !!selectedId,
     refetchInterval: 3000,
   });
+  const lastInboundIdRef = useRef<string | null>(null);
 
   const { data: notes = [] } = useQuery({
     queryKey: ["inbox-notes", selectedId],
@@ -166,12 +184,12 @@ function Page() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `company_id=eq.${profile.company_id}` },
         (payload) => {
-          const m = payload.new as { conversation_id: string; from_me: boolean; content: string | null; caption: string | null; message_type: string };
+          const m = payload.new as InboxMessage;
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
           if (m.conversation_id === selectedIdRef.current) {
             qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedIdRef.current] });
           }
-          if (!m.from_me) {
+          if (!isOutbound(m.from_me)) {
             const preview = (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80);
             toast.message("Nova mensagem", { description: preview });
             try {
@@ -193,6 +211,35 @@ function Page() {
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [profile?.company_id, qc]);
+
+  // Fallback notification: server functions already poll the list/messages; this guarantees
+  // visible alerts even when the browser cannot keep a realtime socket open.
+  useEffect(() => {
+    const inbound = (messages as InboxMessage[]).filter((m) => !isOutbound(m.from_me));
+    const latest = inbound[inbound.length - 1];
+    if (!latest?.id) return;
+    if (lastInboundIdRef.current === null) {
+      lastInboundIdRef.current = latest.id;
+      return;
+    }
+    if (lastInboundIdRef.current !== latest.id) {
+      lastInboundIdRef.current = latest.id;
+      const preview = (latest.content ?? latest.caption ?? `[${latest.message_type}]`).slice(0, 80);
+      toast.message("Nova mensagem", { description: preview });
+      try {
+        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.frequency.value = 880;
+        gain.gain.value = 0.05;
+        oscillator.start();
+        oscillator.stop(ctx.currentTime + 0.15);
+        setTimeout(() => ctx.close(), 300);
+      } catch {}
+    }
+  }, [messages]);
 
 
 
@@ -419,8 +466,8 @@ function Page() {
   );
 }
 
-function MessageBubble({ m }: { m: any }) {
-  const mine = m.from_me;
+function MessageBubble({ m }: { m: InboxMessage }) {
+  const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
