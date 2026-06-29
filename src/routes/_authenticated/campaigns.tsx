@@ -1,0 +1,495 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo, useState } from "react";
+import {
+  CalendarClock,
+  CheckCircle2,
+  Megaphone,
+  PauseCircle,
+  Plus,
+  RefreshCcw,
+  Search,
+  Send,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/app-shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  cancelCampaign,
+  createCampaign,
+  deleteCampaign,
+  getCampaign,
+  listCampaignContactOptions,
+  listCampaigns,
+} from "@/lib/campaigns.functions";
+import { listInstances } from "@/lib/instances.functions";
+import { listTags } from "@/lib/tags.functions";
+import { listTemplates } from "@/lib/templates.functions";
+
+export const Route = createFileRoute("/_authenticated/campaigns")({ component: Page });
+
+type Campaign = Awaited<ReturnType<typeof listCampaigns>>[number];
+
+const statusMap: Record<string, { label: string; className: string; icon: typeof CalendarClock }> = {
+  draft: { label: "Rascunho", className: "bg-muted text-muted-foreground", icon: PauseCircle },
+  scheduled: { label: "Agendada", className: "bg-blue-500/15 text-blue-700 dark:text-blue-300", icon: CalendarClock },
+  running: { label: "Rodando", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300", icon: Send },
+  completed: { label: "Concluída", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300", icon: CheckCircle2 },
+  paused: { label: "Pausada", className: "bg-amber-500/15 text-amber-700 dark:text-amber-300", icon: PauseCircle },
+  cancelled: { label: "Cancelada", className: "bg-destructive/15 text-destructive", icon: XCircle },
+};
+
+function Page() {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const fetchCampaigns = useServerFn(listCampaigns);
+  const fetchCampaign = useServerFn(getCampaign);
+  const fetchInstances = useServerFn(listInstances);
+  const fetchTags = useServerFn(listTags);
+  const fetchTemplates = useServerFn(listTemplates);
+  const fetchContacts = useServerFn(listCampaignContactOptions);
+  const createCampaignFn = useServerFn(createCampaign);
+  const cancelCampaignFn = useServerFn(cancelCampaign);
+  const deleteCampaignFn = useServerFn(deleteCampaign);
+
+  const campaignsQuery = useQuery({ queryKey: ["campaigns"], queryFn: () => fetchCampaigns() });
+  const instancesQuery = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: () => fetchTags() });
+  const templatesQuery = useQuery({ queryKey: ["templates"], queryFn: () => fetchTemplates() });
+  const contactsQuery = useQuery({ queryKey: ["campaign-contacts"], queryFn: () => fetchContacts() });
+  const detailQuery = useQuery({
+    queryKey: ["campaign", selectedId],
+    queryFn: () => fetchCampaign({ data: { id: selectedId! } }),
+    enabled: !!selectedId,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: createCampaignFn,
+    onSuccess: (result) => {
+      toast.success(`Campanha criada com ${result.total} destinatários`);
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Não foi possível criar a campanha"),
+  });
+  const cancelMutation = useMutation({
+    mutationFn: cancelCampaignFn,
+    onSuccess: () => {
+      toast.success("Campanha cancelada");
+      void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      void queryClient.invalidateQueries({ queryKey: ["campaign", selectedId] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Não foi possível cancelar"),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: deleteCampaignFn,
+    onSuccess: () => {
+      toast.success("Campanha removida");
+      setSelectedId(null);
+      void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Não foi possível remover"),
+  });
+
+  const campaigns = campaignsQuery.data ?? [];
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return campaigns;
+    return campaigns.filter((c) => c.name.toLowerCase().includes(term) || c.description?.toLowerCase().includes(term));
+  }, [campaigns, search]);
+  const selected = detailQuery.data?.campaign;
+
+  return (
+    <AppShell title="Campanhas">
+      <div className="flex h-[calc(100vh-8rem)] min-h-[620px] flex-col gap-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-normal">Disparos em massa</h1>
+            <p className="text-sm text-muted-foreground">Segmente contatos, aplique modelos e acompanhe cada envio agendado.</p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => void campaignsQuery.refetch()}>
+              <RefreshCcw className="mr-2 h-4 w-4" /> Atualizar
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm"><Plus className="mr-2 h-4 w-4" /> Nova campanha</Button>
+              </DialogTrigger>
+              <CampaignForm
+                contacts={contactsQuery.data ?? []}
+                instances={instancesQuery.data ?? []}
+                tags={tagsQuery.data ?? []}
+                templates={templatesQuery.data ?? []}
+                loading={createMutation.isPending}
+                onSubmit={(payload) => createMutation.mutate({ data: payload })}
+              />
+            </Dialog>
+          </div>
+        </div>
+
+        <div className="grid flex-1 gap-4 overflow-hidden xl:grid-cols-[minmax(0,1.25fr)_420px]">
+          <Card className="overflow-hidden">
+            <CardHeader className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle className="flex items-center gap-2 text-base"><Megaphone className="h-4 w-4" /> Campanhas</CardTitle>
+                <div className="relative w-full max-w-xs">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input className="pl-9" placeholder="Buscar campanha..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="overflow-auto p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Campanha</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Progresso</TableHead>
+                    <TableHead>Agendada</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((campaign) => (
+                    <CampaignRow
+                      key={campaign.id}
+                      campaign={campaign}
+                      selected={selectedId === campaign.id}
+                      onSelect={() => setSelectedId(campaign.id)}
+                      onCancel={() => cancelMutation.mutate({ data: { id: campaign.id } })}
+                    />
+                  ))}
+                  {!filtered.length && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                        Nenhuma campanha encontrada.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-base">Detalhes</CardTitle>
+            </CardHeader>
+            <CardContent className="h-full overflow-auto">
+              {!selectedId ? (
+                <div className="flex h-72 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+                  Selecione uma campanha para ver destinatários.
+                </div>
+              ) : detailQuery.isLoading ? (
+                <div className="text-sm text-muted-foreground">Carregando...</div>
+              ) : selected ? (
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="font-semibold">{selected.name}</h2>
+                        <p className="text-sm text-muted-foreground">{selected.description || "Sem descrição"}</p>
+                      </div>
+                      <StatusBadge status={selected.status} />
+                    </div>
+                    <p className="text-xs text-muted-foreground">Criada em {formatDate(selected.created_at)}</p>
+                  </div>
+                  <CampaignProgress campaign={selected as Campaign} />
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!["draft", "scheduled", "running", "paused"].includes(selected.status)}
+                      onClick={() => cancelMutation.mutate({ data: { id: selected.id } })}
+                    >
+                      <XCircle className="mr-2 h-4 w-4" /> Cancelar
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={() => deleteMutation.mutate({ data: { id: selected.id } })}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Remover
+                    </Button>
+                  </div>
+                  <Separator />
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-medium">Destinatários</h3>
+                    <div className="space-y-2">
+                      {(detailQuery.data?.recipients ?? []).map((recipient: any) => (
+                        <div key={recipient.id} className="rounded-md border p-3 text-sm">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-medium">{recipient.contacts?.name || recipient.contacts?.phone || "Contato"}</div>
+                              <div className="text-xs text-muted-foreground">{recipient.contacts?.phone}</div>
+                            </div>
+                            <Badge variant="outline">{recipient.status}</Badge>
+                          </div>
+                          <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{recipient.resolved_message}</p>
+                          {recipient.error_message && <p className="mt-2 text-xs text-destructive">{recipient.error_message}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">Campanha não encontrada.</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+
+function CampaignRow({ campaign, selected, onSelect, onCancel }: { campaign: Campaign; selected: boolean; onSelect: () => void; onCancel: () => void }) {
+  const progress = progressValue(campaign);
+  return (
+    <TableRow className={selected ? "bg-muted/60" : undefined} onClick={onSelect}>
+      <TableCell>
+        <div className="font-medium">{campaign.name}</div>
+        <div className="text-xs text-muted-foreground">
+          {campaign.instances?.name || "Instância"} · {campaign.templates?.name || "Mensagem manual"}
+        </div>
+      </TableCell>
+      <TableCell><StatusBadge status={campaign.status} /></TableCell>
+      <TableCell className="min-w-48">
+        <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+          <span>{campaign.sent_count ?? 0}/{campaign.total_recipients ?? 0}</span>
+          <span>{campaign.error_count ?? 0} erros</span>
+        </div>
+        <Progress value={progress} className="h-2" />
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">{formatDate(campaign.scheduled_at)}</TableCell>
+      <TableCell className="text-right">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!["draft", "scheduled", "running", "paused"].includes(campaign.status)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCancel();
+          }}
+        >
+          Cancelar
+        </Button>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function CampaignForm({
+  contacts,
+  instances,
+  tags,
+  templates,
+  loading,
+  onSubmit,
+}: {
+  contacts: Array<{ id: string; name: string | null; phone: string }>;
+  instances: Array<{ id: string; name: string }>;
+  tags: Array<{ id: string; name: string }>;
+  templates: Array<{ id: string; name: string; body: string }>;
+  loading: boolean;
+  onSubmit: (payload: any) => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [instanceId, setInstanceId] = useState("");
+  const [templateId, setTemplateId] = useState("manual");
+  const [message, setMessage] = useState("");
+  const [recipientType, setRecipientType] = useState<"all" | "tag" | "manual">("all");
+  const [tagId, setTagId] = useState("");
+  const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [delayMin, setDelayMin] = useState(10);
+  const [delayMax, setDelayMax] = useState(30);
+  const [dailyLimit, setDailyLimit] = useState(500);
+  const [contactSearch, setContactSearch] = useState("");
+
+  const filteredContacts = contacts.filter((contact) => {
+    const term = contactSearch.trim().toLowerCase();
+    if (!term) return true;
+    return contact.name?.toLowerCase().includes(term) || contact.phone.includes(term);
+  });
+  const selectedTemplate = templates.find((template) => template.id === templateId);
+
+  function submit() {
+    onSubmit({
+      name,
+      description: description || null,
+      instance_id: instanceId,
+      template_id: templateId === "manual" ? null : templateId,
+      message: templateId === "manual" ? message : null,
+      recipient_type: recipientType,
+      recipient_tag_id: recipientType === "tag" ? tagId : null,
+      contact_ids: recipientType === "manual" ? selectedContacts : null,
+      scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+      delay_min: delayMin,
+      delay_max: delayMax,
+      daily_limit: dailyLimit,
+    });
+  }
+
+  return (
+    <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-3xl">
+      <DialogHeader><DialogTitle>Nova campanha</DialogTitle></DialogHeader>
+      <Tabs defaultValue="setup" className="space-y-4">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="setup">Configuração</TabsTrigger>
+          <TabsTrigger value="audience">Público</TabsTrigger>
+          <TabsTrigger value="schedule">Agendamento</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="setup" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Nome</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Black Friday VIP" />
+            </div>
+            <div className="space-y-2">
+              <Label>Instância</Label>
+              <Select value={instanceId} onValueChange={setInstanceId}>
+                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>{instances.map((i) => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Descrição</Label>
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Objetivo ou observação interna" />
+          </div>
+          <div className="space-y-2">
+            <Label>Modelo</Label>
+            <Select value={templateId} onValueChange={setTemplateId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="manual">Mensagem manual</SelectItem>
+                {templates.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {templateId === "manual" ? (
+            <div className="space-y-2">
+              <Label>Mensagem</Label>
+              <Textarea rows={6} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Use {{nome}} e {{telefone}} para personalizar." />
+            </div>
+          ) : (
+            <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">{selectedTemplate?.body}</div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="audience" className="space-y-4">
+          <div className="space-y-2">
+            <Label>Destinatários</Label>
+            <Select value={recipientType} onValueChange={(v: "all" | "tag" | "manual") => setRecipientType(v)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os contatos</SelectItem>
+                <SelectItem value="tag">Por tag</SelectItem>
+                <SelectItem value="manual">Seleção manual</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {recipientType === "tag" && (
+            <div className="space-y-2">
+              <Label>Tag</Label>
+              <Select value={tagId} onValueChange={setTagId}>
+                <SelectTrigger><SelectValue placeholder="Selecione uma tag" /></SelectTrigger>
+                <SelectContent>{tags.map((tag) => <SelectItem key={tag.id} value={tag.id}>{tag.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
+          {recipientType === "manual" && (
+            <div className="space-y-3">
+              <Input placeholder="Buscar contato..." value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} />
+              <div className="max-h-72 overflow-auto rounded-md border">
+                {filteredContacts.map((contact) => (
+                  <label key={contact.id} className="flex cursor-pointer items-center gap-3 border-b p-3 text-sm last:border-b-0">
+                    <input
+                      type="checkbox"
+                      checked={selectedContacts.includes(contact.id)}
+                      onChange={(e) =>
+                        setSelectedContacts((prev) => (e.target.checked ? [...prev, contact.id] : prev.filter((id) => id !== contact.id)))
+                      }
+                    />
+                    <span className="flex-1"><strong>{contact.name || contact.phone}</strong><br /><span className="text-xs text-muted-foreground">{contact.phone}</span></span>
+                  </label>
+                ))}
+              </div>
+              <div className="text-xs text-muted-foreground">{selectedContacts.length} selecionados</div>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="schedule" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Início</Label>
+              <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Limite diário</Label>
+              <Input type="number" min={1} value={dailyLimit} onChange={(e) => setDailyLimit(Number(e.target.value))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Intervalo mínimo (seg.)</Label>
+              <Input type="number" min={0} value={delayMin} onChange={(e) => setDelayMin(Number(e.target.value))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Intervalo máximo (seg.)</Label>
+              <Input type="number" min={0} value={delayMax} onChange={(e) => setDelayMax(Number(e.target.value))} />
+            </div>
+          </div>
+          <Button disabled={loading} className="w-full" onClick={submit}>
+            <Send className="mr-2 h-4 w-4" /> {loading ? "Criando..." : "Criar campanha"}
+          </Button>
+        </TabsContent>
+      </Tabs>
+    </DialogContent>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const entry = statusMap[status] ?? statusMap.draft;
+  const Icon = entry.icon;
+  return <Badge className={entry.className}><Icon className="mr-1 h-3 w-3" />{entry.label}</Badge>;
+}
+
+function CampaignProgress({ campaign }: { campaign: Campaign }) {
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <div className="flex justify-between text-sm"><span>Progresso</span><span>{Math.round(progressValue(campaign))}%</span></div>
+      <Progress value={progressValue(campaign)} className="h-2" />
+      <div className="grid grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
+        <div><strong className="block text-foreground">{campaign.total_recipients ?? 0}</strong>Total</div>
+        <div><strong className="block text-foreground">{campaign.sent_count ?? 0}</strong>Enviados</div>
+        <div><strong className="block text-foreground">{campaign.error_count ?? 0}</strong>Erros</div>
+      </div>
+    </div>
+  );
+}
+
+function progressValue(campaign: Pick<Campaign, "sent_count" | "total_recipients">) {
+  if (!campaign.total_recipients) return 0;
+  return Math.min(100, Math.round(((campaign.sent_count ?? 0) / campaign.total_recipients) * 100));
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+}
