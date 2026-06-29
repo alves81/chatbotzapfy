@@ -447,11 +447,11 @@ function CampaignForm({
               <Input type="number" min={1} value={dailyLimit} onChange={(e) => setDailyLimit(Number(e.target.value))} />
             </div>
             <div className="space-y-2">
-              <Label>Intervalo mínimo (seg.)</Label>
+              <Label>Intervalo mínimo (min.)</Label>
               <Input type="number" min={0} value={delayMin} onChange={(e) => setDelayMin(Number(e.target.value))} />
             </div>
             <div className="space-y-2">
-              <Label>Intervalo máximo (seg.)</Label>
+              <Label>Intervalo máximo (min.)</Label>
               <Input type="number" min={0} value={delayMax} onChange={(e) => setDelayMax(Number(e.target.value))} />
             </div>
           </div>
