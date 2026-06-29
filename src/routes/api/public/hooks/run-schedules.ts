@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
         const { data: due, error } = await supabaseAdmin
           .from("schedules")
           .select(
-            "id, company_id, contact_id, instance_id, template_id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, status, next_run_at"
+            "id, company_id, contact_id, campaign_id, instance_id, template_id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, status, next_run_at"
           )
           .eq("status", "pending")
           .not("next_run_at", "is", null)
@@ -64,6 +64,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
 
         for (const s of due) {
           let sendError: string | null = null;
+          let sentText = "";
           try {
             // Resolve contact + instance + message body
             const [contactRes, instRes, tplRes] = await Promise.all([
@@ -80,8 +81,13 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
             if (!inst?.instance_name) throw new Error("Instância não encontrada");
 
             let text = (tpl?.body ?? s.message ?? "").toString();
-            text = text.replaceAll("{{nome}}", contact.name ?? "").replaceAll("{{name}}", contact.name ?? "");
+            text = text
+              .replaceAll("{{nome}}", contact.name ?? "")
+              .replaceAll("{{name}}", contact.name ?? "")
+              .replaceAll("{{telefone}}", contact.phone ?? "")
+              .replaceAll("{{phone}}", contact.phone ?? "");
             if (!text.trim()) throw new Error("Mensagem vazia");
+            sentText = text;
 
             // Normalize Brazilian phone numbers: ensure country code 55
             const digits = String(contact.phone).replace(/\D/g, "");
@@ -127,6 +133,49 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
                 status: "pending",
               })
               .eq("id", s.id);
+          }
+
+          const schedule = s as typeof s & { campaign_id?: string | null };
+          if (schedule.campaign_id && schedule.contact_id) {
+            await supabaseAdmin
+              .from("campaign_recipients")
+              .update({
+                status: sendError ? "error" : "sent",
+                error_message: sendError,
+                sent_at: sendError ? null : new Date().toISOString(),
+                ...(sentText ? { resolved_message: sentText } : {}),
+              })
+              .eq("campaign_id", schedule.campaign_id)
+              .eq("contact_id", schedule.contact_id);
+
+            const [{ count: sentCount }, { count: errorCount }, { count: pendingCount }] = await Promise.all([
+              supabaseAdmin
+                .from("campaign_recipients")
+                .select("id", { count: "exact", head: true })
+                .eq("campaign_id", schedule.campaign_id)
+                .in("status", ["sent", "delivered", "read"]),
+              supabaseAdmin
+                .from("campaign_recipients")
+                .select("id", { count: "exact", head: true })
+                .eq("campaign_id", schedule.campaign_id)
+                .eq("status", "error"),
+              supabaseAdmin
+                .from("campaign_recipients")
+                .select("id", { count: "exact", head: true })
+                .eq("campaign_id", schedule.campaign_id)
+                .eq("status", "pending"),
+            ]);
+            const remaining = pendingCount ?? 0;
+            await supabaseAdmin
+              .from("campaigns")
+              .update({
+                status: remaining === 0 ? (errorCount ? "error" : "completed") : "running",
+                sent_count: sentCount ?? 0,
+                error_count: errorCount ?? 0,
+                started_at: new Date().toISOString(),
+                completed_at: remaining === 0 ? new Date().toISOString() : null,
+              })
+              .eq("id", schedule.campaign_id);
           }
         }
 

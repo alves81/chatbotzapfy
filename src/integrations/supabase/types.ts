@@ -246,6 +246,7 @@ export type Database = {
           error_message: string | null
           id: string
           resolved_message: string | null
+          schedule_id: string | null
           sent_at: string | null
           status: string
         }
@@ -257,6 +258,7 @@ export type Database = {
           error_message?: string | null
           id?: string
           resolved_message?: string | null
+          schedule_id?: string | null
           sent_at?: string | null
           status?: string
         }
@@ -268,6 +270,7 @@ export type Database = {
           error_message?: string | null
           id?: string
           resolved_message?: string | null
+          schedule_id?: string | null
           sent_at?: string | null
           status?: string
         }
@@ -293,6 +296,13 @@ export type Database = {
             referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "campaign_recipients_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "schedules"
+            referencedColumns: ["id"]
+          },
         ]
       }
       campaigns: {
@@ -300,14 +310,17 @@ export type Database = {
           allowed_end_time: string | null
           allowed_start_time: string | null
           company_id: string
+          completed_at: string | null
           created_at: string
           created_by: string | null
           daily_limit: number
           delay_max: number
           delay_min: number
+          description: string | null
           error_count: number
           id: string
           instance_id: string | null
+          message: string | null
           name: string
           pause_duration: number | null
           pause_every: number | null
@@ -315,6 +328,7 @@ export type Database = {
           recipient_type: string | null
           scheduled_at: string | null
           sent_count: number
+          started_at: string | null
           status: string
           template_id: string | null
           total_recipients: number
@@ -324,14 +338,17 @@ export type Database = {
           allowed_end_time?: string | null
           allowed_start_time?: string | null
           company_id: string
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           daily_limit?: number
           delay_max?: number
           delay_min?: number
+          description?: string | null
           error_count?: number
           id?: string
           instance_id?: string | null
+          message?: string | null
           name: string
           pause_duration?: number | null
           pause_every?: number | null
@@ -339,6 +356,7 @@ export type Database = {
           recipient_type?: string | null
           scheduled_at?: string | null
           sent_count?: number
+          started_at?: string | null
           status?: string
           template_id?: string | null
           total_recipients?: number
@@ -348,14 +366,17 @@ export type Database = {
           allowed_end_time?: string | null
           allowed_start_time?: string | null
           company_id?: string
+          completed_at?: string | null
           created_at?: string
           created_by?: string | null
           daily_limit?: number
           delay_max?: number
           delay_min?: number
+          description?: string | null
           error_count?: number
           id?: string
           instance_id?: string | null
+          message?: string | null
           name?: string
           pause_duration?: number | null
           pause_every?: number | null
@@ -363,6 +384,7 @@ export type Database = {
           recipient_type?: string | null
           scheduled_at?: string | null
           sent_count?: number
+          started_at?: string | null
           status?: string
           template_id?: string | null
           total_recipients?: number
