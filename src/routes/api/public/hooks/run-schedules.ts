@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
         const { data: due, error } = await supabaseAdmin
           .from("schedules")
           .select(
-            "id, company_id, contact_id, instance_id, template_id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, status, next_run_at"
+            "id, company_id, contact_id, campaign_id, instance_id, template_id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, status, next_run_at"
           )
           .eq("status", "pending")
           .not("next_run_at", "is", null)
