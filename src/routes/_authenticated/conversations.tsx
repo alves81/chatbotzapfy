@@ -208,7 +208,11 @@ function Page() {
         { event: "UPDATE", schema: "public", table: "conversations", filter: `company_id=eq.${profile.company_id}` },
         () => qc.invalidateQueries({ queryKey: ["inbox-convs"] }),
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          console.warn("inbox realtime status:", status);
+        }
+      });
     return () => { supabase.removeChannel(channel); };
   }, [profile?.company_id, qc]);
 
