@@ -256,7 +256,7 @@ function InviteDialog({
           </div>
           <div className="grid gap-2">
             <Label>Senha provisória</Label>
-            <Input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="mín. 6 caracteres" />
+            <Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="mín. 6 caracteres" />
           </div>
           <div className="grid gap-2">
             <Label>Papel</Label>
