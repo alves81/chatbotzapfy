@@ -1,15 +1,9 @@
 // Evolution API webhook receiver.
-// Configured URL (Evolution side): https://<project>.supabase.co/functions/v1/evolution-webhook
-//
 // Events handled:
-//   - MESSAGES_UPSERT      → upsert contact + conversation, insert message
+//   - MESSAGES_UPSERT      → upsert contact + conversation, download media to Storage, insert message
 //   - MESSAGES_UPDATE      → update message status (sent/delivered/read)
 //   - CONNECTION_UPDATE    → update instances.status / phone_number
 //   - QRCODE_UPDATED       → update instances.status = 'connecting' (QR available)
-//
-// Auth: optional global secret. If EVOLUTION_WEBHOOK_TOKEN is set, request must
-// send it via header `apikey` or `authorization: Bearer …`. The event is always
-// validated against an existing instance row before any write.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const supabase = createClient(
@@ -24,6 +18,8 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const SIGNED_URL_TTL = 60 * 60 * 24 * 365 * 5; // 5 years
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -35,50 +31,72 @@ function digitsOnly(s: unknown): string {
   return String(s ?? "").replace(/\D/g, "");
 }
 
-// Extract phone digits from a jid like "5511999999999@s.whatsapp.net"
 function phoneFromJid(jid: string | undefined | null): string {
   if (!jid) return "";
   const left = jid.split("@")[0] ?? "";
-  // Strip any device suffix like ":1"
   return digitsOnly(left.split(":")[0]);
 }
 
-// Map Evolution message payload → our message_type + content + media fields
+function extFromMime(mime: string | null | undefined, fallback = "bin"): string {
+  if (!mime) return fallback;
+  const m = mime.toLowerCase();
+  if (m.includes("jpeg") || m.includes("jpg")) return "jpg";
+  if (m.includes("png")) return "png";
+  if (m.includes("webp")) return "webp";
+  if (m.includes("gif")) return "gif";
+  if (m.includes("mp4")) return "mp4";
+  if (m.includes("3gpp")) return "3gp";
+  if (m.includes("quicktime")) return "mov";
+  if (m.includes("ogg")) return "ogg";
+  if (m.includes("mpeg")) return "mp3";
+  if (m.includes("wav")) return "wav";
+  if (m.includes("aac")) return "aac";
+  if (m.includes("m4a")) return "m4a";
+  if (m.includes("pdf")) return "pdf";
+  if (m.includes("zip")) return "zip";
+  const slash = m.split("/")[1];
+  return slash ? slash.replace(/[^a-z0-9]/g, "").slice(0, 5) || fallback : fallback;
+}
+
 function extractMessage(msg: any): {
   message_type: string;
   content: string | null;
-  media_url: string | null;
   media_mime_type: string | null;
   file_name: string | null;
   caption: string | null;
+  remote_url: string | null;
+  inline_b64: string | null;
 } {
   const m = msg?.message ?? {};
   if (m.conversation) {
-    return { message_type: "text", content: m.conversation, media_url: null, media_mime_type: null, file_name: null, caption: null };
+    return { message_type: "text", content: m.conversation, media_mime_type: null, file_name: null, caption: null, remote_url: null, inline_b64: null };
   }
   if (m.extendedTextMessage?.text) {
-    return { message_type: "text", content: m.extendedTextMessage.text, media_url: null, media_mime_type: null, file_name: null, caption: null };
+    return { message_type: "text", content: m.extendedTextMessage.text, media_mime_type: null, file_name: null, caption: null, remote_url: null, inline_b64: null };
   }
+  // Evolution v2 with webhookBase64=true may attach base64 either at message root
+  // or inside the specific media node. Capture both.
+  const rootB64: string | null = m.base64 ?? msg.base64 ?? null;
   if (m.imageMessage) {
-    return { message_type: "image", content: null, media_url: m.imageMessage.url ?? null, media_mime_type: m.imageMessage.mimetype ?? "image/jpeg", file_name: null, caption: m.imageMessage.caption ?? null };
+    return { message_type: "image", content: null, media_mime_type: m.imageMessage.mimetype ?? "image/jpeg", file_name: null, caption: m.imageMessage.caption ?? null, remote_url: m.imageMessage.url ?? null, inline_b64: m.imageMessage.base64 ?? rootB64 };
   }
   if (m.videoMessage) {
-    return { message_type: "video", content: null, media_url: m.videoMessage.url ?? null, media_mime_type: m.videoMessage.mimetype ?? "video/mp4", file_name: null, caption: m.videoMessage.caption ?? null };
+    return { message_type: "video", content: null, media_mime_type: m.videoMessage.mimetype ?? "video/mp4", file_name: null, caption: m.videoMessage.caption ?? null, remote_url: m.videoMessage.url ?? null, inline_b64: m.videoMessage.base64 ?? rootB64 };
   }
   if (m.audioMessage) {
-    return { message_type: "audio", content: null, media_url: m.audioMessage.url ?? null, media_mime_type: m.audioMessage.mimetype ?? "audio/ogg", file_name: null, caption: null };
+    return { message_type: "audio", content: null, media_mime_type: m.audioMessage.mimetype ?? "audio/ogg", file_name: null, caption: null, remote_url: m.audioMessage.url ?? null, inline_b64: m.audioMessage.base64 ?? rootB64 };
   }
   if (m.documentMessage) {
-    return { message_type: "document", content: null, media_url: m.documentMessage.url ?? null, media_mime_type: m.documentMessage.mimetype ?? null, file_name: m.documentMessage.fileName ?? null, caption: m.documentMessage.caption ?? null };
+    return { message_type: "document", content: null, media_mime_type: m.documentMessage.mimetype ?? null, file_name: m.documentMessage.fileName ?? null, caption: m.documentMessage.caption ?? null, remote_url: m.documentMessage.url ?? null, inline_b64: m.documentMessage.base64 ?? rootB64 };
   }
   if (m.stickerMessage) {
-    return { message_type: "sticker", content: null, media_url: m.stickerMessage.url ?? null, media_mime_type: m.stickerMessage.mimetype ?? "image/webp", file_name: null, caption: null };
+    return { message_type: "sticker", content: null, media_mime_type: m.stickerMessage.mimetype ?? "image/webp", file_name: null, caption: null, remote_url: m.stickerMessage.url ?? null, inline_b64: m.stickerMessage.base64 ?? rootB64 };
   }
   if (m.locationMessage) {
     const lm = m.locationMessage;
-    return { message_type: "location", content: `${lm.degreesLatitude},${lm.degreesLongitude}`, media_url: null, media_mime_type: null, file_name: null, caption: lm.name ?? null };
+    return { message_type: "location", content: `${lm.degreesLatitude},${lm.degreesLongitude}`, media_mime_type: null, file_name: null, caption: lm.name ?? null, remote_url: null, inline_b64: null };
   }
-  return { message_type: "unknown", content: JSON.stringify(m).slice(0, 1000), media_url: null, media_mime_type: null, file_name: null, caption: null };
+  return { message_type: "unknown", content: JSON.stringify(m).slice(0, 1000), media_mime_type: null, file_name: null, caption: null, remote_url: null, inline_b64: null };
 }
 
 function mapStatus(s: string | number | undefined): string | null {
@@ -98,14 +116,92 @@ function mapConnState(s: string | undefined): string {
   return "disconnected";
 }
 
+function b64ToBytes(b64: string): Uint8Array {
+  const clean = b64.replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+  const bin = atob(clean);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 async function findInstance(instanceName: string) {
   if (!instanceName) return null;
   const { data } = await supabase
     .from("instances")
-    .select("id, company_id, instance_name")
+    .select("id, company_id, instance_name, evolution_url, evolution_apikey")
     .eq("instance_name", instanceName)
     .maybeSingle();
   return data;
+}
+
+async function getGlobalEvolution(): Promise<{ url: string; apikey: string } | null> {
+  const { data } = await supabase
+    .from("platform_settings")
+    .select("evolution_url, evolution_api_key")
+    .eq("id", true)
+    .maybeSingle();
+  if (data?.evolution_url && data?.evolution_api_key) {
+    return { url: String(data.evolution_url).replace(/\/$/, ""), apikey: String(data.evolution_api_key) };
+  }
+  const url = Deno.env.get("EVOLUTION_API_URL");
+  const apikey = Deno.env.get("EVOLUTION_API_KEY");
+  if (url && apikey) return { url: url.replace(/\/$/, ""), apikey };
+  return null;
+}
+
+async function fetchBase64FromEvolution(instance: any, msg: any): Promise<string | null> {
+  try {
+    const global = await getGlobalEvolution();
+    const url = instance.evolution_url ?? global?.url;
+    const apikey = instance.evolution_apikey ?? global?.apikey;
+    if (!url || !apikey) return null;
+    const res = await fetch(
+      `${String(url).replace(/\/$/, "")}/chat/getBase64FromMediaMessage/${encodeURIComponent(instance.instance_name)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey },
+        body: JSON.stringify({ message: { key: msg.key }, convertToMp4: false }),
+      },
+    );
+    if (!res.ok) {
+      console.warn("getBase64FromMediaMessage HTTP", res.status, await res.text());
+      return null;
+    }
+    const body: any = await res.json().catch(() => null);
+    return body?.base64 ?? body?.media ?? body?.data ?? null;
+  } catch (e) {
+    console.warn("fetchBase64FromEvolution failed:", e);
+    return null;
+  }
+}
+
+async function uploadMedia(opts: {
+  company_id: string;
+  instance_id: string;
+  remote_id: string;
+  bytes: Uint8Array;
+  mime: string;
+  file_name?: string | null;
+}): Promise<string | null> {
+  // RLS folder convention: first segment must be company_id.
+  const ext = extFromMime(opts.mime, opts.file_name?.split(".").pop() ?? "bin");
+  const safeName = opts.remote_id.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const path = `${opts.company_id}/evolution/${opts.instance_id}/${safeName}.${ext}`;
+  const { error: upErr } = await supabase.storage
+    .from("media")
+    .upload(path, opts.bytes, { contentType: opts.mime || "application/octet-stream", upsert: true });
+  if (upErr) {
+    console.error("storage upload failed:", upErr.message);
+    return null;
+  }
+  const { data: signed, error: signErr } = await supabase.storage
+    .from("media")
+    .createSignedUrl(path, SIGNED_URL_TTL);
+  if (signErr || !signed?.signedUrl) {
+    console.error("createSignedUrl failed:", signErr?.message);
+    return null;
+  }
+  return signed.signedUrl;
 }
 
 async function ensureContact(company_id: string, phone: string, name: string | null) {
@@ -117,7 +213,6 @@ async function ensureContact(company_id: string, phone: string, name: string | n
     .eq("phone", phone)
     .maybeSingle();
   if (existing) {
-    // Patch missing name once
     if (!existing.name && name) {
       await supabase.from("contacts").update({ name }).eq("id", existing.id);
     }
@@ -156,17 +251,14 @@ async function ensureConversation(company_id: string, instance_id: string, conta
   return created.id as string;
 }
 
-async function handleMessagesUpsert(instance: { id: string; company_id: string }, data: any) {
-  // Evolution sends either a single message or { messages: [...] }
+async function handleMessagesUpsert(instance: any, data: any) {
   const items: any[] = Array.isArray(data?.messages) ? data.messages : [data];
   for (const msg of items) {
     if (!msg?.key) continue;
-    // Evolution may send fromMe as boolean or as a string. Treat only true/"true"
-    // as outbound; "false" must remain inbound so the UI can style and notify.
     const rawFromMe = msg.key.fromMe;
     const fromMe: boolean = rawFromMe === true || String(rawFromMe).toLowerCase() === "true";
     const remoteJid: string = msg.key.remoteJid ?? "";
-    if (remoteJid.endsWith("@g.us") || remoteJid === "status@broadcast") continue; // skip groups / status
+    if (remoteJid.endsWith("@g.us") || remoteJid === "status@broadcast") continue;
 
     const phone = phoneFromJid(remoteJid);
     if (!phone) continue;
@@ -181,7 +273,6 @@ async function handleMessagesUpsert(instance: { id: string; company_id: string }
     const tsSec: number | undefined = msg.messageTimestamp;
     const ts = tsSec ? new Date(Number(tsSec) * 1000).toISOString() : new Date().toISOString();
 
-    // Idempotency by remote_message_id
     if (msg.key.id) {
       const { data: dup } = await supabase
         .from("messages")
@@ -192,13 +283,38 @@ async function handleMessagesUpsert(instance: { id: string; company_id: string }
       if (dup) continue;
     }
 
+    // Resolve media → public-ish URL (signed) hosted on our Storage bucket.
+    let media_url: string | null = null;
+    const isMedia = ["image", "video", "audio", "document", "sticker"].includes(ext.message_type);
+    if (isMedia) {
+      let b64 = ext.inline_b64;
+      if (!b64) b64 = await fetchBase64FromEvolution(instance, msg);
+      if (b64) {
+        try {
+          const bytes = b64ToBytes(b64);
+          media_url = await uploadMedia({
+            company_id: instance.company_id,
+            instance_id: instance.id,
+            remote_id: msg.key.id ?? `${Date.now()}`,
+            bytes,
+            mime: ext.media_mime_type ?? "application/octet-stream",
+            file_name: ext.file_name,
+          });
+        } catch (e) {
+          console.error("media upload pipeline failed:", e);
+        }
+      }
+      // Fallback: if upload failed, keep remote_url so the message at least has a hint.
+      if (!media_url && ext.remote_url) media_url = ext.remote_url;
+    }
+
     const { error: msgErr } = await supabase.from("messages").insert({
       company_id: instance.company_id,
       conversation_id: convId,
       from_me: fromMe,
       message_type: ext.message_type,
       content: ext.content,
-      media_url: ext.media_url,
+      media_url,
       media_mime_type: ext.media_mime_type,
       file_name: ext.file_name,
       caption: ext.caption,
@@ -214,7 +330,6 @@ async function handleMessagesUpsert(instance: { id: string; company_id: string }
     const preview = (ext.content ?? ext.caption ?? `[${ext.message_type}]`).slice(0, 200);
     const convPatch: any = { last_message: preview, last_message_at: ts };
     if (!fromMe) {
-      // Increment unread
       const { data: cur } = await supabase
         .from("conversations")
         .select("unread_count")
@@ -260,7 +375,6 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  // Mandatory shared-secret check — reject if token is not configured or does not match.
   const expected = Deno.env.get("EVOLUTION_WEBHOOK_TOKEN");
   if (!expected) {
     console.error("EVOLUTION_WEBHOOK_TOKEN is not configured; rejecting request");
@@ -272,7 +386,6 @@ Deno.serve(async (req) => {
     "";
   if (provided !== expected) return json({ error: "unauthorized" }, 401);
 
-
   let payload: any = null;
   try {
     payload = await req.json();
@@ -280,7 +393,6 @@ Deno.serve(async (req) => {
     return json({ error: "invalid json" }, 400);
   }
 
-  // Evolution payload shape: { event, instance, data, ... }
   const event: string = String(payload?.event ?? "").toUpperCase().replace(/\./g, "_");
   const instanceName: string = payload?.instance ?? payload?.instanceName ?? "";
   const data = payload?.data ?? payload;
@@ -315,7 +427,6 @@ Deno.serve(async (req) => {
         await handleQrUpdate(instance);
         break;
       default:
-        // Acknowledge unhandled events but still log them.
         break;
     }
   } catch (e) {
@@ -342,4 +453,3 @@ Deno.serve(async (req) => {
   if (!success) return json({ error: errorMessage }, 500);
   return json({ ok: true });
 });
-
