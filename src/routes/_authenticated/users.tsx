@@ -366,7 +366,7 @@ function ResetPasswordDialog({
         </DialogHeader>
         <div className="grid gap-2">
           <Label>Nova senha</Label>
-          <Input value={pw} onChange={(e) => setPw(e.target.value)} placeholder="mín. 6 caracteres" />
+          <Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="mín. 6 caracteres" />
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
