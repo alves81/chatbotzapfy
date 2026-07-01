@@ -338,7 +338,266 @@ async function handleMessagesUpsert(instance: any, data: any) {
       convPatch.unread_count = (cur?.unread_count ?? 0) + 1;
     }
     await supabase.from("conversations").update(convPatch).eq("id", convId);
+
+    // Chatbot runner: only for inbound text-like content
+    if (!fromMe) {
+      const userText = (ext.content ?? ext.caption ?? "").trim();
+      try {
+        await runChatbot({
+          instance,
+          contact_id: contactId,
+          conversation_id: convId,
+          phone,
+          user_text: userText,
+          remote_jid: remoteJid,
+        });
+      } catch (e) {
+        console.error("chatbot runner error:", e);
+      }
+    }
   }
+}
+
+// ==================== CHATBOT RUNTIME ====================
+async function evoSendText(instance: any, conversation_id: string, remoteJid: string, text: string) {
+  const global = await getGlobalEvolution();
+  const url = instance.evolution_url ?? global?.url;
+  const apikey = instance.evolution_apikey ?? global?.apikey;
+  if (!url || !apikey) {
+    console.warn("evoSendText: evolution not configured");
+    return;
+  }
+  const number = remoteJid.split("@")[0];
+  try {
+    const res = await fetch(
+      `${String(url).replace(/\/$/, "")}/message/sendText/${encodeURIComponent(instance.instance_name)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey },
+        body: JSON.stringify({ number, text }),
+      },
+    );
+    if (!res.ok) console.warn("sendText failed:", res.status, await res.text().catch(() => ""));
+  } catch (e) {
+    console.error("sendText error:", e);
+  }
+  // Mirror the outgoing message into our DB so it appears in the inbox
+  const ts = new Date().toISOString();
+  await supabase.from("messages").insert({
+    company_id: instance.company_id,
+    conversation_id,
+    from_me: true,
+    message_type: "text",
+    content: text,
+    status: "sent",
+    timestamp: ts,
+  });
+  await supabase.from("conversations").update({ last_message: text.slice(0, 200), last_message_at: ts }).eq("id", conversation_id);
+}
+
+function renderText(t: string, vars: Record<string, any>, contactName: string | null) {
+  return String(t ?? "")
+    .replaceAll("{{nome}}", vars.nome ?? contactName ?? "")
+    .replaceAll("{{name}}", vars.name ?? contactName ?? "")
+    .replace(/\{\{(\w+)\}\}/g, (_, k) => String(vars[k] ?? ""));
+}
+
+async function runChatbot(ctx: {
+  instance: any;
+  contact_id: string;
+  conversation_id: string;
+  phone: string;
+  user_text: string;
+  remote_jid: string;
+}) {
+  const { instance, contact_id, conversation_id, user_text, remote_jid } = ctx;
+
+  // Load contact for name
+  const { data: contact } = await supabase.from("contacts").select("name").eq("id", contact_id).maybeSingle();
+  const contactName = contact?.name ?? null;
+
+  // Try to resume active session
+  const { data: activeSession } = await supabase
+    .from("chatbot_sessions")
+    .select("*")
+    .eq("contact_id", contact_id)
+    .eq("company_id", instance.company_id)
+    .eq("status", "active")
+    .maybeSingle();
+
+  let flowId: string | null = null;
+  let currentBlockId: string | null = null;
+  let vars: Record<string, any> = {};
+  let sessionId: string | null = null;
+
+  if (activeSession) {
+    flowId = activeSession.flow_id;
+    currentBlockId = activeSession.current_block_id;
+    vars = (activeSession.variables as any) ?? {};
+    sessionId = activeSession.id;
+
+    // Process user reply against current (waiting) block
+    if (currentBlockId) {
+      const { data: curBlock } = await supabase
+        .from("chatbot_blocks")
+        .select("*")
+        .eq("id", currentBlockId)
+        .maybeSingle();
+      if (curBlock) {
+        if (curBlock.type === "question") {
+          const saveVar = (curBlock.config as any)?.save_var;
+          if (saveVar) vars[saveVar] = user_text;
+        }
+        // Move to next block
+        const nextId = await pickNextBlock(curBlock, user_text);
+        currentBlockId = nextId;
+      }
+    }
+  } else {
+    // Try to start a flow by trigger
+    const { data: flows } = await supabase
+      .from("chatbot_flows")
+      .select("*")
+      .eq("company_id", instance.company_id)
+      .eq("status", "active");
+    if (!flows?.length) return;
+
+    let matched: any = null;
+    for (const f of flows) {
+      if (f.instance_id && f.instance_id !== instance.id) continue;
+      if (f.trigger_type === "any_message") {
+        matched = f;
+        break;
+      }
+      if (f.trigger_type === "keyword") {
+        const keys = String(f.trigger_value ?? "")
+          .split(",")
+          .map((k) => k.trim().toLowerCase())
+          .filter(Boolean);
+        if (keys.some((k) => user_text.toLowerCase().includes(k))) {
+          matched = f;
+          break;
+        }
+      }
+      if (f.trigger_type === "first_message") {
+        const { count } = await supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("conversation_id", conversation_id)
+          .eq("from_me", false);
+        if ((count ?? 0) <= 1) {
+          matched = f;
+          break;
+        }
+      }
+    }
+    if (!matched) return;
+
+    flowId = matched.id;
+    // Find start block
+    const { data: startBlock } = await supabase
+      .from("chatbot_blocks")
+      .select("id")
+      .eq("flow_id", flowId)
+      .eq("type", "start")
+      .maybeSingle();
+    if (!startBlock) return;
+    // Move to first block after start
+    currentBlockId = await pickNextBlock({ id: startBlock.id, flow_id: flowId, type: "start" } as any, user_text);
+
+    // Create session
+    const { data: created } = await supabase
+      .from("chatbot_sessions")
+      .insert({
+        company_id: instance.company_id,
+        contact_id,
+        flow_id: flowId,
+        current_block_id: currentBlockId,
+        variables: vars,
+        status: "active",
+      })
+      .select("id")
+      .single();
+    sessionId = created?.id ?? null;
+  }
+
+  // Execute blocks until waiting or terminal
+  let safety = 0;
+  while (currentBlockId && safety++ < 50) {
+    const { data: block } = await supabase
+      .from("chatbot_blocks")
+      .select("*")
+      .eq("id", currentBlockId)
+      .maybeSingle();
+    if (!block) break;
+
+    if (block.type === "send_text") {
+      const text = renderText((block.config as any)?.text ?? "", vars, contactName);
+      if (text) await evoSendText(instance, conversation_id, remote_jid, text);
+      currentBlockId = await pickNextBlock(block, "");
+      continue;
+    }
+    if (block.type === "question") {
+      const text = renderText((block.config as any)?.text ?? "", vars, contactName);
+      if (text) await evoSendText(instance, conversation_id, remote_jid, text);
+      // wait for reply
+      break;
+    }
+    if (block.type === "delay") {
+      const s = Math.min(30, Number((block.config as any)?.seconds ?? 2));
+      await new Promise((r) => setTimeout(r, s * 1000));
+      currentBlockId = await pickNextBlock(block, "");
+      continue;
+    }
+    if (block.type === "condition") {
+      // Route depends on user_text — pick matching outgoing edge
+      currentBlockId = await pickNextBlock(block, user_text);
+      continue;
+    }
+    if (block.type === "transfer") {
+      const queueId = (block.config as any)?.queue_id ?? null;
+      await supabase.from("conversations").update({ queue_id: queueId, status: "open" }).eq("id", conversation_id);
+      currentBlockId = null;
+      if (sessionId) await supabase.from("chatbot_sessions").update({ status: "transferred" }).eq("id", sessionId);
+      break;
+    }
+    if (block.type === "end") {
+      currentBlockId = null;
+      if (sessionId) await supabase.from("chatbot_sessions").update({ status: "completed" }).eq("id", sessionId);
+      break;
+    }
+    // unknown → stop
+    break;
+  }
+
+  if (sessionId) {
+    await supabase
+      .from("chatbot_sessions")
+      .update({ current_block_id: currentBlockId, variables: vars, updated_at: new Date().toISOString() })
+      .eq("id", sessionId);
+    if (!currentBlockId) {
+      // No more blocks — mark done
+      await supabase.from("chatbot_sessions").update({ status: "completed" }).eq("id", sessionId);
+    }
+  }
+}
+
+async function pickNextBlock(block: { id: string; flow_id: string; type: string }, userText: string): Promise<string | null> {
+  const { data: conns } = await supabase
+    .from("chatbot_connections")
+    .select("to_block_id, condition_value")
+    .eq("from_block_id", block.id);
+  if (!conns?.length) return null;
+  if (block.type === "condition") {
+    const t = userText.toLowerCase();
+    const match = conns.find((c: any) => c.condition_value && t.includes(String(c.condition_value).toLowerCase()));
+    if (match) return match.to_block_id;
+    const fallback = conns.find((c: any) => !c.condition_value);
+    return (fallback ?? conns[0]).to_block_id;
+  }
+  // Non-conditional: take first (prefer one without label)
+  const plain = conns.find((c: any) => !c.condition_value);
+  return (plain ?? conns[0]).to_block_id;
 }
 
 async function handleMessagesUpdate(instance: { id: string; company_id: string }, data: any) {
