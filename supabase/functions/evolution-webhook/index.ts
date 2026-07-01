@@ -359,7 +359,7 @@ async function handleMessagesUpsert(instance: any, data: any) {
 }
 
 // ==================== CHATBOT RUNTIME ====================
-async function evoSendText(instance: any, remoteJid: string, text: string) {
+async function evoSendText(instance: any, conversation_id: string, remoteJid: string, text: string) {
   const global = await getGlobalEvolution();
   const url = instance.evolution_url ?? global?.url;
   const apikey = instance.evolution_apikey ?? global?.apikey;
@@ -381,29 +381,18 @@ async function evoSendText(instance: any, remoteJid: string, text: string) {
   } catch (e) {
     console.error("sendText error:", e);
   }
-  // Also mirror the outgoing message into our DB so it appears in the inbox
+  // Mirror the outgoing message into our DB so it appears in the inbox
+  const ts = new Date().toISOString();
   await supabase.from("messages").insert({
     company_id: instance.company_id,
-    conversation_id: (
-      await supabase
-        .from("conversations")
-        .select("id")
-        .eq("instance_id", instance.id)
-        .eq("company_id", instance.company_id)
-        .in(
-          "contact_id",
-          (
-            await supabase.from("contacts").select("id").eq("phone", number).eq("company_id", instance.company_id)
-          ).data?.map((c: any) => c.id) ?? [],
-        )
-        .maybeSingle()
-    ).data?.id,
+    conversation_id,
     from_me: true,
     message_type: "text",
     content: text,
     status: "sent",
-    timestamp: new Date().toISOString(),
+    timestamp: ts,
   });
+  await supabase.from("conversations").update({ last_message: text.slice(0, 200), last_message_at: ts }).eq("id", conversation_id);
 }
 
 function renderText(t: string, vars: Record<string, any>, contactName: string | null) {
