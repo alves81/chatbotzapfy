@@ -533,13 +533,13 @@ async function runChatbot(ctx: {
 
     if (block.type === "send_text") {
       const text = renderText((block.config as any)?.text ?? "", vars, contactName);
-      if (text) await evoSendText(instance, remote_jid, text);
+      if (text) await evoSendText(instance, conversation_id, remote_jid, text);
       currentBlockId = await pickNextBlock(block, "");
       continue;
     }
     if (block.type === "question") {
       const text = renderText((block.config as any)?.text ?? "", vars, contactName);
-      if (text) await evoSendText(instance, remote_jid, text);
+      if (text) await evoSendText(instance, conversation_id, remote_jid, text);
       // wait for reply
       break;
     }
