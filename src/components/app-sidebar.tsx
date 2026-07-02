@@ -45,6 +45,7 @@ const operationItems: Item[] = [
   { title: "Agendamentos", url: "/schedules", icon: Clock, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Campanhas", url: "/campaigns", icon: Send, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Chatbots", url: "/chatbots", icon: Bot, roles: ["super_admin", "admin", "supervisor"] },
+  { title: "Automações", url: "/automations", icon: Zap, roles: ["super_admin", "admin", "supervisor"] },
   { title: "IA", url: "/ai", icon: Sparkles, roles: ["super_admin", "admin", "supervisor"] },
 ];
 
