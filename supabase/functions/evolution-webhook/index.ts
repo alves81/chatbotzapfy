@@ -589,7 +589,92 @@ async function runChatbot(ctx: {
       // No more blocks — mark done
       await supabase.from("chatbot_sessions").update({ status: "completed" }).eq("id", sessionId);
     }
+}
+
+// ==================== AI FALLBACK ====================
+async function runAIFallback(ctx: {
+  instance: any;
+  conversation_id: string;
+  remote_jid: string;
+  contact_name: string | null;
+  user_text: string;
+}) {
+  const { instance, conversation_id, remote_jid, contact_name, user_text } = ctx;
+  if (!user_text) return;
+
+  const { data: cfg } = await supabase
+    .from("ai_config")
+    .select("*")
+    .eq("company_id", instance.company_id)
+    .maybeSingle();
+  if (!cfg || !cfg.enabled) return;
+
+  const apiKey = Deno.env.get("LOVABLE_API_KEY");
+  if (!apiKey) {
+    console.warn("runAIFallback: LOVABLE_API_KEY missing");
+    return;
   }
+
+  const historyLimit = Math.max(0, Math.min(50, Number(cfg.history_limit ?? 10)));
+  const { data: recent } = await supabase
+    .from("messages")
+    .select("from_me, content, message_type, timestamp")
+    .eq("conversation_id", conversation_id)
+    .in("message_type", ["text"])
+    .order("timestamp", { ascending: false })
+    .limit(historyLimit + 1);
+
+  const history = (recent ?? [])
+    .slice()
+    .reverse()
+    .filter((m: any) => (m.content ?? "").trim().length > 0)
+    .map((m: any) => ({
+      role: m.from_me ? "assistant" : "user",
+      content: String(m.content),
+    }));
+
+  const systemBase = cfg.system_prompt ??
+    "Você é um assistente de atendimento cordial e objetivo.";
+  const systemPrompt =
+    `${systemBase}\n\nSeu nome é ${cfg.agent_name ?? "Assistente"}.` +
+    (contact_name ? ` Você está conversando com ${contact_name}.` : "");
+
+  const messages = [
+    { role: "system", content: systemPrompt },
+    ...history,
+  ];
+  // Ensure the last user message is present
+  if (!history.length || history[history.length - 1].role !== "user") {
+    messages.push({ role: "user", content: user_text });
+  }
+
+  try {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: cfg.default_model || "google/gemini-2.5-flash",
+        messages,
+        temperature: Number(cfg.temperature ?? 0.7),
+        max_tokens: Number(cfg.max_tokens ?? 512),
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.warn("AI fallback failed:", res.status, body);
+      return;
+    }
+    const json = await res.json();
+    const reply = String(json?.choices?.[0]?.message?.content ?? "").trim();
+    if (!reply) return;
+    await evoSendText(instance, conversation_id, remote_jid, reply);
+  } catch (e) {
+    console.error("AI fallback error:", e);
+  }
+}
 }
 
 async function pickNextBlock(block: { id: string; flow_id: string; type: string }, userText: string): Promise<string | null> {
