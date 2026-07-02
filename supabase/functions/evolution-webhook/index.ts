@@ -492,7 +492,16 @@ async function runChatbot(ctx: {
       }
     }
     if (!matched) {
-      // No chatbot matched → try AI fallback
+      // 1) Keyword-based automations
+      const handled = await runKeywordResponses({
+        instance,
+        conversation_id,
+        remote_jid,
+        contact_id,
+        user_text,
+      });
+      if (handled) return;
+      // 2) AI fallback
       await runAIFallback({
         instance,
         conversation_id,
