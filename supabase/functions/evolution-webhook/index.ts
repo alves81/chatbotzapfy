@@ -491,7 +491,17 @@ async function runChatbot(ctx: {
         }
       }
     }
-    if (!matched) return;
+    if (!matched) {
+      // No chatbot matched → try AI fallback
+      await runAIFallback({
+        instance,
+        conversation_id,
+        remote_jid,
+        contact_name: contactName,
+        user_text,
+      });
+      return;
+    }
 
     flowId = matched.id;
     // Find start block
