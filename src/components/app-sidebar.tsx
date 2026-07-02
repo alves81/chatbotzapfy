@@ -16,6 +16,7 @@ import {
   Inbox,
   KanbanSquare,
   ListChecks,
+  Zap,
 } from "lucide-react";
 import {
   Sidebar,
