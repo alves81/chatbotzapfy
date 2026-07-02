@@ -64,9 +64,12 @@ export type Database = {
       }
       ai_config: {
         Row: {
+          agent_name: string
           company_id: string
           created_at: string
           default_model: string
+          enabled: boolean
+          history_limit: number
           id: string
           max_tokens: number
           openai_api_key: string | null
@@ -75,9 +78,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          agent_name?: string
           company_id: string
           created_at?: string
           default_model?: string
+          enabled?: boolean
+          history_limit?: number
           id?: string
           max_tokens?: number
           openai_api_key?: string | null
@@ -86,9 +92,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agent_name?: string
           company_id?: string
           created_at?: string
           default_model?: string
+          enabled?: boolean
+          history_limit?: number
           id?: string
           max_tokens?: number
           openai_api_key?: string | null
