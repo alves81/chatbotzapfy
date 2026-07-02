@@ -601,6 +601,68 @@ async function runChatbot(ctx: {
 }
 }
 
+// ==================== KEYWORD RESPONSES (Automações) ====================
+function matchKeyword(keyword: string, matchType: string, text: string): boolean {
+  const t = String(text ?? "");
+  const k = String(keyword ?? "");
+  if (!k) return false;
+  switch (matchType) {
+    case "exact":
+      return t.trim().toLowerCase() === k.trim().toLowerCase();
+    case "starts_with":
+      return t.toLowerCase().trimStart().startsWith(k.toLowerCase());
+    case "regex":
+      try {
+        return new RegExp(k, "i").test(t);
+      } catch {
+        return false;
+      }
+    case "contains":
+    default:
+      return t.toLowerCase().includes(k.toLowerCase());
+  }
+}
+
+async function runKeywordResponses(ctx: {
+  instance: any;
+  conversation_id: string;
+  remote_jid: string;
+  contact_id: string;
+  user_text: string;
+}): Promise<boolean> {
+  const { instance, conversation_id, remote_jid, contact_id, user_text } = ctx;
+  if (!user_text) return false;
+  const { data: rows } = await supabase
+    .from("keyword_responses")
+    .select("*")
+    .eq("company_id", instance.company_id)
+    .eq("is_active", true);
+  if (!rows?.length) return false;
+
+  for (const r of rows) {
+    if (r.instance_id && r.instance_id !== instance.id) continue;
+    if (!matchKeyword(r.keyword, r.match_type, user_text)) continue;
+
+    if (r.response_text) {
+      await evoSendText(instance, conversation_id, remote_jid, String(r.response_text));
+    }
+    if (r.response_media_url) {
+      await evoSendText(instance, conversation_id, remote_jid, String(r.response_media_url));
+    }
+    await supabase.from("automation_logs").insert({
+      company_id: instance.company_id,
+      automation_id: r.id,
+      contact_id,
+      result: "sent",
+      details: `matched keyword "${r.keyword}" (${r.match_type})`,
+    });
+    return true;
+  }
+  return false;
+}
+
+
+
 // ==================== AI FALLBACK ====================
 async function runAIFallback(ctx: {
   instance: any;
