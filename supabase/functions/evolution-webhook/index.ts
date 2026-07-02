@@ -590,6 +590,7 @@ async function runChatbot(ctx: {
       await supabase.from("chatbot_sessions").update({ status: "completed" }).eq("id", sessionId);
     }
 }
+}
 
 // ==================== AI FALLBACK ====================
 async function runAIFallback(ctx: {
