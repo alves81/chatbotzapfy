@@ -17,6 +17,7 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
+  BarChart3,
 } from "lucide-react";
 import {
   Sidebar,
@@ -47,6 +48,7 @@ const operationItems: Item[] = [
   { title: "Campanhas", url: "/campaigns", icon: Send, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Chatbots", url: "/chatbots", icon: Bot, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Automações", url: "/automations", icon: Zap, roles: ["super_admin", "admin", "supervisor"] },
+  { title: "Relatórios", url: "/reports", icon: BarChart3, roles: ["super_admin", "admin", "supervisor"] },
   { title: "IA", url: "/ai", icon: Sparkles, roles: ["super_admin", "admin", "supervisor"] },
 ];
 

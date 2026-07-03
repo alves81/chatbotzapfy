@@ -415,6 +415,8 @@ function ContactEditor({
     state: "",
     birth_date: "",
     notes: "",
+    username: "",
+    bsuid: "",
   });
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -434,6 +436,8 @@ function ContactEditor({
         state: c.state ?? "",
         birth_date: c.birth_date ?? "",
         notes: c.notes ?? "",
+        username: c.username ?? "",
+        bsuid: c.bsuid ?? "",
       });
       setTagIds(loaded.tag_ids);
       setValues(loaded.custom_values);
@@ -448,6 +452,8 @@ function ContactEditor({
         state: "",
         birth_date: "",
         notes: "",
+        username: "",
+        bsuid: "",
       });
       setTagIds([]);
       setValues({});
@@ -548,6 +554,31 @@ function ContactEditor({
               rows={3}
             />
           </div>
+
+          <div className="sm:col-span-2 rounded-md border bg-muted/30 p-3">
+            <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+              Identificadores WhatsApp
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Nome de usuário (@)">
+                <Input
+                  value={form.username}
+                  onChange={(e) => setForm({ ...form, username: e.target.value })}
+                  placeholder="@username"
+                  maxLength={120}
+                />
+              </Field>
+              <Field label="BSUID">
+                <Input
+                  value={form.bsuid}
+                  onChange={(e) => setForm({ ...form, bsuid: e.target.value })}
+                  placeholder="Business-Scoped User ID"
+                  maxLength={120}
+                />
+              </Field>
+            </div>
+          </div>
+
 
           <div className="sm:col-span-2">
             <Label>Tags</Label>

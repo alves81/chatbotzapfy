@@ -1,0 +1,1 @@
+ALTER TABLE public.contacts ADD COLUMN IF NOT EXISTS username text, ADD COLUMN IF NOT EXISTS bsuid text;
