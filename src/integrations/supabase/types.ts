@@ -794,6 +794,7 @@ export type Database = {
       contacts: {
         Row: {
           birth_date: string | null
+          bsuid: string | null
           city: string | null
           company_id: string
           company_name: string | null
@@ -806,9 +807,11 @@ export type Database = {
           phone: string
           state: string | null
           updated_at: string
+          username: string | null
         }
         Insert: {
           birth_date?: string | null
+          bsuid?: string | null
           city?: string | null
           company_id: string
           company_name?: string | null
@@ -821,9 +824,11 @@ export type Database = {
           phone: string
           state?: string | null
           updated_at?: string
+          username?: string | null
         }
         Update: {
           birth_date?: string | null
+          bsuid?: string | null
           city?: string | null
           company_id?: string
           company_name?: string | null
@@ -836,6 +841,7 @@ export type Database = {
           phone?: string
           state?: string | null
           updated_at?: string
+          username?: string | null
         }
         Relationships: [
           {
