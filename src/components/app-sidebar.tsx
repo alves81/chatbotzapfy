@@ -17,6 +17,7 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
+  BarChart3,
 } from "lucide-react";
 import {
   Sidebar,
