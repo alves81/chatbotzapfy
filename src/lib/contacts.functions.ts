@@ -22,6 +22,8 @@ const contactBase = {
   company_name: z.string().trim().max(160).optional().or(z.literal("")),
   birth_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").optional().or(z.literal("")),
   notes: z.string().trim().max(2000).optional().or(z.literal("")),
+  username: z.string().trim().max(120).optional().or(z.literal("")),
+  bsuid: z.string().trim().max(120).optional().or(z.literal("")),
 };
 
 const createSchema = z.object({
