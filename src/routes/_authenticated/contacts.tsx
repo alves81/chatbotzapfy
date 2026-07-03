@@ -555,6 +555,31 @@ function ContactEditor({
             />
           </div>
 
+          <div className="sm:col-span-2 rounded-md border bg-muted/30 p-3">
+            <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+              Identificadores WhatsApp
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Nome de usuário (@)">
+                <Input
+                  value={form.username}
+                  onChange={(e) => setForm({ ...form, username: e.target.value })}
+                  placeholder="@username"
+                  maxLength={120}
+                />
+              </Field>
+              <Field label="BSUID">
+                <Input
+                  value={form.bsuid}
+                  onChange={(e) => setForm({ ...form, bsuid: e.target.value })}
+                  placeholder="Business-Scoped User ID"
+                  maxLength={120}
+                />
+              </Field>
+            </div>
+          </div>
+
+
           <div className="sm:col-span-2">
             <Label>Tags</Label>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
