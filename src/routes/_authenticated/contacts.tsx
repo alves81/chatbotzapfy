@@ -415,6 +415,8 @@ function ContactEditor({
     state: "",
     birth_date: "",
     notes: "",
+    username: "",
+    bsuid: "",
   });
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -434,6 +436,8 @@ function ContactEditor({
         state: c.state ?? "",
         birth_date: c.birth_date ?? "",
         notes: c.notes ?? "",
+        username: c.username ?? "",
+        bsuid: c.bsuid ?? "",
       });
       setTagIds(loaded.tag_ids);
       setValues(loaded.custom_values);
@@ -448,6 +452,8 @@ function ContactEditor({
         state: "",
         birth_date: "",
         notes: "",
+        username: "",
+        bsuid: "",
       });
       setTagIds([]);
       setValues({});
