@@ -850,7 +850,9 @@ function MessageBubble({ m }: { m: InboxMessage }) {
           <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
         )}
         {m.message_type === "audio" && m.media_url && (
-          <audio controls src={m.media_url} className="mb-1 w-full" />
+          <div className="mb-1">
+            <AudioPlayer src={m.media_url} mine={mine} />
+          </div>
         )}
         {m.message_type === "video" && m.media_url && (
           <video controls src={m.media_url} className="mb-1 max-h-56 rounded" />
