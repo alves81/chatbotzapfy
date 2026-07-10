@@ -3,7 +3,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Send, Search, CheckCircle2, Clock4, MessageSquare, StickyNote, FileText } from "lucide-react";
+import {
+  Send,
+  Search,
+  CheckCircle2,
+  Clock4,
+  MessageSquare,
+  StickyNote,
+  FileText,
+  Paperclip,
+  Image as ImageIcon,
+  Video as VideoIcon,
+  Mic,
+  Square,
+  X,
+  Music,
+} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,10 +36,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AudioPlayer } from "@/components/audio-player";
+import {
   listConversations,
   getConversation,
   getMessages,
   sendInboxMessage,
+  sendInboxMedia,
+  sendInboxAudio,
   markConversationRead,
   assignConversation,
   setConversationStatus,
