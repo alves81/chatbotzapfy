@@ -226,6 +226,167 @@ function Page() {
 
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
 
+  // --- Attachment / audio helpers ------------------------------------------------
+  const openPicker = (kind: "image" | "video" | "document" | "audio") => {
+    pickKindRef.current = kind;
+    const el = fileInputRef.current;
+    if (!el) return;
+    el.value = "";
+    el.accept =
+      kind === "image"
+        ? "image/*"
+        : kind === "video"
+          ? "video/*"
+          : kind === "audio"
+            ? "audio/*"
+            : ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    el.click();
+  };
+
+  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const kind = pickKindRef.current;
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Arquivo maior que 50MB.");
+      return;
+    }
+    if (kind === "audio") {
+      // audio file: upload+send directly without preview dialog
+      void uploadAndSendAudioFile(file);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setPending({ file, kind, previewUrl });
+    setPendingCaption("");
+  };
+
+  const uploadToBucket = async (file: File, subfolder: string) => {
+    if (!profile?.company_id) throw new Error("Sessão inválida");
+    const safe = (file.name || "arquivo").replace(/[^\w.\-]+/g, "_").slice(-120);
+    const ext = safe.includes(".") ? safe.split(".").pop() : "bin";
+    const rand =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const path = `${profile.company_id}/inbox/${subfolder}/${rand}.${ext}`;
+    const { error } = await supabase.storage
+      .from("media")
+      .upload(path, file, { contentType: file.type || undefined, upsert: false });
+    if (error) throw new Error(error.message);
+    return path;
+  };
+
+  const sendPending = async () => {
+    if (!pending || !selectedId) return;
+    setUploading(true);
+    try {
+      const path = await uploadToBucket(pending.file, pending.kind);
+      if (pending.kind === "audio") {
+        await sendAudioFn({
+          data: {
+            conversation_id: selectedId,
+            storage_path: path,
+            mime_type: pending.file.type || undefined,
+          },
+        });
+      } else {
+        await sendMediaFn({
+          data: {
+            conversation_id: selectedId,
+            storage_path: path,
+            mediatype: pending.kind,
+            caption: pendingCaption.trim() || undefined,
+            file_name: pending.file.name,
+            mime_type: pending.file.type || undefined,
+          },
+        });
+      }
+      URL.revokeObjectURL(pending.previewUrl);
+      setPending(null);
+      setPendingCaption("");
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar arquivo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const uploadAndSendAudioFile = async (file: File) => {
+    if (!selectedId) return;
+    setUploading(true);
+    try {
+      const path = await uploadToBucket(file, "audio");
+      await sendAudioFn({
+        data: {
+          conversation_id: selectedId,
+          storage_path: path,
+          mime_type: file.type || undefined,
+        },
+      });
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar áudio");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const startRecording = async () => {
+    if (recording || !selectedId) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "";
+      const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size) chunks.push(ev.data);
+      };
+      recRef.current = { mr, chunks, stream };
+      mr.start();
+      setRecording(true);
+      setRecStart(Date.now());
+      setRecElapsed(0);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível acessar o microfone");
+    }
+  };
+
+  const finishRecording = (send: boolean) => {
+    const r = recRef.current;
+    if (!r) {
+      setRecording(false);
+      setRecStart(null);
+      setRecElapsed(0);
+      return;
+    }
+    r.mr.onstop = async () => {
+      r.stream.getTracks().forEach((t) => t.stop());
+      recRef.current = null;
+      setRecording(false);
+      setRecStart(null);
+      setRecElapsed(0);
+      if (!send) return;
+      const type = r.mr.mimeType || "audio/webm";
+      const blob = new Blob(r.chunks, { type });
+      const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
+      const file = new File([blob], `audio-${Date.now()}.${ext}`, { type });
+      await uploadAndSendAudioFile(file);
+    };
+    try {
+      r.mr.stop();
+    } catch {
+      // no-op
+    }
+  };
+
   // Update tab title with total unread count
   useEffect(() => {
     if (typeof document === "undefined") return;
