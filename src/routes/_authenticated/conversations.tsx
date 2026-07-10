@@ -124,6 +124,32 @@ function Page() {
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Attachment (image/video/document/audio file) preview state
+  const [pending, setPending] = useState<{
+    file: File;
+    kind: "image" | "video" | "document" | "audio";
+    previewUrl: string;
+  } | null>(null);
+  const [pendingCaption, setPendingCaption] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pickKindRef = useRef<"image" | "video" | "document" | "audio">("image");
+
+  useEffect(() => () => {
+    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+  }, [pending]);
+
+  // Live audio recording state
+  const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream } | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recStart, setRecStart] = useState<number | null>(null);
+  const [recElapsed, setRecElapsed] = useState(0);
+  useEffect(() => {
+    if (!recording || recStart == null) return;
+    const iv = setInterval(() => setRecElapsed(Math.floor((Date.now() - recStart) / 1000)), 250);
+    return () => clearInterval(iv);
+  }, [recording, recStart]);
+
   const { data: convs = [] } = useQuery({
     queryKey: ["inbox-convs", filter, mine, q],
     queryFn: () => listFn({ data: { status: filter, mine, q } }),
