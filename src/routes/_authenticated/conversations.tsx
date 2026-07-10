@@ -3,7 +3,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Send, Search, CheckCircle2, Clock4, MessageSquare, StickyNote, FileText } from "lucide-react";
+import {
+  Send,
+  Search,
+  CheckCircle2,
+  Clock4,
+  MessageSquare,
+  StickyNote,
+  FileText,
+  Paperclip,
+  Image as ImageIcon,
+  Video as VideoIcon,
+  Mic,
+  Square,
+  X,
+  Music,
+} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,10 +36,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AudioPlayer } from "@/components/audio-player";
+import {
   listConversations,
   getConversation,
   getMessages,
   sendInboxMessage,
+  sendInboxMedia,
+  sendInboxAudio,
   markConversationRead,
   assignConversation,
   setConversationStatus,
@@ -72,6 +103,8 @@ function Page() {
   const getConvFn = useServerFn(getConversation);
   const getMsgsFn = useServerFn(getMessages);
   const sendFn = useServerFn(sendInboxMessage);
+  const sendMediaFn = useServerFn(sendInboxMedia);
+  const sendAudioFn = useServerFn(sendInboxAudio);
   const markReadFn = useServerFn(markConversationRead);
   const assignFn = useServerFn(assignConversation);
   const statusFn = useServerFn(setConversationStatus);
@@ -90,6 +123,32 @@ function Page() {
   const [draft, setDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Attachment (image/video/document/audio file) preview state
+  const [pending, setPending] = useState<{
+    file: File;
+    kind: "image" | "video" | "document" | "audio";
+    previewUrl: string;
+  } | null>(null);
+  const [pendingCaption, setPendingCaption] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pickKindRef = useRef<"image" | "video" | "document" | "audio">("image");
+
+  useEffect(() => () => {
+    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+  }, [pending]);
+
+  // Live audio recording state
+  const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream } | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recStart, setRecStart] = useState<number | null>(null);
+  const [recElapsed, setRecElapsed] = useState(0);
+  useEffect(() => {
+    if (!recording || recStart == null) return;
+    const iv = setInterval(() => setRecElapsed(Math.floor((Date.now() - recStart) / 1000)), 250);
+    return () => clearInterval(iv);
+  }, [recording, recStart]);
 
   const { data: convs = [] } = useQuery({
     queryKey: ["inbox-convs", filter, mine, q],
@@ -166,6 +225,167 @@ function Page() {
   });
 
   const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
+
+  // --- Attachment / audio helpers ------------------------------------------------
+  const openPicker = (kind: "image" | "video" | "document" | "audio") => {
+    pickKindRef.current = kind;
+    const el = fileInputRef.current;
+    if (!el) return;
+    el.value = "";
+    el.accept =
+      kind === "image"
+        ? "image/*"
+        : kind === "video"
+          ? "video/*"
+          : kind === "audio"
+            ? "audio/*"
+            : ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    el.click();
+  };
+
+  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const kind = pickKindRef.current;
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Arquivo maior que 50MB.");
+      return;
+    }
+    if (kind === "audio") {
+      // audio file: upload+send directly without preview dialog
+      void uploadAndSendAudioFile(file);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setPending({ file, kind, previewUrl });
+    setPendingCaption("");
+  };
+
+  const uploadToBucket = async (file: File, subfolder: string) => {
+    if (!profile?.company_id) throw new Error("Sessão inválida");
+    const safe = (file.name || "arquivo").replace(/[^\w.\-]+/g, "_").slice(-120);
+    const ext = safe.includes(".") ? safe.split(".").pop() : "bin";
+    const rand =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const path = `${profile.company_id}/inbox/${subfolder}/${rand}.${ext}`;
+    const { error } = await supabase.storage
+      .from("media")
+      .upload(path, file, { contentType: file.type || undefined, upsert: false });
+    if (error) throw new Error(error.message);
+    return path;
+  };
+
+  const sendPending = async () => {
+    if (!pending || !selectedId) return;
+    setUploading(true);
+    try {
+      const path = await uploadToBucket(pending.file, pending.kind);
+      if (pending.kind === "audio") {
+        await sendAudioFn({
+          data: {
+            conversation_id: selectedId,
+            storage_path: path,
+            mime_type: pending.file.type || undefined,
+          },
+        });
+      } else {
+        await sendMediaFn({
+          data: {
+            conversation_id: selectedId,
+            storage_path: path,
+            mediatype: pending.kind,
+            caption: pendingCaption.trim() || undefined,
+            file_name: pending.file.name,
+            mime_type: pending.file.type || undefined,
+          },
+        });
+      }
+      URL.revokeObjectURL(pending.previewUrl);
+      setPending(null);
+      setPendingCaption("");
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar arquivo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const uploadAndSendAudioFile = async (file: File) => {
+    if (!selectedId) return;
+    setUploading(true);
+    try {
+      const path = await uploadToBucket(file, "audio");
+      await sendAudioFn({
+        data: {
+          conversation_id: selectedId,
+          storage_path: path,
+          mime_type: file.type || undefined,
+        },
+      });
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar áudio");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const startRecording = async () => {
+    if (recording || !selectedId) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "";
+      const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size) chunks.push(ev.data);
+      };
+      recRef.current = { mr, chunks, stream };
+      mr.start();
+      setRecording(true);
+      setRecStart(Date.now());
+      setRecElapsed(0);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível acessar o microfone");
+    }
+  };
+
+  const finishRecording = (send: boolean) => {
+    const r = recRef.current;
+    if (!r) {
+      setRecording(false);
+      setRecStart(null);
+      setRecElapsed(0);
+      return;
+    }
+    r.mr.onstop = async () => {
+      r.stream.getTracks().forEach((t) => t.stop());
+      recRef.current = null;
+      setRecording(false);
+      setRecStart(null);
+      setRecElapsed(0);
+      if (!send) return;
+      const type = r.mr.mimeType || "audio/webm";
+      const blob = new Blob(r.chunks, { type });
+      const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
+      const file = new File([blob], `audio-${Date.now()}.${ext}`, { type });
+      await uploadAndSendAudioFile(file);
+    };
+    try {
+      r.mr.stop();
+    } catch {
+      // no-op
+    }
+  };
 
   // Update tab title with total unread count
   useEffect(() => {
@@ -358,24 +578,167 @@ function Page() {
                 )}
               </div>
               <div className="border-t p-3">
-                <div className="flex gap-2">
-                  <Textarea
-                    rows={2}
-                    placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        if (draft.trim()) sendMut.mutate();
-                      }
-                    }}
-                  />
-                  <Button onClick={() => sendMut.mutate()} disabled={!draft.trim() || sendMut.isPending}>
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={onPickFile}
+                />
+                {recording ? (
+                  <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+                    <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+                    <span className="text-sm tabular-nums">
+                      Gravando… {Math.floor(recElapsed / 60)}:
+                      {(recElapsed % 60).toString().padStart(2, "0")}
+                    </span>
+                    <div className="ml-auto flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => finishRecording(false)}
+                        disabled={uploading}
+                      >
+                        <X className="h-4 w-4" /> Cancelar
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => finishRecording(true)}
+                        disabled={uploading}
+                      >
+                        <Send className="h-4 w-4" /> Enviar
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-end gap-2">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          disabled={uploading}
+                          aria-label="Anexar"
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent side="top" align="start">
+                        <DropdownMenuItem onClick={() => openPicker("image")}>
+                          <ImageIcon className="mr-2 h-4 w-4" /> Imagem
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPicker("video")}>
+                          <VideoIcon className="mr-2 h-4 w-4" /> Vídeo
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPicker("document")}>
+                          <FileText className="mr-2 h-4 w-4" /> Documento
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPicker("audio")}>
+                          <Music className="mr-2 h-4 w-4" /> Áudio (arquivo)
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <Textarea
+                      rows={2}
+                      placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          if (draft.trim()) sendMut.mutate();
+                        }
+                      }}
+                    />
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={startRecording}
+                      disabled={uploading}
+                      aria-label="Gravar áudio"
+                    >
+                      <Mic className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      onClick={() => sendMut.mutate()}
+                      disabled={!draft.trim() || sendMut.isPending}
+                    >
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
               </div>
+              <Dialog
+                open={!!pending}
+                onOpenChange={(o) => {
+                  if (!o && pending) {
+                    URL.revokeObjectURL(pending.previewUrl);
+                    setPending(null);
+                    setPendingCaption("");
+                  }
+                }}
+              >
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>
+                      Enviar{" "}
+                      {pending?.kind === "image"
+                        ? "imagem"
+                        : pending?.kind === "video"
+                          ? "vídeo"
+                          : "documento"}
+                    </DialogTitle>
+                  </DialogHeader>
+                  {pending?.kind === "image" && (
+                    <img
+                      src={pending.previewUrl}
+                      alt=""
+                      className="max-h-72 w-full rounded object-contain"
+                    />
+                  )}
+                  {pending?.kind === "video" && (
+                    <video
+                      src={pending.previewUrl}
+                      controls
+                      className="max-h-72 w-full rounded"
+                    />
+                  )}
+                  {pending?.kind === "document" && (
+                    <div className="flex items-center gap-2 rounded border p-3 text-sm">
+                      <FileText className="h-5 w-5" />
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{pending.file.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {(pending.file.size / 1024).toFixed(1)} KB
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {pending && pending.kind !== "document" && (
+                    <Textarea
+                      rows={2}
+                      placeholder="Legenda (opcional)"
+                      value={pendingCaption}
+                      onChange={(e) => setPendingCaption(e.target.value)}
+                    />
+                  )}
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        if (pending) URL.revokeObjectURL(pending.previewUrl);
+                        setPending(null);
+                        setPendingCaption("");
+                      }}
+                      disabled={uploading}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button onClick={sendPending} disabled={uploading}>
+                      {uploading ? "Enviando…" : "Enviar"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </>
           )}
         </div>
@@ -487,7 +850,9 @@ function MessageBubble({ m }: { m: InboxMessage }) {
           <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
         )}
         {m.message_type === "audio" && m.media_url && (
-          <audio controls src={m.media_url} className="mb-1 w-full" />
+          <div className="mb-1">
+            <AudioPlayer src={m.media_url} mine={mine} />
+          </div>
         )}
         {m.message_type === "video" && m.media_url && (
           <video controls src={m.media_url} className="mb-1 max-h-56 rounded" />

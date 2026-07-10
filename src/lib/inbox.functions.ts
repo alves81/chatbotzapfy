@@ -143,6 +143,147 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+async function loadConvForSend(supabase: any, conversation_id: string) {
+  const { data: conv, error } = await supabase
+    .from("conversations")
+    .select(
+      "id, company_id, contact_id, instance_id, contacts(phone, name), instances(instance_name)"
+    )
+    .eq("id", conversation_id)
+    .maybeSingle();
+  if (error || !conv) throw new Error("Conversa não encontrada");
+  const phone = (conv as any).contacts?.phone;
+  const instanceName = (conv as any).instances?.instance_name;
+  if (!phone) throw new Error("Contato sem telefone");
+  if (!instanceName) throw new Error("Instância indisponível");
+  const digits = String(phone).replace(/\D/g, "");
+  const number = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+  return { conv, number, instanceName };
+}
+
+async function signMediaUrl(storage_path: string, company_id: string) {
+  if (!storage_path.startsWith(`${company_id}/`)) {
+    throw new Error("Caminho de arquivo inválido");
+  }
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.storage
+    .from("media")
+    .createSignedUrl(storage_path, 60 * 60 * 24 * 7);
+  if (error || !data?.signedUrl) throw new Error("Falha ao gerar URL do arquivo");
+  return data.signedUrl;
+}
+
+export const sendInboxMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      conversation_id: string;
+      storage_path: string;
+      mediatype: "image" | "video" | "document";
+      caption?: string;
+      file_name?: string;
+      mime_type?: string;
+    }) =>
+      z
+        .object({
+          conversation_id: z.string().uuid(),
+          storage_path: z.string().min(1).max(1000),
+          mediatype: z.enum(["image", "video", "document"]),
+          caption: z.string().max(2000).optional(),
+          file_name: z.string().max(300).optional(),
+          mime_type: z.string().max(200).optional(),
+        })
+        .parse(input)
+  )
+  .handler(async ({ data, context }) => {
+    const { conv, number, instanceName } = await loadConvForSend(
+      context.supabase,
+      data.conversation_id
+    );
+    const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
+    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
+    const cfg = await getEvolutionConfig();
+    let res: any = null;
+    try {
+      res = await evolution.sendMedia(cfg, instanceName, {
+        number,
+        mediatype: data.mediatype,
+        media: signedUrl,
+        ...(data.caption ? { caption: data.caption } : {}),
+        ...(data.file_name ? { fileName: data.file_name } : {}),
+        ...(data.mime_type ? { mimetype: data.mime_type } : {}),
+      });
+    } catch (e) {
+      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+    }
+    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+    await context.supabase.from("messages").insert({
+      company_id: (conv as any).company_id,
+      conversation_id: data.conversation_id,
+      from_me: true,
+      message_type: data.mediatype,
+      content: null,
+      caption: data.caption ?? null,
+      media_url: signedUrl,
+      file_name: data.file_name ?? null,
+      media_mime_type: data.mime_type ?? null,
+      status: "sent",
+      remote_message_id: remoteId,
+      timestamp: new Date().toISOString(),
+    });
+    const preview = data.caption?.slice(0, 200) ?? `[${data.mediatype}]`;
+    await context.supabase
+      .from("conversations")
+      .update({ last_message: preview, last_message_at: new Date().toISOString() })
+      .eq("id", data.conversation_id);
+    return { ok: true };
+  });
+
+export const sendInboxAudio = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id: string; storage_path: string; mime_type?: string }) =>
+    z
+      .object({
+        conversation_id: z.string().uuid(),
+        storage_path: z.string().min(1).max(1000),
+        mime_type: z.string().max(200).optional(),
+      })
+      .parse(input)
+  )
+  .handler(async ({ data, context }) => {
+    const { conv, number, instanceName } = await loadConvForSend(
+      context.supabase,
+      data.conversation_id
+    );
+    const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
+    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
+    const cfg = await getEvolutionConfig();
+    let res: any = null;
+    try {
+      res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, signedUrl);
+    } catch (e) {
+      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+    }
+    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+    await context.supabase.from("messages").insert({
+      company_id: (conv as any).company_id,
+      conversation_id: data.conversation_id,
+      from_me: true,
+      message_type: "audio",
+      content: null,
+      media_url: signedUrl,
+      media_mime_type: data.mime_type ?? null,
+      status: "sent",
+      remote_message_id: remoteId,
+      timestamp: new Date().toISOString(),
+    });
+    await context.supabase
+      .from("conversations")
+      .update({ last_message: "[audio]", last_message_at: new Date().toISOString() })
+      .eq("id", data.conversation_id);
+    return { ok: true };
+  });
+
 export const assignConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; user_id?: string | null; queue_id?: string | null }) =>
