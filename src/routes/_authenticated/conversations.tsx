@@ -103,6 +103,8 @@ function Page() {
   const getConvFn = useServerFn(getConversation);
   const getMsgsFn = useServerFn(getMessages);
   const sendFn = useServerFn(sendInboxMessage);
+  const sendMediaFn = useServerFn(sendInboxMedia);
+  const sendAudioFn = useServerFn(sendInboxAudio);
   const markReadFn = useServerFn(markConversationRead);
   const assignFn = useServerFn(assignConversation);
   const statusFn = useServerFn(setConversationStatus);
