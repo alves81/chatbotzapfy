@@ -578,24 +578,167 @@ function Page() {
                 )}
               </div>
               <div className="border-t p-3">
-                <div className="flex gap-2">
-                  <Textarea
-                    rows={2}
-                    placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        if (draft.trim()) sendMut.mutate();
-                      }
-                    }}
-                  />
-                  <Button onClick={() => sendMut.mutate()} disabled={!draft.trim() || sendMut.isPending}>
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={onPickFile}
+                />
+                {recording ? (
+                  <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+                    <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+                    <span className="text-sm tabular-nums">
+                      Gravando… {Math.floor(recElapsed / 60)}:
+                      {(recElapsed % 60).toString().padStart(2, "0")}
+                    </span>
+                    <div className="ml-auto flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => finishRecording(false)}
+                        disabled={uploading}
+                      >
+                        <X className="h-4 w-4" /> Cancelar
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => finishRecording(true)}
+                        disabled={uploading}
+                      >
+                        <Send className="h-4 w-4" /> Enviar
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-end gap-2">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          disabled={uploading}
+                          aria-label="Anexar"
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent side="top" align="start">
+                        <DropdownMenuItem onClick={() => openPicker("image")}>
+                          <ImageIcon className="mr-2 h-4 w-4" /> Imagem
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPicker("video")}>
+                          <VideoIcon className="mr-2 h-4 w-4" /> Vídeo
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPicker("document")}>
+                          <FileText className="mr-2 h-4 w-4" /> Documento
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openPicker("audio")}>
+                          <Music className="mr-2 h-4 w-4" /> Áudio (arquivo)
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <Textarea
+                      rows={2}
+                      placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          if (draft.trim()) sendMut.mutate();
+                        }
+                      }}
+                    />
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={startRecording}
+                      disabled={uploading}
+                      aria-label="Gravar áudio"
+                    >
+                      <Mic className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      onClick={() => sendMut.mutate()}
+                      disabled={!draft.trim() || sendMut.isPending}
+                    >
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
               </div>
+              <Dialog
+                open={!!pending}
+                onOpenChange={(o) => {
+                  if (!o && pending) {
+                    URL.revokeObjectURL(pending.previewUrl);
+                    setPending(null);
+                    setPendingCaption("");
+                  }
+                }}
+              >
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>
+                      Enviar{" "}
+                      {pending?.kind === "image"
+                        ? "imagem"
+                        : pending?.kind === "video"
+                          ? "vídeo"
+                          : "documento"}
+                    </DialogTitle>
+                  </DialogHeader>
+                  {pending?.kind === "image" && (
+                    <img
+                      src={pending.previewUrl}
+                      alt=""
+                      className="max-h-72 w-full rounded object-contain"
+                    />
+                  )}
+                  {pending?.kind === "video" && (
+                    <video
+                      src={pending.previewUrl}
+                      controls
+                      className="max-h-72 w-full rounded"
+                    />
+                  )}
+                  {pending?.kind === "document" && (
+                    <div className="flex items-center gap-2 rounded border p-3 text-sm">
+                      <FileText className="h-5 w-5" />
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{pending.file.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {(pending.file.size / 1024).toFixed(1)} KB
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {pending && pending.kind !== "document" && (
+                    <Textarea
+                      rows={2}
+                      placeholder="Legenda (opcional)"
+                      value={pendingCaption}
+                      onChange={(e) => setPendingCaption(e.target.value)}
+                    />
+                  )}
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        if (pending) URL.revokeObjectURL(pending.previewUrl);
+                        setPending(null);
+                        setPendingCaption("");
+                      }}
+                      disabled={uploading}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button onClick={sendPending} disabled={uploading}>
+                      {uploading ? "Enviando…" : "Enviar"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </>
           )}
         </div>
