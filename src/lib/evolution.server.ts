@@ -106,6 +106,29 @@ export const evolution = {
       body: JSON.stringify({ number, text }),
     });
   },
+  sendMedia(
+    cfg: EvolutionConfig,
+    instanceName: string,
+    payload: {
+      number: string;
+      mediatype: "image" | "video" | "document";
+      media: string;
+      caption?: string;
+      fileName?: string;
+      mimetype?: string;
+    }
+  ) {
+    return call<any>(cfg, `/message/sendMedia/${encodeURIComponent(instanceName)}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  sendWhatsAppAudio(cfg: EvolutionConfig, instanceName: string, number: string, audioUrl: string) {
+    return call<any>(cfg, `/message/sendWhatsAppAudio/${encodeURIComponent(instanceName)}`, {
+      method: "POST",
+      body: JSON.stringify({ number, audio: audioUrl }),
+    });
+  },
   setWebhook(cfg: EvolutionConfig, instanceName: string, url: string, token?: string) {
     const events = [
       "MESSAGES_UPSERT",
