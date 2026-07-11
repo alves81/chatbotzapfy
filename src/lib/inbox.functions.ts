@@ -385,3 +385,263 @@ export const listQueuesForSelect = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
+export const listInstancesForInbox = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("instances")
+      .select("id, name, instance_name, status")
+      .order("name");
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const searchContactsInbox = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { q: string }) =>
+    z.object({ q: z.string().trim().max(120) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const s = data.q.replace(/[%_]/g, "");
+    let query = context.supabase
+      .from("contacts")
+      .select("id, name, phone, email")
+      .eq("company_id", profile.company_id)
+      .order("name")
+      .limit(20);
+    if (s) query = query.or(`name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const transferConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      id: string;
+      target_user_id?: string | null;
+      target_queue_id?: string | null;
+      comment?: string;
+    }) =>
+      z
+        .object({
+          id: z.string().uuid(),
+          target_user_id: z.string().uuid().nullable().optional(),
+          target_queue_id: z.string().uuid().nullable().optional(),
+          comment: z.string().max(1000).optional(),
+        })
+        .refine(
+          (v) => v.target_user_id !== undefined || v.target_queue_id !== undefined,
+          "Informe operador ou fila",
+        )
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const { data: conv, error: cErr } = await context.supabase
+      .from("conversations")
+      .select("id, assigned_user_id, queue_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (cErr || !conv) throw new Error("Conversa não encontrada");
+
+    const patch: any = {};
+    if (data.target_user_id !== undefined) patch.assigned_user_id = data.target_user_id;
+    if (data.target_queue_id !== undefined) patch.queue_id = data.target_queue_id;
+
+    const collectIds = [
+      (conv as any).assigned_user_id,
+      data.target_user_id ?? null,
+    ].filter((v): v is string => !!v);
+    const collectQueueIds = [
+      (conv as any).queue_id,
+      data.target_queue_id ?? null,
+    ].filter((v): v is string => !!v);
+
+    const [uRes, qRes, meRes] = await Promise.all([
+      collectIds.length
+        ? context.supabase.from("users").select("id, name").in("id", collectIds)
+        : Promise.resolve({ data: [] as any[] }),
+      collectQueueIds.length
+        ? context.supabase.from("queues").select("id, name").in("id", collectQueueIds)
+        : Promise.resolve({ data: [] as any[] }),
+      context.supabase.from("users").select("name").eq("id", String(context.userId)).maybeSingle(),
+    ]);
+    const us = (uRes as any).data ?? [];
+    const qs = (qRes as any).data ?? [];
+    const me = (meRes as any).data;
+    const userName = (id?: string | null) =>
+      id ? us.find((u: any) => u.id === id)?.name ?? "operador" : "ninguém";
+    const queueName = (id?: string | null) =>
+      id ? qs.find((q: any) => q.id === id)?.name ?? "fila" : "sem fila";
+
+    const parts: string[] = [];
+    if (data.target_user_id !== undefined) {
+      parts.push(
+        `Operador: ${userName((conv as any).assigned_user_id)} → ${userName(data.target_user_id)}`,
+      );
+    }
+    if (data.target_queue_id !== undefined) {
+      parts.push(
+        `Fila: ${queueName((conv as any).queue_id)} → ${queueName(data.target_queue_id)}`,
+      );
+    }
+    let noteText = `Conversa transferida por ${me?.name ?? "sistema"}. ${parts.join(" · ")}`;
+    if (data.comment && data.comment.trim()) noteText += `\nMotivo: ${data.comment.trim()}`;
+
+    const { error: uErr } = await context.supabase
+      .from("conversations")
+      .update(patch)
+      .eq("id", data.id);
+    if (uErr) throw new Error(uErr.message);
+
+    await context.supabase.from("internal_notes").insert({
+      company_id: profile.company_id,
+      conversation_id: data.id,
+      user_id: context.userId,
+      content: noteText,
+    });
+
+    return { ok: true };
+  });
+
+export const startNewConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      instance_id: string;
+      contact_id?: string | null;
+      phone?: string | null;
+      name?: string | null;
+      text: string;
+    }) =>
+      z
+        .object({
+          instance_id: z.string().uuid(),
+          contact_id: z.string().uuid().nullable().optional(),
+          phone: z.string().max(30).nullable().optional(),
+          name: z.string().max(120).nullable().optional(),
+          text: z.string().trim().min(1).max(4000),
+        })
+        .refine(
+          (v) => !!v.contact_id || !!(v.phone && v.phone.trim()),
+          "Informe contato ou telefone",
+        )
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+
+    const { data: instance, error: iErr } = await context.supabase
+      .from("instances")
+      .select("id, instance_name, status")
+      .eq("id", data.instance_id)
+      .maybeSingle();
+    if (iErr || !instance) throw new Error("Instância não encontrada");
+    const instanceName = (instance as any).instance_name;
+    if (!instanceName) throw new Error("Instância indisponível");
+
+    let contactId: string;
+    let phoneDigits: string;
+    if (data.contact_id) {
+      const { data: c, error } = await context.supabase
+        .from("contacts")
+        .select("id, phone")
+        .eq("id", data.contact_id)
+        .eq("company_id", profile.company_id)
+        .maybeSingle();
+      if (error || !c) throw new Error("Contato não encontrado");
+      contactId = (c as any).id;
+      phoneDigits = String((c as any).phone).replace(/\D/g, "");
+    } else {
+      phoneDigits = String(data.phone).replace(/\D/g, "");
+      if (phoneDigits.length < 10 || phoneDigits.length > 15) throw new Error("Número inválido");
+      const { data: existing } = await context.supabase
+        .from("contacts")
+        .select("id")
+        .eq("company_id", profile.company_id)
+        .eq("phone", phoneDigits)
+        .maybeSingle();
+      if (existing) {
+        contactId = (existing as any).id;
+      } else {
+        const { data: inserted, error: insErr } = await context.supabase
+          .from("contacts")
+          .insert({
+            company_id: profile.company_id,
+            name: (data.name && data.name.trim()) || phoneDigits,
+            phone: phoneDigits,
+          })
+          .select("id")
+          .single();
+        if (insErr) throw new Error(insErr.message);
+        contactId = inserted.id;
+      }
+    }
+
+    const { data: existingConv } = await context.supabase
+      .from("conversations")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .eq("contact_id", contactId)
+      .eq("instance_id", data.instance_id)
+      .maybeSingle();
+    let conversationId: string;
+    if (existingConv) {
+      conversationId = (existingConv as any).id;
+      await context.supabase
+        .from("conversations")
+        .update({ status: "open" })
+        .eq("id", conversationId);
+    } else {
+      const { data: convIns, error: cErr } = await context.supabase
+        .from("conversations")
+        .insert({
+          company_id: profile.company_id,
+          contact_id: contactId,
+          instance_id: data.instance_id,
+          status: "open",
+          assigned_user_id: String(context.userId),
+        })
+        .select("id")
+        .single();
+      if (cErr) throw new Error(cErr.message);
+      conversationId = convIns.id;
+    }
+
+    const number =
+      phoneDigits.length === 10 || phoneDigits.length === 11 ? `55${phoneDigits}` : phoneDigits;
+
+    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
+    const cfg = await getEvolutionConfig();
+    let res: any = null;
+    try {
+      res = await evolution.sendText(cfg, instanceName, number, data.text);
+    } catch (e) {
+      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+    }
+    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+
+    await context.supabase.from("messages").insert({
+      company_id: profile.company_id,
+      conversation_id: conversationId,
+      from_me: true,
+      message_type: "text",
+      content: data.text,
+      status: "sent",
+      remote_message_id: remoteId,
+      timestamp: new Date().toISOString(),
+    });
+    await context.supabase
+      .from("conversations")
+      .update({
+        last_message: data.text.slice(0, 200),
+        last_message_at: new Date().toISOString(),
+      })
+      .eq("id", conversationId);
+
+    return { conversation_id: conversationId };
+  });
