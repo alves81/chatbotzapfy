@@ -1,0 +1,588 @@
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { getContact, updateContact } from "@/lib/contacts.functions";
+import { listTags } from "@/lib/tags.functions";
+import { listCustomFields } from "@/lib/custom-fields.functions";
+import {
+  transferConversation,
+  startNewConversation,
+  searchContactsInbox,
+  listInstancesForInbox,
+} from "@/lib/inbox.functions";
+
+/* -------------------- Save/Edit Contact Modal -------------------- */
+
+export function SaveContactModal({
+  open,
+  onOpenChange,
+  contactId,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  contactId: string;
+  onSaved: () => void;
+}) {
+  const getContactFn = useServerFn(getContact);
+  const updateContactFn = useServerFn(updateContact);
+  const listTagsFn = useServerFn(listTags);
+  const listCustomFieldsFn = useServerFn(listCustomFields);
+
+  const { data: current } = useQuery({
+    queryKey: ["inbox-save-contact", contactId, open],
+    queryFn: () => getContactFn({ data: { id: contactId } }),
+    enabled: open && !!contactId,
+  });
+  const { data: allTags = [] } = useQuery({
+    queryKey: ["tags-select"],
+    queryFn: () => listTagsFn(),
+    enabled: open,
+  });
+  const { data: customFields = [] } = useQuery({
+    queryKey: ["custom-fields-select"],
+    queryFn: () => listCustomFieldsFn(),
+    enabled: open,
+  });
+
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    city: "",
+    company_name: "",
+    cpf_cnpj: "",
+    notes: "",
+  });
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const phone = (current as any)?.contact?.phone ?? "";
+
+  useEffect(() => {
+    if (!current) return;
+    const c = (current as any).contact;
+    setForm({
+      name: c?.name ?? "",
+      email: c?.email ?? "",
+      city: c?.city ?? "",
+      company_name: c?.company_name ?? "",
+      cpf_cnpj: c?.cpf_cnpj ?? "",
+      notes: c?.notes ?? "",
+    });
+    setTagIds(((current as any).tag_ids ?? []) as string[]);
+    setCustomValues(((current as any).custom_values ?? {}) as Record<string, string>);
+  }, [current]);
+
+  const mut = useMutation({
+    mutationFn: () =>
+      updateContactFn({
+        data: {
+          id: contactId,
+          name: form.name,
+          phone,
+          email: form.email,
+          city: form.city,
+          company_name: form.company_name,
+          cpf_cnpj: form.cpf_cnpj,
+          notes: form.notes,
+          tag_ids: tagIds,
+          custom_values: customValues,
+        } as any,
+      }),
+    onSuccess: () => {
+      toast.success("Contato salvo");
+      onSaved();
+      onOpenChange(false);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar"),
+  });
+
+  const toggleTag = (id: string) =>
+    setTagIds((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Salvar contato</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs">Nome</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Telefone</Label>
+              <Input value={phone} disabled />
+            </div>
+            <div>
+              <Label className="text-xs">E-mail</Label>
+              <Input
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">CPF/CNPJ</Label>
+              <Input
+                value={form.cpf_cnpj}
+                onChange={(e) => setForm({ ...form, cpf_cnpj: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Cidade</Label>
+              <Input
+                value={form.city}
+                onChange={(e) => setForm({ ...form, city: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Empresa</Label>
+              <Input
+                value={form.company_name}
+                onChange={(e) => setForm({ ...form, company_name: e.target.value })}
+              />
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">Observações</Label>
+            <Textarea
+              rows={2}
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </div>
+          {allTags.length > 0 && (
+            <div>
+              <Label className="text-xs">Tags</Label>
+              <div className="flex flex-wrap gap-1">
+                {(allTags as any[]).map((t) => {
+                  const on = tagIds.includes(t.id);
+                  return (
+                    <button
+                      type="button"
+                      key={t.id}
+                      onClick={() => toggleTag(t.id)}
+                      className="rounded-full"
+                    >
+                      <Badge
+                        variant={on ? "default" : "outline"}
+                        style={
+                          on
+                            ? { backgroundColor: t.color, borderColor: t.color }
+                            : { borderColor: t.color, color: t.color }
+                        }
+                      >
+                        {t.name}
+                      </Badge>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {customFields.length > 0 && (
+            <div className="grid gap-2">
+              <Label className="text-xs">Campos personalizados</Label>
+              {(customFields as any[]).map((f) => (
+                <div key={f.id} className="grid grid-cols-[120px_1fr] items-center gap-2">
+                  <span className="text-xs text-muted-foreground">{f.name}</span>
+                  {f.field_type === "select" ? (
+                    <Select
+                      value={customValues[f.id] ?? ""}
+                      onValueChange={(v) =>
+                        setCustomValues((prev) => ({ ...prev, [f.id]: v }))
+                      }
+                    >
+                      <SelectTrigger className="h-8">
+                        <SelectValue placeholder="—" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(f.options ?? []).map((o: string) => (
+                          <SelectItem key={o} value={o}>
+                            {o}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      className="h-8"
+                      type={f.field_type === "number" ? "number" : f.field_type === "date" ? "date" : "text"}
+                      value={customValues[f.id] ?? ""}
+                      onChange={(e) =>
+                        setCustomValues((prev) => ({ ...prev, [f.id]: e.target.value }))
+                      }
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mut.isPending}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => mut.mutate()}
+            disabled={mut.isPending || !form.name.trim()}
+          >
+            {mut.isPending ? "Salvando…" : "Salvar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* -------------------- Transfer Modal -------------------- */
+
+export function TransferModal({
+  open,
+  onOpenChange,
+  conversationId,
+  users,
+  queues,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  conversationId: string;
+  users: { id: string; name: string }[];
+  queues: { id: string; name: string; color: string }[];
+  onDone: () => void;
+}) {
+  const transferFn = useServerFn(transferConversation);
+  const [mode, setMode] = useState<"user" | "queue">("user");
+  const [target, setTarget] = useState<string>("");
+  const [comment, setComment] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setMode("user");
+      setTarget("");
+      setComment("");
+    }
+  }, [open]);
+
+  const mut = useMutation({
+    mutationFn: () =>
+      transferFn({
+        data: {
+          id: conversationId,
+          ...(mode === "user"
+            ? { target_user_id: target || null }
+            : { target_queue_id: target || null }),
+          comment: comment.trim() || undefined,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Conversa transferida");
+      onDone();
+      onOpenChange(false);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao transferir"),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Transferir conversa</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant={mode === "user" ? "default" : "outline"}
+              onClick={() => {
+                setMode("user");
+                setTarget("");
+              }}
+            >
+              Para operador
+            </Button>
+            <Button
+              size="sm"
+              variant={mode === "queue" ? "default" : "outline"}
+              onClick={() => {
+                setMode("queue");
+                setTarget("");
+              }}
+            >
+              Para fila
+            </Button>
+          </div>
+          <div>
+            <Label className="text-xs">
+              {mode === "user" ? "Operador" : "Fila"}
+            </Label>
+            <Select value={target} onValueChange={setTarget}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione…" />
+              </SelectTrigger>
+              <SelectContent>
+                {mode === "user"
+                  ? users.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.name}
+                      </SelectItem>
+                    ))
+                  : queues.map((q) => (
+                      <SelectItem key={q.id} value={q.id}>
+                        {q.name}
+                      </SelectItem>
+                    ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Motivo (opcional)</Label>
+            <Textarea
+              rows={2}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Ex.: cliente precisa de suporte técnico"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mut.isPending}>
+            Cancelar
+          </Button>
+          <Button onClick={() => mut.mutate()} disabled={!target || mut.isPending}>
+            {mut.isPending ? "Transferindo…" : "Transferir"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* -------------------- New Conversation Modal -------------------- */
+
+export function NewConversationModal({
+  open,
+  onOpenChange,
+  onCreated,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onCreated: (conversationId: string) => void;
+}) {
+  const listInstancesFn = useServerFn(listInstancesForInbox);
+  const searchFn = useServerFn(searchContactsInbox);
+  const startFn = useServerFn(startNewConversation);
+
+  const { data: instances = [] } = useQuery({
+    queryKey: ["inbox-instances"],
+    queryFn: () => listInstancesFn(),
+    enabled: open,
+  });
+
+  const connected = useMemo(
+    () =>
+      (instances as any[]).filter(
+        (i) => String(i.status ?? "").toLowerCase() === "connected" || (i.status ?? "") === "open",
+      ),
+    [instances],
+  );
+
+  const [instanceId, setInstanceId] = useState<string>("");
+  const [mode, setMode] = useState<"search" | "manual">("search");
+  const [q, setQ] = useState("");
+  const [selectedContact, setSelectedContact] = useState<{
+    id: string;
+    name: string | null;
+    phone: string;
+  } | null>(null);
+  const [manualPhone, setManualPhone] = useState("");
+  const [text, setText] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setInstanceId("");
+      setMode("search");
+      setQ("");
+      setSelectedContact(null);
+      setManualPhone("");
+      setText("");
+    }
+  }, [open]);
+
+  const { data: results = [] } = useQuery({
+    queryKey: ["inbox-contact-search", q],
+    queryFn: () => searchFn({ data: { q } }),
+    enabled: open && mode === "search",
+  });
+
+  const validManual = useMemo(() => {
+    if (mode !== "manual") return true;
+    const d = manualPhone.replace(/\D/g, "");
+    return d.length >= 10 && d.length <= 15;
+  }, [mode, manualPhone]);
+
+  const canSend =
+    !!instanceId && !!text.trim() &&
+    (mode === "search" ? !!selectedContact : validManual && !!manualPhone.trim());
+
+  const mut = useMutation({
+    mutationFn: () =>
+      startFn({
+        data: {
+          instance_id: instanceId,
+          text: text.trim(),
+          ...(mode === "search"
+            ? { contact_id: selectedContact?.id ?? null }
+            : { phone: manualPhone.replace(/\D/g, "") }),
+        },
+      }),
+    onSuccess: (r: any) => {
+      toast.success("Conversa criada");
+      onCreated(r.conversation_id);
+      onOpenChange(false);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao iniciar conversa"),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Nova conversa</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div>
+            <Label className="text-xs">Instância (WhatsApp)</Label>
+            <Select value={instanceId} onValueChange={setInstanceId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione a instância conectada" />
+              </SelectTrigger>
+              <SelectContent>
+                {connected.length === 0 && (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    Nenhuma instância conectada
+                  </div>
+                )}
+                {connected.map((i: any) => (
+                  <SelectItem key={i.id} value={i.id}>
+                    {i.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant={mode === "search" ? "default" : "outline"}
+              onClick={() => setMode("search")}
+            >
+              Buscar contato
+            </Button>
+            <Button
+              size="sm"
+              variant={mode === "manual" ? "default" : "outline"}
+              onClick={() => setMode("manual")}
+            >
+              Digitar número
+            </Button>
+          </div>
+
+          {mode === "search" ? (
+            <div>
+              <Input
+                placeholder="Buscar por nome, telefone ou e-mail…"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+              <div className="mt-2 max-h-48 overflow-y-auto rounded border">
+                {(results as any[]).length === 0 && (
+                  <p className="p-3 text-center text-xs text-muted-foreground">
+                    Nenhum contato encontrado.
+                  </p>
+                )}
+                {(results as any[]).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setSelectedContact(c)}
+                    className={`flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm hover:bg-accent ${
+                      selectedContact?.id === c.id ? "bg-accent" : ""
+                    }`}
+                  >
+                    <span>{c.name ?? c.phone}</span>
+                    <span className="text-xs text-muted-foreground">{c.phone}</span>
+                  </button>
+                ))}
+              </div>
+              {selectedContact && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Selecionado: {selectedContact.name ?? selectedContact.phone} ·{" "}
+                  {selectedContact.phone}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div>
+              <Label className="text-xs">Número com código do país</Label>
+              <Input
+                placeholder="Ex.: 5511987654321"
+                value={manualPhone}
+                onChange={(e) => setManualPhone(e.target.value)}
+              />
+              {!validManual && manualPhone && (
+                <p className="mt-1 text-xs text-destructive">
+                  Número inválido. Use apenas dígitos, com código do país (ex.: 55 para Brasil).
+                </p>
+              )}
+            </div>
+          )}
+
+          <div>
+            <Label className="text-xs">Primeira mensagem</Label>
+            <Textarea
+              rows={3}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Escreva a mensagem…"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mut.isPending}>
+            Cancelar
+          </Button>
+          <Button onClick={() => mut.mutate()} disabled={!canSend || mut.isPending}>
+            {mut.isPending ? "Enviando…" : "Enviar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
