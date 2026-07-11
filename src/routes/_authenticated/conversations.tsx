@@ -490,6 +490,10 @@ function Page() {
         {/* LEFT — list */}
         <div className="flex min-h-0 flex-col rounded-md border bg-card">
           <div className="space-y-2 border-b p-3">
+            <Button size="sm" className="w-full" onClick={() => setNewConvOpen(true)}>
+              <Plus className="h-4 w-4" /> Nova conversa
+            </Button>
+
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input className="pl-8" placeholder="Buscar nome, telefone…" value={q} onChange={(e) => setQ(e.target.value)} />
