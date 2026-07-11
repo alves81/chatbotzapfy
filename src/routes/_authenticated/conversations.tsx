@@ -15,10 +15,14 @@ import {
   Image as ImageIcon,
   Video as VideoIcon,
   Mic,
-  Square,
   X,
   Music,
+  UserPlus,
+  UserCog,
+  ArrowRightLeft,
+  Plus,
 } from "lucide-react";
+
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +54,11 @@ import {
 } from "@/components/ui/dialog";
 import { AudioPlayer } from "@/components/audio-player";
 import {
+  SaveContactModal,
+  TransferModal,
+  NewConversationModal,
+} from "@/components/conversation-modals";
+import {
   listConversations,
   getConversation,
   getMessages,
@@ -64,6 +73,7 @@ import {
   listTeamUsers,
   listQueuesForSelect,
 } from "@/lib/inbox.functions";
+
 
 export const Route = createFileRoute("/_authenticated/conversations")({ component: Page });
 
@@ -123,6 +133,12 @@ function Page() {
   const [draft, setDraft] = useState("");
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Modals: save/edit contact, transfer, new conversation
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [newConvOpen, setNewConvOpen] = useState(false);
+
 
   // Attachment (image/video/document/audio file) preview state
   const [pending, setPending] = useState<{
@@ -474,6 +490,10 @@ function Page() {
         {/* LEFT — list */}
         <div className="flex min-h-0 flex-col rounded-md border bg-card">
           <div className="space-y-2 border-b p-3">
+            <Button size="sm" className="w-full" onClick={() => setNewConvOpen(true)}>
+              <Plus className="h-4 w-4" /> Nova conversa
+            </Button>
+
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input className="pl-8" placeholder="Buscar nome, telefone…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -557,7 +577,28 @@ function Page() {
                     {(conv as any)?.contacts?.phone} · {(conv as any)?.instances?.name}
                   </p>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1">
+                  {(() => {
+                    const c = (conv as any)?.contacts;
+                    const hasName =
+                      !!c?.name && String(c.name).trim() !== "" && String(c.name).trim() !== String(c.phone);
+                    return (
+                      <Button size="sm" variant="outline" onClick={() => setContactModalOpen(true)}>
+                        {hasName ? (
+                          <>
+                            <UserCog className="h-4 w-4" /> Editar contato
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="h-4 w-4" /> Salvar contato
+                          </>
+                        )}
+                      </Button>
+                    );
+                  })()}
+                  <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
+                    <ArrowRightLeft className="h-4 w-4" /> Transferir
+                  </Button>
                   {(conv as any)?.status !== "closed" ? (
                     <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")}>
                       <CheckCircle2 className="h-4 w-4" /> Fechar
@@ -568,6 +609,7 @@ function Page() {
                     </Button>
                   )}
                 </div>
+
               </div>
               <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
@@ -829,7 +871,41 @@ function Page() {
           )}
         </div>
       </div>
+      {selectedId && (conv as any)?.contacts?.id && (
+        <SaveContactModal
+          open={contactModalOpen}
+          onOpenChange={setContactModalOpen}
+          contactId={(conv as any).contacts.id}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+            qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+          }}
+        />
+      )}
+      {selectedId && (
+        <TransferModal
+          open={transferModalOpen}
+          onOpenChange={setTransferModalOpen}
+          conversationId={selectedId}
+          users={users as any}
+          queues={queues as any}
+          onDone={() => {
+            qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+            qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+            qc.invalidateQueries({ queryKey: ["inbox-notes", selectedId] });
+          }}
+        />
+      )}
+      <NewConversationModal
+        open={newConvOpen}
+        onOpenChange={setNewConvOpen}
+        onCreated={(cid) => {
+          setSelectedId(cid);
+          qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+        }}
+      />
     </AppShell>
+
   );
 }
 
