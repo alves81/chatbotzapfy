@@ -15,10 +15,14 @@ import {
   Image as ImageIcon,
   Video as VideoIcon,
   Mic,
-  Square,
   X,
   Music,
+  UserPlus,
+  UserCog,
+  ArrowRightLeft,
+  Plus,
 } from "lucide-react";
+
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
