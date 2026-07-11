@@ -134,6 +134,12 @@ function Page() {
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Modals: save/edit contact, transfer, new conversation
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [newConvOpen, setNewConvOpen] = useState(false);
+
+
   // Attachment (image/video/document/audio file) preview state
   const [pending, setPending] = useState<{
     file: File;
