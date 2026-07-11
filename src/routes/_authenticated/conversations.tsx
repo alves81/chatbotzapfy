@@ -577,7 +577,28 @@ function Page() {
                     {(conv as any)?.contacts?.phone} · {(conv as any)?.instances?.name}
                   </p>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1">
+                  {(() => {
+                    const c = (conv as any)?.contacts;
+                    const hasName =
+                      !!c?.name && String(c.name).trim() !== "" && String(c.name).trim() !== String(c.phone);
+                    return (
+                      <Button size="sm" variant="outline" onClick={() => setContactModalOpen(true)}>
+                        {hasName ? (
+                          <>
+                            <UserCog className="h-4 w-4" /> Editar contato
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus className="h-4 w-4" /> Salvar contato
+                          </>
+                        )}
+                      </Button>
+                    );
+                  })()}
+                  <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
+                    <ArrowRightLeft className="h-4 w-4" /> Transferir
+                  </Button>
                   {(conv as any)?.status !== "closed" ? (
                     <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")}>
                       <CheckCircle2 className="h-4 w-4" /> Fechar
@@ -588,6 +609,7 @@ function Page() {
                     </Button>
                   )}
                 </div>
+
               </div>
               <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
