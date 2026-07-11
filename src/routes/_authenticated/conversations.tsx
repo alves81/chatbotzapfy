@@ -871,7 +871,41 @@ function Page() {
           )}
         </div>
       </div>
+      {selectedId && (conv as any)?.contacts?.id && (
+        <SaveContactModal
+          open={contactModalOpen}
+          onOpenChange={setContactModalOpen}
+          contactId={(conv as any).contacts.id}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+            qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+          }}
+        />
+      )}
+      {selectedId && (
+        <TransferModal
+          open={transferModalOpen}
+          onOpenChange={setTransferModalOpen}
+          conversationId={selectedId}
+          users={users as any}
+          queues={queues as any}
+          onDone={() => {
+            qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+            qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+            qc.invalidateQueries({ queryKey: ["inbox-notes", selectedId] });
+          }}
+        />
+      )}
+      <NewConversationModal
+        open={newConvOpen}
+        onOpenChange={setNewConvOpen}
+        onCreated={(cid) => {
+          setSelectedId(cid);
+          qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+        }}
+      />
     </AppShell>
+
   );
 }
 
