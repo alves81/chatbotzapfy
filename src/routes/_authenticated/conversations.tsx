@@ -277,7 +277,40 @@ function Page() {
     },
   });
 
-  const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
+  const sortedConvs = useMemo(() => {
+    const arr = [...((convs as ConvRow[]) ?? [])];
+    const ts = (v: string | null) => (v ? new Date(v).getTime() : 0);
+    switch (sort) {
+      case "oldest":
+        arr.sort((a, b) => ts(a.last_message_at) - ts(b.last_message_at));
+        break;
+      case "unread":
+        arr.sort((a, b) => {
+          const u = (b.unread_count ?? 0) - (a.unread_count ?? 0);
+          return u !== 0 ? u : ts(b.last_message_at) - ts(a.last_message_at);
+        });
+        break;
+      case "name":
+        arr.sort((a, b) => {
+          const an = (a.contacts?.name ?? a.contacts?.phone ?? "").toLowerCase();
+          const bn = (b.contacts?.name ?? b.contacts?.phone ?? "").toLowerCase();
+          return an.localeCompare(bn, "pt-BR");
+        });
+        break;
+      default:
+        arr.sort((a, b) => ts(b.last_message_at) - ts(a.last_message_at));
+    }
+    return arr;
+  }, [convs, sort]);
+
+  const WAITING_MS = 15 * 60 * 1000;
+  const isWaiting = (c: ConvRow) => {
+    if (c.status !== "open") return false;
+    if (!c.unread_count || c.unread_count <= 0) return false;
+    if (!c.last_message_at) return false;
+    return Date.now() - new Date(c.last_message_at).getTime() > WAITING_MS;
+  };
+
 
   // --- Attachment / audio helpers ------------------------------------------------
   const openPicker = (kind: "image" | "video" | "document" | "audio") => {
