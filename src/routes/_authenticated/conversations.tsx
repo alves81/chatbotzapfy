@@ -122,6 +122,8 @@ function isOutbound(value: unknown) {
 function Page() {
   const qc = useQueryClient();
   const listFn = useServerFn(listConversations);
+  const countsFn = useServerFn(conversationStatusCounts);
+
   const getConvFn = useServerFn(getConversation);
   const getMsgsFn = useServerFn(getMessages);
   const sendFn = useServerFn(sendInboxMessage);
