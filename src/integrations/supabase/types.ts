@@ -861,9 +861,11 @@ export type Database = {
           created_at: string
           id: string
           instance_id: string | null
+          is_group: boolean
           last_message: string | null
           last_message_at: string | null
           queue_id: string | null
+          remote_jid: string | null
           status: string
           unread_count: number
           updated_at: string
@@ -875,9 +877,11 @@ export type Database = {
           created_at?: string
           id?: string
           instance_id?: string | null
+          is_group?: boolean
           last_message?: string | null
           last_message_at?: string | null
           queue_id?: string | null
+          remote_jid?: string | null
           status?: string
           unread_count?: number
           updated_at?: string
@@ -889,9 +893,11 @@ export type Database = {
           created_at?: string
           id?: string
           instance_id?: string | null
+          is_group?: boolean
           last_message?: string | null
           last_message_at?: string | null
           queue_id?: string | null
+          remote_jid?: string | null
           status?: string
           unread_count?: number
           updated_at?: string
