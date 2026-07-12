@@ -230,18 +230,40 @@ async function ensureContact(company_id: string, phone: string, name: string | n
   return created.id as string;
 }
 
-async function ensureConversation(company_id: string, instance_id: string, contact_id: string) {
+async function ensureConversation(
+  company_id: string,
+  instance_id: string,
+  contact_id: string,
+  opts?: { is_group?: boolean; remote_jid?: string | null },
+) {
   const { data: existing } = await supabase
     .from("conversations")
-    .select("id")
+    .select("id, is_group, remote_jid")
     .eq("company_id", company_id)
     .eq("instance_id", instance_id)
     .eq("contact_id", contact_id)
     .maybeSingle();
-  if (existing) return existing.id as string;
+  if (existing) {
+    // Backfill is_group/remote_jid if they are missing but now known.
+    const patch: Record<string, unknown> = {};
+    if (opts?.is_group && !existing.is_group) patch.is_group = true;
+    if (opts?.remote_jid && !existing.remote_jid) patch.remote_jid = opts.remote_jid;
+    if (Object.keys(patch).length) {
+      await supabase.from("conversations").update(patch).eq("id", existing.id);
+    }
+    return existing.id as string;
+  }
   const { data: created, error } = await supabase
     .from("conversations")
-    .insert({ company_id, instance_id, contact_id, status: "open", unread_count: 0 })
+    .insert({
+      company_id,
+      instance_id,
+      contact_id,
+      status: "open",
+      unread_count: 0,
+      is_group: !!opts?.is_group,
+      remote_jid: opts?.remote_jid ?? null,
+    })
     .select("id")
     .single();
   if (error) {
@@ -250,6 +272,7 @@ async function ensureConversation(company_id: string, instance_id: string, conta
   }
   return created.id as string;
 }
+
 
 async function handleMessagesUpsert(instance: any, data: any) {
   const items: any[] = Array.isArray(data?.messages) ? data.messages : [data];
