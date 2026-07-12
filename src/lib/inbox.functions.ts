@@ -14,25 +14,28 @@ async function getProfile(supabase: any, userId: string) {
 
 export const listConversations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { status?: string; q?: string; mine?: boolean } | undefined) =>
-    z
-      .object({
-        status: z.enum(["open", "pending", "closed", "all"]).optional(),
-        q: z.string().optional(),
-        mine: z.boolean().optional(),
-      })
-      .parse(input ?? {})
+  .inputValidator(
+    (input: { status?: string; q?: string; mine?: boolean; show_groups?: boolean } | undefined) =>
+      z
+        .object({
+          status: z.enum(["open", "pending", "closed", "all"]).optional(),
+          q: z.string().optional(),
+          mine: z.boolean().optional(),
+          show_groups: z.boolean().optional(),
+        })
+        .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
     let q = context.supabase
       .from("conversations")
       .select(
-        "id, status, unread_count, last_message, last_message_at, assigned_user_id, queue_id, contact_id, instance_id, contacts(name, phone), instances(name), queues(name, color)"
+        "id, status, unread_count, last_message, last_message_at, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, contacts(name, phone), instances(name), queues(name, color)"
       )
       .order("last_message_at", { ascending: false, nullsFirst: false })
-      .limit(200);
+      .limit(300);
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
     if (data.mine) q = q.eq("assigned_user_id", context.userId);
+    if (!data.show_groups) q = q.eq("is_group", false);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     let list = rows ?? [];
@@ -48,6 +51,32 @@ export const listConversations = createServerFn({ method: "GET" })
     return list;
   });
 
+export const conversationStatusCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: { mine?: boolean; show_groups?: boolean } | undefined) =>
+      z.object({ mine: z.boolean().optional(), show_groups: z.boolean().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const base = () => {
+      let q = context.supabase.from("conversations").select("id", { count: "exact", head: true });
+      if (data.mine) q = q.eq("assigned_user_id", context.userId);
+      if (!data.show_groups) q = q.eq("is_group", false);
+      return q;
+    };
+    const [open, pending, closed] = await Promise.all([
+      base().eq("status", "open"),
+      base().eq("status", "pending"),
+      base().eq("status", "closed"),
+    ]);
+    return {
+      open: open.count ?? 0,
+      pending: pending.count ?? 0,
+      closed: closed.count ?? 0,
+      all: (open.count ?? 0) + (pending.count ?? 0) + (closed.count ?? 0),
+    };
+  });
+
 export const getConversation = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
@@ -55,7 +84,7 @@ export const getConversation = createServerFn({ method: "GET" })
     const { data: row, error } = await context.supabase
       .from("conversations")
       .select(
-        "id, status, unread_count, assigned_user_id, queue_id, contact_id, instance_id, contacts(id, name, phone, email, notes), instances(id, name, instance_name, status)"
+        "id, status, unread_count, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, contacts(id, name, phone, email, notes), instances(id, name, instance_name, status)"
       )
       .eq("id", data.id)
       .maybeSingle();
@@ -63,6 +92,7 @@ export const getConversation = createServerFn({ method: "GET" })
     if (!row) throw new Error("Conversa não encontrada");
     return row;
   });
+
 
 export const getMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
