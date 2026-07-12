@@ -784,7 +784,8 @@ async function runAIFallback(ctx: {
     console.error("AI fallback error:", e);
   }
 }
-}
+
+
 
 async function pickNextBlock(block: { id: string; flow_id: string; type: string }, userText: string): Promise<string | null> {
   const { data: conns } = await supabase
