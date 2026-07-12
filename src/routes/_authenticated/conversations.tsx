@@ -64,6 +64,7 @@ import {
 } from "@/components/conversation-modals";
 import {
   listConversations,
+  conversationStatusCounts,
   getConversation,
   getMessages,
   sendInboxMessage,
@@ -89,10 +90,17 @@ type ConvRow = {
   last_message_at: string | null;
   assigned_user_id: string | null;
   queue_id: string | null;
+  is_group?: boolean | null;
+  remote_jid?: string | null;
   contacts: { name: string | null; phone: string } | null;
   instances: { name: string } | null;
   queues: { name: string; color: string } | null;
 };
+
+type SortMode = "recent" | "oldest" | "unread" | "name";
+const SORT_KEY = "inbox:sort";
+const GROUPS_KEY = "inbox:show_groups";
+
 
 type InboxMessage = {
   id: string;
