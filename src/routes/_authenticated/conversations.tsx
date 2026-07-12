@@ -141,7 +141,23 @@ function Page() {
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortMode>(() => {
+    if (typeof window === "undefined") return "recent";
+    const v = window.localStorage.getItem(SORT_KEY);
+    return v === "oldest" || v === "unread" || v === "name" ? v : "recent";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(SORT_KEY, sort);
+  }, [sort]);
+  const [showGroups, setShowGroups] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(GROUPS_KEY) === "1";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(GROUPS_KEY, showGroups ? "1" : "0");
+  }, [showGroups]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [draft, setDraft] = useState("");
