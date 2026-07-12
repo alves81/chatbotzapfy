@@ -281,16 +281,29 @@ async function handleMessagesUpsert(instance: any, data: any) {
     const rawFromMe = msg.key.fromMe;
     const fromMe: boolean = rawFromMe === true || String(rawFromMe).toLowerCase() === "true";
     const remoteJid: string = msg.key.remoteJid ?? "";
-    if (remoteJid.endsWith("@g.us") || remoteJid === "status@broadcast") continue;
+    if (remoteJid === "status@broadcast") continue;
+    const isGroup = remoteJid.endsWith("@g.us");
 
-    const phone = phoneFromJid(remoteJid);
+    // For groups, use the group JID as the phone-key so ensureContact is stable
+    // (digitsOnly on a group JID would collapse timestamps and lose uniqueness).
+    const phone = isGroup ? remoteJid : phoneFromJid(remoteJid);
     if (!phone) continue;
     const pushName: string | null = msg.pushName ?? null;
+    const subject: string | null = (data?.pushName ?? msg?.pushName ?? null) as string | null;
+    const groupName: string | null = (msg?.groupMetadata?.subject ?? data?.groupMetadata?.subject ?? null) as string | null;
 
-    const contactId = await ensureContact(instance.company_id, phone, fromMe ? null : pushName);
+    const contactId = await ensureContact(
+      instance.company_id,
+      phone,
+      isGroup ? (groupName ?? subject ?? null) : (fromMe ? null : pushName),
+    );
     if (!contactId) continue;
-    const convId = await ensureConversation(instance.company_id, instance.id, contactId);
+    const convId = await ensureConversation(instance.company_id, instance.id, contactId, {
+      is_group: isGroup,
+      remote_jid: remoteJid,
+    });
     if (!convId) continue;
+
 
     const ext = extractMessage(msg);
     const tsSec: number | undefined = msg.messageTimestamp;
