@@ -230,18 +230,40 @@ async function ensureContact(company_id: string, phone: string, name: string | n
   return created.id as string;
 }
 
-async function ensureConversation(company_id: string, instance_id: string, contact_id: string) {
+async function ensureConversation(
+  company_id: string,
+  instance_id: string,
+  contact_id: string,
+  opts?: { is_group?: boolean; remote_jid?: string | null },
+) {
   const { data: existing } = await supabase
     .from("conversations")
-    .select("id")
+    .select("id, is_group, remote_jid")
     .eq("company_id", company_id)
     .eq("instance_id", instance_id)
     .eq("contact_id", contact_id)
     .maybeSingle();
-  if (existing) return existing.id as string;
+  if (existing) {
+    // Backfill is_group/remote_jid if they are missing but now known.
+    const patch: Record<string, unknown> = {};
+    if (opts?.is_group && !existing.is_group) patch.is_group = true;
+    if (opts?.remote_jid && !existing.remote_jid) patch.remote_jid = opts.remote_jid;
+    if (Object.keys(patch).length) {
+      await supabase.from("conversations").update(patch).eq("id", existing.id);
+    }
+    return existing.id as string;
+  }
   const { data: created, error } = await supabase
     .from("conversations")
-    .insert({ company_id, instance_id, contact_id, status: "open", unread_count: 0 })
+    .insert({
+      company_id,
+      instance_id,
+      contact_id,
+      status: "open",
+      unread_count: 0,
+      is_group: !!opts?.is_group,
+      remote_jid: opts?.remote_jid ?? null,
+    })
     .select("id")
     .single();
   if (error) {
@@ -251,6 +273,7 @@ async function ensureConversation(company_id: string, instance_id: string, conta
   return created.id as string;
 }
 
+
 async function handleMessagesUpsert(instance: any, data: any) {
   const items: any[] = Array.isArray(data?.messages) ? data.messages : [data];
   for (const msg of items) {
@@ -258,16 +281,29 @@ async function handleMessagesUpsert(instance: any, data: any) {
     const rawFromMe = msg.key.fromMe;
     const fromMe: boolean = rawFromMe === true || String(rawFromMe).toLowerCase() === "true";
     const remoteJid: string = msg.key.remoteJid ?? "";
-    if (remoteJid.endsWith("@g.us") || remoteJid === "status@broadcast") continue;
+    if (remoteJid === "status@broadcast") continue;
+    const isGroup = remoteJid.endsWith("@g.us");
 
-    const phone = phoneFromJid(remoteJid);
+    // For groups, use the group JID as the phone-key so ensureContact is stable
+    // (digitsOnly on a group JID would collapse timestamps and lose uniqueness).
+    const phone = isGroup ? remoteJid : phoneFromJid(remoteJid);
     if (!phone) continue;
     const pushName: string | null = msg.pushName ?? null;
+    const subject: string | null = (data?.pushName ?? msg?.pushName ?? null) as string | null;
+    const groupName: string | null = (msg?.groupMetadata?.subject ?? data?.groupMetadata?.subject ?? null) as string | null;
 
-    const contactId = await ensureContact(instance.company_id, phone, fromMe ? null : pushName);
+    const contactId = await ensureContact(
+      instance.company_id,
+      phone,
+      isGroup ? (groupName ?? subject ?? null) : (fromMe ? null : pushName),
+    );
     if (!contactId) continue;
-    const convId = await ensureConversation(instance.company_id, instance.id, contactId);
+    const convId = await ensureConversation(instance.company_id, instance.id, contactId, {
+      is_group: isGroup,
+      remote_jid: remoteJid,
+    });
     if (!convId) continue;
+
 
     const ext = extractMessage(msg);
     const tsSec: number | undefined = msg.messageTimestamp;
@@ -339,8 +375,9 @@ async function handleMessagesUpsert(instance: any, data: any) {
     }
     await supabase.from("conversations").update(convPatch).eq("id", convId);
 
-    // Chatbot runner: only for inbound text-like content
-    if (!fromMe) {
+    // Chatbot runner: only for inbound text-like content, and never for groups.
+    if (!fromMe && !isGroup) {
+
       const userText = (ext.content ?? ext.caption ?? "").trim();
       try {
         await runChatbot({
@@ -747,7 +784,8 @@ async function runAIFallback(ctx: {
     console.error("AI fallback error:", e);
   }
 }
-}
+
+
 
 async function pickNextBlock(block: { id: string; flow_id: string; type: string }, userText: string): Promise<string | null> {
   const { data: conns } = await supabase

@@ -21,7 +21,11 @@ import {
   UserCog,
   ArrowRightLeft,
   Plus,
+  Users,
+  ArrowDownUp,
+  Clock,
 } from "lucide-react";
+
 
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -60,6 +64,7 @@ import {
 } from "@/components/conversation-modals";
 import {
   listConversations,
+  conversationStatusCounts,
   getConversation,
   getMessages,
   sendInboxMessage,
@@ -85,10 +90,17 @@ type ConvRow = {
   last_message_at: string | null;
   assigned_user_id: string | null;
   queue_id: string | null;
+  is_group?: boolean | null;
+  remote_jid?: string | null;
   contacts: { name: string | null; phone: string } | null;
   instances: { name: string } | null;
   queues: { name: string; color: string } | null;
 };
+
+type SortMode = "recent" | "oldest" | "unread" | "name";
+const SORT_KEY = "inbox:sort";
+const GROUPS_KEY = "inbox:show_groups";
+
 
 type InboxMessage = {
   id: string;
@@ -110,6 +122,8 @@ function isOutbound(value: unknown) {
 function Page() {
   const qc = useQueryClient();
   const listFn = useServerFn(listConversations);
+  const countsFn = useServerFn(conversationStatusCounts);
+
   const getConvFn = useServerFn(getConversation);
   const getMsgsFn = useServerFn(getMessages);
   const sendFn = useServerFn(sendInboxMessage);
@@ -127,7 +141,23 @@ function Page() {
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortMode>(() => {
+    if (typeof window === "undefined") return "recent";
+    const v = window.localStorage.getItem(SORT_KEY);
+    return v === "oldest" || v === "unread" || v === "name" ? v : "recent";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(SORT_KEY, sort);
+  }, [sort]);
+  const [showGroups, setShowGroups] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(GROUPS_KEY) === "1";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(GROUPS_KEY, showGroups ? "1" : "0");
+  }, [showGroups]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [draft, setDraft] = useState("");
@@ -167,10 +197,17 @@ function Page() {
   }, [recording, recStart]);
 
   const { data: convs = [] } = useQuery({
-    queryKey: ["inbox-convs", filter, mine, q],
-    queryFn: () => listFn({ data: { status: filter, mine, q } }),
+    queryKey: ["inbox-convs", filter, mine, q, showGroups],
+    queryFn: () => listFn({ data: { status: filter, mine, q, show_groups: showGroups } }),
     refetchInterval: 5000,
   });
+
+  const { data: counts } = useQuery({
+    queryKey: ["inbox-counts", mine, showGroups],
+    queryFn: () => countsFn({ data: { mine, show_groups: showGroups } }),
+    refetchInterval: 10000,
+  });
+
 
   const { data: conv } = useQuery({
     queryKey: ["inbox-conv", selectedId],
@@ -240,7 +277,40 @@ function Page() {
     },
   });
 
-  const sortedConvs = useMemo(() => convs as ConvRow[], [convs]);
+  const sortedConvs = useMemo(() => {
+    const arr = [...((convs as ConvRow[]) ?? [])];
+    const ts = (v: string | null) => (v ? new Date(v).getTime() : 0);
+    switch (sort) {
+      case "oldest":
+        arr.sort((a, b) => ts(a.last_message_at) - ts(b.last_message_at));
+        break;
+      case "unread":
+        arr.sort((a, b) => {
+          const u = (b.unread_count ?? 0) - (a.unread_count ?? 0);
+          return u !== 0 ? u : ts(b.last_message_at) - ts(a.last_message_at);
+        });
+        break;
+      case "name":
+        arr.sort((a, b) => {
+          const an = (a.contacts?.name ?? a.contacts?.phone ?? "").toLowerCase();
+          const bn = (b.contacts?.name ?? b.contacts?.phone ?? "").toLowerCase();
+          return an.localeCompare(bn, "pt-BR");
+        });
+        break;
+      default:
+        arr.sort((a, b) => ts(b.last_message_at) - ts(a.last_message_at));
+    }
+    return arr;
+  }, [convs, sort]);
+
+  const WAITING_MS = 15 * 60 * 1000;
+  const isWaiting = (c: ConvRow) => {
+    if (c.status !== "open") return false;
+    if (!c.unread_count || c.unread_count <= 0) return false;
+    if (!c.last_message_at) return false;
+    return Date.now() - new Date(c.last_message_at).getTime() > WAITING_MS;
+  };
+
 
   // --- Attachment / audio helpers ------------------------------------------------
   const openPicker = (kind: "image" | "video" | "document" | "audio") => {
@@ -500,16 +570,49 @@ function Page() {
             </div>
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
               <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="open">Abertos</TabsTrigger>
-                <TabsTrigger value="pending">Pend.</TabsTrigger>
-                <TabsTrigger value="closed">Fech.</TabsTrigger>
-                <TabsTrigger value="all">Todos</TabsTrigger>
+                <TabsTrigger value="open" className="text-xs">
+                  Abertos {counts ? <span className="ml-1 opacity-70">{counts.open}</span> : null}
+                </TabsTrigger>
+                <TabsTrigger value="pending" className="text-xs">
+                  Pend. {counts ? <span className="ml-1 opacity-70">{counts.pending}</span> : null}
+                </TabsTrigger>
+                <TabsTrigger value="closed" className="text-xs">
+                  Fech. {counts ? <span className="ml-1 opacity-70">{counts.closed}</span> : null}
+                </TabsTrigger>
+                <TabsTrigger value="all" className="text-xs">
+                  Todos {counts ? <span className="ml-1 opacity-70">{counts.all}</span> : null}
+                </TabsTrigger>
               </TabsList>
             </Tabs>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
-              Apenas atribuídos a mim
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+                Apenas meus
+              </label>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={showGroups}
+                  onChange={(e) => setShowGroups(e.target.checked)}
+                />
+                <Users className="h-3.5 w-3.5" /> Grupos
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <ArrowDownUp className="h-3.5 w-3.5 text-muted-foreground" />
+              <Select value={sort} onValueChange={(v) => setSort(v as SortMode)}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recent">Mais recente primeiro</SelectItem>
+                  <SelectItem value="oldest">Aguardando há mais tempo</SelectItem>
+                  <SelectItem value="unread">Não lidas primeiro</SelectItem>
+                  <SelectItem value="name">Por nome (A-Z)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
           </div>
           <div className="flex-1 overflow-y-auto">
             {sortedConvs.length === 0 && (
@@ -518,21 +621,28 @@ function Page() {
             {sortedConvs.map((c) => {
               const active = c.id === selectedId;
               const name = c.contacts?.name ?? c.contacts?.phone ?? "?";
+              const waiting = isWaiting(c);
               return (
                 <button
                   key={c.id}
                   onClick={() => setSelectedId(c.id)}
                   className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent ${
                     active ? "bg-accent" : ""
-                  }`}
+                  } ${waiting ? "border-l-4 border-l-amber-500" : ""}`}
                 >
                   <Avatar className="h-9 w-9">
-                    <AvatarFallback className="text-xs">{name.charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback className="text-xs">
+                      {c.is_group ? <Users className="h-4 w-4" /> : name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-sm font-medium">{name}</span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                      <span className="flex min-w-0 items-center gap-1">
+                        {c.is_group && <Users className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                        <span className="truncate text-sm font-medium">{name}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                        {waiting && <Clock className="h-3 w-3 text-amber-600" />}
                         {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}
                       </span>
                     </div>
@@ -554,6 +664,7 @@ function Page() {
                 </button>
               );
             })}
+
           </div>
         </div>
 
@@ -570,13 +681,24 @@ function Page() {
             <>
               <div className="flex items-center justify-between gap-2 border-b p-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
-                    {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                    {(conv as any)?.is_group && (
+                      <Badge variant="secondary" className="h-4 gap-1 text-[10px]">
+                        <Users className="h-3 w-3" /> Grupo
+                      </Badge>
+                    )}
+                    <span className="truncate">
+                      {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                    </span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {(conv as any)?.contacts?.phone} · {(conv as any)?.instances?.name}
+                    {(conv as any)?.is_group
+                      ? ((conv as any)?.remote_jid ?? "")
+                      : (conv as any)?.contacts?.phone}
+                    {" · "}{(conv as any)?.instances?.name}
                   </p>
                 </div>
+
                 <div className="flex flex-wrap gap-1">
                   {(() => {
                     const c = (conv as any)?.contacts;
