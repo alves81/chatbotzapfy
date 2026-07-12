@@ -681,13 +681,24 @@ function Page() {
             <>
               <div className="flex items-center justify-between gap-2 border-b p-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
-                    {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+                    {(conv as any)?.is_group && (
+                      <Badge variant="secondary" className="h-4 gap-1 text-[10px]">
+                        <Users className="h-3 w-3" /> Grupo
+                      </Badge>
+                    )}
+                    <span className="truncate">
+                      {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                    </span>
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {(conv as any)?.contacts?.phone} · {(conv as any)?.instances?.name}
+                    {(conv as any)?.is_group
+                      ? ((conv as any)?.remote_jid ?? "")
+                      : (conv as any)?.contacts?.phone}
+                    {" · "}{(conv as any)?.instances?.name}
                   </p>
                 </div>
+
                 <div className="flex flex-wrap gap-1">
                   {(() => {
                     const c = (conv as any)?.contacts;
