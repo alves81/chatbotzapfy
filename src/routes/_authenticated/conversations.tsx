@@ -197,10 +197,17 @@ function Page() {
   }, [recording, recStart]);
 
   const { data: convs = [] } = useQuery({
-    queryKey: ["inbox-convs", filter, mine, q],
-    queryFn: () => listFn({ data: { status: filter, mine, q } }),
+    queryKey: ["inbox-convs", filter, mine, q, showGroups],
+    queryFn: () => listFn({ data: { status: filter, mine, q, show_groups: showGroups } }),
     refetchInterval: 5000,
   });
+
+  const { data: counts } = useQuery({
+    queryKey: ["inbox-counts", mine, showGroups],
+    queryFn: () => countsFn({ data: { mine, show_groups: showGroups } }),
+    refetchInterval: 10000,
+  });
+
 
   const { data: conv } = useQuery({
     queryKey: ["inbox-conv", selectedId],
