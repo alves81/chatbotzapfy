@@ -570,16 +570,49 @@ function Page() {
             </div>
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
               <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="open">Abertos</TabsTrigger>
-                <TabsTrigger value="pending">Pend.</TabsTrigger>
-                <TabsTrigger value="closed">Fech.</TabsTrigger>
-                <TabsTrigger value="all">Todos</TabsTrigger>
+                <TabsTrigger value="open" className="text-xs">
+                  Abertos {counts ? <span className="ml-1 opacity-70">{counts.open}</span> : null}
+                </TabsTrigger>
+                <TabsTrigger value="pending" className="text-xs">
+                  Pend. {counts ? <span className="ml-1 opacity-70">{counts.pending}</span> : null}
+                </TabsTrigger>
+                <TabsTrigger value="closed" className="text-xs">
+                  Fech. {counts ? <span className="ml-1 opacity-70">{counts.closed}</span> : null}
+                </TabsTrigger>
+                <TabsTrigger value="all" className="text-xs">
+                  Todos {counts ? <span className="ml-1 opacity-70">{counts.all}</span> : null}
+                </TabsTrigger>
               </TabsList>
             </Tabs>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
-              Apenas atribuídos a mim
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+                Apenas meus
+              </label>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={showGroups}
+                  onChange={(e) => setShowGroups(e.target.checked)}
+                />
+                <Users className="h-3.5 w-3.5" /> Grupos
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <ArrowDownUp className="h-3.5 w-3.5 text-muted-foreground" />
+              <Select value={sort} onValueChange={(v) => setSort(v as SortMode)}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recent">Mais recente primeiro</SelectItem>
+                  <SelectItem value="oldest">Aguardando há mais tempo</SelectItem>
+                  <SelectItem value="unread">Não lidas primeiro</SelectItem>
+                  <SelectItem value="name">Por nome (A-Z)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
           </div>
           <div className="flex-1 overflow-y-auto">
             {sortedConvs.length === 0 && (
