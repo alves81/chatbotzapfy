@@ -621,21 +621,28 @@ function Page() {
             {sortedConvs.map((c) => {
               const active = c.id === selectedId;
               const name = c.contacts?.name ?? c.contacts?.phone ?? "?";
+              const waiting = isWaiting(c);
               return (
                 <button
                   key={c.id}
                   onClick={() => setSelectedId(c.id)}
                   className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent ${
                     active ? "bg-accent" : ""
-                  }`}
+                  } ${waiting ? "border-l-4 border-l-amber-500" : ""}`}
                 >
                   <Avatar className="h-9 w-9">
-                    <AvatarFallback className="text-xs">{name.charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback className="text-xs">
+                      {c.is_group ? <Users className="h-4 w-4" /> : name.charAt(0).toUpperCase()}
+                    </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-sm font-medium">{name}</span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                      <span className="flex min-w-0 items-center gap-1">
+                        {c.is_group && <Users className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                        <span className="truncate text-sm font-medium">{name}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                        {waiting && <Clock className="h-3 w-3 text-amber-600" />}
                         {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}
                       </span>
                     </div>
@@ -657,6 +664,7 @@ function Page() {
                 </button>
               );
             })}
+
           </div>
         </div>
 
