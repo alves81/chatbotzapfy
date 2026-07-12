@@ -375,8 +375,9 @@ async function handleMessagesUpsert(instance: any, data: any) {
     }
     await supabase.from("conversations").update(convPatch).eq("id", convId);
 
-    // Chatbot runner: only for inbound text-like content
-    if (!fromMe) {
+    // Chatbot runner: only for inbound text-like content, and never for groups.
+    if (!fromMe && !isGroup) {
+
       const userText = (ext.content ?? ext.caption ?? "").trim();
       try {
         await runChatbot({
