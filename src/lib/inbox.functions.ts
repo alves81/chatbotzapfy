@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { toWaNumber } from "@/lib/phone";
+import { translateEvolutionError } from "@/lib/evolution-errors";
+
+
 
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase
