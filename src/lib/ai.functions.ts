@@ -33,7 +33,7 @@ export const getAiConfig = createServerFn({ method: "GET" })
         max_tokens: 512,
         history_limit: 10,
       })
-      .select("*")
+      .select("id, company_id, enabled, agent_name, default_model, system_prompt, temperature, max_tokens, history_limit, created_at, updated_at")
       .single();
     if (error) throw new Error(error.message);
     return created;
