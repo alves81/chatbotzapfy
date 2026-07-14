@@ -77,6 +77,15 @@ import {
   deleteCustomField,
 } from "@/lib/custom-fields.functions";
 import { useAuth } from "@/components/auth-provider";
+import {
+  COUNTRIES,
+  buildStoredPhone,
+  detectCountry,
+  findCountryByDial,
+  isLegacyBrazilian,
+  stripDial,
+} from "@/lib/phone";
+
 
 export const Route = createFileRoute("/_authenticated/contacts")({ component: ContactsPage });
 
