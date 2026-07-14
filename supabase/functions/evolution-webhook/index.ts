@@ -253,13 +253,16 @@ async function ensureConversation(
     }
     return existing.id as string;
   }
+  // New conversations arrive as PENDING (waiting for an agent to pick up).
+  // Groups keep status='open' since group handling is manual/toggle-based.
+  const initialStatus = opts?.is_group ? "open" : "pending";
   const { data: created, error } = await supabase
     .from("conversations")
     .insert({
       company_id,
       instance_id,
       contact_id,
-      status: "open",
+      status: initialStatus,
       unread_count: 0,
       is_group: !!opts?.is_group,
       remote_jid: opts?.remote_jid ?? null,
