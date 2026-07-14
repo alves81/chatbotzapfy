@@ -139,6 +139,8 @@ function Page() {
   const addNoteFn = useServerFn(addNote);
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
+  const claimFn = useServerFn(claimConversation);
+
 
   const { profile } = useAuth();
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
