@@ -684,6 +684,64 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+function PhoneInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const country = useMemo(() => detectCountry(value) ?? findCountryByDial("55")!, [value]);
+  const local = useMemo(() => stripDial(value, country), [value, country]);
+  const legacy = isLegacyBrazilian(value);
+  return (
+    <div className="space-y-1">
+      <div className="flex gap-2">
+        <Select
+          value={country.code}
+          onValueChange={(code) => {
+            const next = COUNTRIES.find((c) => c.code === code) ?? country;
+            onChange(buildStoredPhone(next, local));
+          }}
+        >
+          <SelectTrigger className="w-[140px]">
+            <SelectValue>
+              <span className="tabular-nums">
+                {country.flag} +{country.dial}
+              </span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent className="max-h-64">
+            {COUNTRIES.map((c) => (
+              <SelectItem key={c.code} value={c.code}>
+                {c.flag} {c.name} (+{c.dial})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          className="flex-1"
+          value={local}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, "").slice(0, 15);
+            onChange(digits ? buildStoredPhone(country, digits) : "");
+          }}
+          placeholder={country.code === "BR" ? "11999999999" : "número local"}
+          inputMode="numeric"
+        />
+      </div>
+      {legacy && (
+        <p className="text-[11px] text-amber-600">
+          Este contato foi salvo sem código de país. Selecione o país e salve novamente para
+          garantir o envio internacional correto.
+        </p>
+      )}
+    </div>
+  );
+}
+
+
+
 /* -------------------- TAGS MANAGER -------------------- */
 
 function TagsManager() {
