@@ -189,8 +189,7 @@ async function loadConvForSend(supabase: any, conversation_id: string) {
   const instanceName = (conv as any).instances?.instance_name;
   if (!phone) throw new Error("Contato sem telefone");
   if (!instanceName) throw new Error("Instância indisponível");
-  const digits = String(phone).replace(/\D/g, "");
-  const number = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+  const number = toWaNumber(String(phone));
   return { conv, number, instanceName };
 }
 
