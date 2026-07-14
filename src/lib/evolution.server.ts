@@ -138,6 +138,13 @@ export const evolution = {
       body: JSON.stringify({ number, audio: audioUrl }),
     });
   },
+  async checkNumbers(cfg: EvolutionConfig, instanceName: string, numbers: string[]) {
+    return call<Array<{ exists?: boolean; jid?: string; number?: string }>>(
+      cfg,
+      `/chat/whatsappNumbers/${encodeURIComponent(instanceName)}`,
+      { method: "POST", body: JSON.stringify({ numbers }) },
+    );
+  },
   setWebhook(cfg: EvolutionConfig, instanceName: string, url: string, token?: string) {
     const events = [
       "MESSAGES_UPSERT",
