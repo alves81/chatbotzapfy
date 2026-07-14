@@ -70,21 +70,3 @@ export const listInstancesLite = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
-// ==================== TEST: ai_config access ====================
-export const testAiConfigAccess = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const company_id = await getCompanyId(context.supabase, context.userId);
-    // Read via RLS (as the authenticated user)
-    const rls = await context.supabase.from("ai_config").select("*").eq("company_id", company_id).maybeSingle();
-    // Read via service_role (bypassing RLS) to compare
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const admin = await supabaseAdmin.from("ai_config").select("*").eq("company_id", company_id).maybeSingle();
-    return {
-      company_id,
-      rls: rls.error ? { ok: false, error: rls.error.message } : { ok: true, found: !!rls.data, row: rls.data },
-      service_role: admin.error
-        ? { ok: false, error: admin.error.message }
-        : { ok: true, found: !!admin.data, row: admin.data },
-    };
-  });

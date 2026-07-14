@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Zap, ShieldCheck } from "lucide-react";
+import { Plus, Pencil, Trash2, Zap } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -35,7 +35,6 @@ import {
   updateKeywordResponse,
   deleteKeywordResponse,
   listInstancesLite,
-  testAiConfigAccess,
 } from "@/lib/automations.functions";
 
 export const Route = createFileRoute("/_authenticated/automations")({ component: Page });
@@ -62,7 +61,7 @@ function Page() {
   const qc = useQueryClient();
   const fetchList = useServerFn(listKeywordResponses);
   const fetchInsts = useServerFn(listInstancesLite);
-  const testAccess = useServerFn(testAiConfigAccess);
+  
   const createFn = useServerFn(createKeywordResponse);
   const updateFn = useServerFn(updateKeywordResponse);
   const deleteFn = useServerFn(deleteKeywordResponse);
@@ -147,16 +146,6 @@ function Page() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["keyword-responses"] }),
   });
 
-  const check = useMutation({
-    mutationFn: () => testAccess(),
-    onSuccess: (res: any) => {
-      const rls = res?.rls?.ok ? "OK" : `ERRO (${res?.rls?.error})`;
-      const svc = res?.service_role?.ok ? "OK" : `ERRO (${res?.service_role?.error})`;
-      toast.success(`ai_config → RLS: ${rls} | service_role: ${svc}`);
-      console.log("ai_config access test:", res);
-    },
-    onError: (e: any) => toast.error(`Falha: ${e?.message ?? e}`),
-  });
 
   return (
     <AppShell title="Automações">
@@ -174,10 +163,6 @@ function Page() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => check.mutate()} disabled={check.isPending}>
-              <ShieldCheck className="mr-2 h-4 w-4" />
-              {check.isPending ? "Testando..." : "Testar ai_config"}
-            </Button>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button onClick={openNew}>
