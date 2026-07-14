@@ -13,7 +13,11 @@ export const getAiConfig = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const company_id = await getCompanyId(supabase, userId);
-    const { data } = await supabase.from("ai_config").select("*").eq("company_id", company_id).maybeSingle();
+    const { data } = await supabase
+      .from("ai_config")
+      .select("id, company_id, enabled, agent_name, default_model, system_prompt, temperature, max_tokens, history_limit, created_at, updated_at")
+      .eq("company_id", company_id)
+      .maybeSingle();
     if (data) return data;
     // Seed defaults
     const { data: created, error } = await supabase
