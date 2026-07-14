@@ -35,7 +35,6 @@ import {
   updateKeywordResponse,
   deleteKeywordResponse,
   listInstancesLite,
-  testAiConfigAccess,
 } from "@/lib/automations.functions";
 
 export const Route = createFileRoute("/_authenticated/automations")({ component: Page });
