@@ -504,11 +504,9 @@ function ContactEditor({
             />
           </Field>
           <Field label="Telefone *">
-            <Input
+            <PhoneInput
               value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="Ex: 5511999999999"
-              maxLength={20}
+              onChange={(v) => setForm({ ...form, phone: v })}
             />
           </Field>
           <Field label="E-mail">
