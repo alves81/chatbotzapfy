@@ -3,14 +3,20 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export function normalizePhone(input: string): string {
-  return (input || "").replace(/\D+/g, "");
+  const s = String(input || "").trim();
+  const hasPlus = s.startsWith("+");
+  const digits = s.replace(/\D+/g, "");
+  return hasPlus ? `+${digits}` : digits;
 }
 
 const phoneSchema = z
   .string()
   .trim()
   .transform(normalizePhone)
-  .refine((v) => v.length >= 8 && v.length <= 20, "Telefone inválido");
+  .refine((v) => {
+    const d = v.replace(/\D/g, "");
+    return d.length >= 8 && d.length <= 20;
+  }, "Telefone inválido");
 
 const contactBase = {
   name: z.string().trim().min(1, "Nome obrigatório").max(120),
