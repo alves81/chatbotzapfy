@@ -77,6 +77,7 @@ import {
   addNote,
   listTeamUsers,
   listQueuesForSelect,
+  claimConversation,
 } from "@/lib/inbox.functions";
 
 
@@ -113,6 +114,8 @@ type InboxMessage = {
   caption: string | null;
   status: string | null;
   timestamp: string | null;
+  participant_jid?: string | null;
+  participant_name?: string | null;
 };
 
 function isOutbound(value: unknown) {
@@ -136,6 +139,8 @@ function Page() {
   const addNoteFn = useServerFn(addNote);
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
+  const claimFn = useServerFn(claimConversation);
+
 
   const { profile } = useAuth();
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
@@ -274,7 +279,20 @@ function Page() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+      qc.invalidateQueries({ queryKey: ["inbox-counts"] });
     },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar status"),
+  });
+
+  const claimMut = useMutation({
+    mutationFn: () => claimFn({ data: { id: selectedId! } }),
+    onSuccess: () => {
+      toast.success("Atendimento iniciado");
+      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+      qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao atender"),
   });
 
   const sortedConvs = useMemo(() => {
@@ -718,6 +736,11 @@ function Page() {
                       </Button>
                     );
                   })()}
+                  {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
+                    <Button size="sm" onClick={() => claimMut.mutate()} disabled={claimMut.isPending}>
+                      <UserPlus className="h-4 w-4" /> Pegar atendimento
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
                     <ArrowRightLeft className="h-4 w-4" /> Transferir
                   </Button>
@@ -735,7 +758,7 @@ function Page() {
               </div>
               <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
-                  <MessageBubble key={m.id} m={m} />
+                  <MessageBubble key={m.id} m={m} isGroup={!!(conv as any)?.is_group} />
                 ))}
                 {messages.length === 0 && (
                   <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
@@ -1031,9 +1054,10 @@ function Page() {
   );
 }
 
-function MessageBubble({ m }: { m: InboxMessage }) {
+function MessageBubble({ m, isGroup = false }: { m: InboxMessage; isGroup?: boolean }) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+  const showAuthor = isGroup && !mine && !!m.participant_name;
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
@@ -1043,6 +1067,12 @@ function MessageBubble({ m }: { m: InboxMessage }) {
             : "bg-white text-zinc-900 border border-zinc-200 rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
         }`}
       >
+        {showAuthor && (
+          <p className="mb-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            {m.participant_name}
+          </p>
+        )}
+
 
         {m.message_type === "image" && m.media_url && (
           <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />

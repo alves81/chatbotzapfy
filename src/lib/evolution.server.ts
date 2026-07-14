@@ -36,14 +36,21 @@ async function call<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<T> {
-  const res = await fetch(`${cfg.url}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      apikey: cfg.apikey,
-      ...(init.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.url}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        apikey: cfg.apikey,
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch (e) {
+    // Network/DNS/timeout — log detail server-side, throw a short marker for the translator.
+    console.error("evolution fetch failed:", path, e);
+    throw new Error(`network error: ${e instanceof Error ? e.message : String(e)}`);
+  }
   const text = await res.text();
   let body: unknown = null;
   try {
@@ -52,11 +59,13 @@ async function call<T>(
     body = text;
   }
   if (!res.ok) {
-    const msg =
-      (body && typeof body === "object" && "message" in body
-        ? String((body as { message: unknown }).message)
-        : text) || `Evolution HTTP ${res.status}`;
-    throw new Error(msg);
+    // Log the FULL technical payload for support/debug; expose a compact marker for translation.
+    console.error("evolution HTTP", res.status, path, text?.slice(0, 2000));
+    const marker =
+      body && typeof body === "object" && "message" in body
+        ? JSON.stringify((body as any).message).slice(0, 400)
+        : (text || "").slice(0, 400);
+    throw new Error(`HTTP ${res.status} ${marker}`);
   }
   return body as T;
 }
@@ -128,6 +137,13 @@ export const evolution = {
       method: "POST",
       body: JSON.stringify({ number, audio: audioUrl }),
     });
+  },
+  async checkNumbers(cfg: EvolutionConfig, instanceName: string, numbers: string[]) {
+    return call<Array<{ exists?: boolean; jid?: string; number?: string }>>(
+      cfg,
+      `/chat/whatsappNumbers/${encodeURIComponent(instanceName)}`,
+      { method: "POST", body: JSON.stringify({ numbers }) },
+    );
   },
   setWebhook(cfg: EvolutionConfig, instanceName: string, url: string, token?: string) {
     const events = [

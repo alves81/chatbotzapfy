@@ -30,6 +30,7 @@ import {
   searchContactsInbox,
   listInstancesForInbox,
 } from "@/lib/inbox.functions";
+import { COUNTRIES, findCountryByDial } from "@/lib/phone";
 
 /* -------------------- Save/Edit Contact Modal -------------------- */
 
@@ -420,7 +421,8 @@ export function NewConversationModal({
     name: string | null;
     phone: string;
   } | null>(null);
-  const [manualPhone, setManualPhone] = useState("");
+  const [countryCode, setCountryCode] = useState<string>("BR");
+  const [manualLocal, setManualLocal] = useState("");
   const [text, setText] = useState("");
 
   useEffect(() => {
@@ -429,7 +431,8 @@ export function NewConversationModal({
       setMode("search");
       setQ("");
       setSelectedContact(null);
-      setManualPhone("");
+      setCountryCode("BR");
+      setManualLocal("");
       setText("");
     }
   }, [open]);
@@ -440,15 +443,21 @@ export function NewConversationModal({
     enabled: open && mode === "search",
   });
 
+  const country = useMemo(
+    () => COUNTRIES.find((c) => c.code === countryCode) ?? findCountryByDial("55")!,
+    [countryCode],
+  );
+  const manualDigits = manualLocal.replace(/\D/g, "");
   const validManual = useMemo(() => {
     if (mode !== "manual") return true;
-    const d = manualPhone.replace(/\D/g, "");
-    return d.length >= 10 && d.length <= 15;
-  }, [mode, manualPhone]);
+    // full international digits must be 10..15
+    const total = country.dial.length + manualDigits.length;
+    return total >= 10 && total <= 15;
+  }, [mode, manualDigits, country]);
 
   const canSend =
     !!instanceId && !!text.trim() &&
-    (mode === "search" ? !!selectedContact : validManual && !!manualPhone.trim());
+    (mode === "search" ? !!selectedContact : validManual && !!manualDigits);
 
   const mut = useMutation({
     mutationFn: () =>
@@ -458,7 +467,7 @@ export function NewConversationModal({
           text: text.trim(),
           ...(mode === "search"
             ? { contact_id: selectedContact?.id ?? null }
-            : { phone: manualPhone.replace(/\D/g, "") }),
+            : { phone: `+${country.dial}${manualDigits}` }),
         },
       }),
     onSuccess: (r: any) => {
@@ -550,15 +559,35 @@ export function NewConversationModal({
             </div>
           ) : (
             <div>
-              <Label className="text-xs">Número com código do país</Label>
-              <Input
-                placeholder="Ex.: 5511987654321"
-                value={manualPhone}
-                onChange={(e) => setManualPhone(e.target.value)}
-              />
-              {!validManual && manualPhone && (
+              <Label className="text-xs">Número (com país)</Label>
+              <div className="flex gap-2">
+                <Select value={countryCode} onValueChange={setCountryCode}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue>
+                      <span className="tabular-nums">
+                        {country.flag} +{country.dial}
+                      </span>
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {COUNTRIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.flag} {c.name} (+{c.dial})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  className="flex-1"
+                  placeholder={countryCode === "BR" ? "11987654321" : "número local"}
+                  value={manualLocal}
+                  inputMode="numeric"
+                  onChange={(e) => setManualLocal(e.target.value.replace(/\D/g, "").slice(0, 15))}
+                />
+              </div>
+              {!validManual && manualDigits && (
                 <p className="mt-1 text-xs text-destructive">
-                  Número inválido. Use apenas dígitos, com código do país (ex.: 55 para Brasil).
+                  Número inválido. Verifique o país e o número local.
                 </p>
               )}
             </div>

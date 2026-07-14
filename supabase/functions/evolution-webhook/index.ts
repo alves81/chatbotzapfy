@@ -253,13 +253,16 @@ async function ensureConversation(
     }
     return existing.id as string;
   }
+  // New conversations arrive as PENDING (waiting for an agent to pick up).
+  // Groups keep status='open' since group handling is manual/toggle-based.
+  const initialStatus = opts?.is_group ? "open" : "pending";
   const { data: created, error } = await supabase
     .from("conversations")
     .insert({
       company_id,
       instance_id,
       contact_id,
-      status: "open",
+      status: initialStatus,
       unread_count: 0,
       is_group: !!opts?.is_group,
       remote_jid: opts?.remote_jid ?? null,
@@ -344,6 +347,9 @@ async function handleMessagesUpsert(instance: any, data: any) {
       if (!media_url && ext.remote_url) media_url = ext.remote_url;
     }
 
+    const participantJid: string | null = isGroup ? (msg.key.participant ?? null) : null;
+    const participantName: string | null = isGroup ? (pushName ?? null) : null;
+
     const { error: msgErr } = await supabase.from("messages").insert({
       company_id: instance.company_id,
       conversation_id: convId,
@@ -357,6 +363,8 @@ async function handleMessagesUpsert(instance: any, data: any) {
       status: fromMe ? "sent" : "received",
       remote_message_id: msg.key.id ?? null,
       timestamp: ts,
+      participant_jid: participantJid,
+      participant_name: participantName,
     });
     if (msgErr) {
       console.error("insert message failed:", msgErr.message);

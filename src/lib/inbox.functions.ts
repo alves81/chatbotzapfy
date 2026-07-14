@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { toWaNumber } from "@/lib/phone";
+import { translateEvolutionError } from "@/lib/evolution-errors";
+
+
 
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase
@@ -103,7 +107,7 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select(
-        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, status, timestamp, created_at"
+        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, status, timestamp, created_at, participant_jid, participant_name"
       )
       .eq("conversation_id", data.conversation_id)
       .order("timestamp", { ascending: true })
@@ -141,8 +145,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     if (!phone) throw new Error("Contato sem telefone");
     if (!instanceName) throw new Error("Instância indisponível");
 
-    const digits = String(phone).replace(/\D/g, "");
-    const number = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+    const number = toWaNumber(String(phone));
 
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
     const cfg = await getEvolutionConfig();
@@ -150,7 +153,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     try {
       res = await evolution.sendText(cfg, instanceName, number, data.text);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
 
@@ -186,8 +189,7 @@ async function loadConvForSend(supabase: any, conversation_id: string) {
   const instanceName = (conv as any).instances?.instance_name;
   if (!phone) throw new Error("Contato sem telefone");
   if (!instanceName) throw new Error("Instância indisponível");
-  const digits = String(phone).replace(/\D/g, "");
-  const number = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+  const number = toWaNumber(String(phone));
   return { conv, number, instanceName };
 }
 
@@ -244,7 +246,7 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
         ...(data.mime_type ? { mimetype: data.mime_type } : {}),
       });
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
     await context.supabase.from("messages").insert({
@@ -292,7 +294,7 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
     try {
       res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, signedUrl);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
     await context.supabase.from("messages").insert({
@@ -575,7 +577,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
     if (!instanceName) throw new Error("Instância indisponível");
 
     let contactId: string;
-    let phoneDigits: string;
+    let storedPhone: string; // as saved on the contact (may start with +)
     if (data.contact_id) {
       const { data: c, error } = await context.supabase
         .from("contacts")
@@ -585,15 +587,37 @@ export const startNewConversation = createServerFn({ method: "POST" })
         .maybeSingle();
       if (error || !c) throw new Error("Contato não encontrado");
       contactId = (c as any).id;
-      phoneDigits = String((c as any).phone).replace(/\D/g, "");
+      storedPhone = String((c as any).phone ?? "");
     } else {
-      phoneDigits = String(data.phone).replace(/\D/g, "");
-      if (phoneDigits.length < 10 || phoneDigits.length > 15) throw new Error("Número inválido");
+      const raw = String(data.phone ?? "").trim();
+      const hasPlus = raw.startsWith("+");
+      const digits = raw.replace(/\D/g, "");
+      if (digits.length < 10 || digits.length > 15) throw new Error("Número inválido");
+      storedPhone = hasPlus ? `+${digits}` : digits;
+
+      // Validate the number exists on WhatsApp BEFORE creating any DB rows.
+      const waNumber = toWaNumber(storedPhone);
+      const { evolution: ev0, getEvolutionConfig: cfg0 } = await import("@/lib/evolution.server");
+      try {
+        const cfg = await cfg0();
+        const res = await ev0.checkNumbers(cfg, instanceName, [waNumber]);
+        const entry = Array.isArray(res) ? res.find((r) => (r?.number ?? "").replace(/\D/g, "") === waNumber || (r?.jid ?? "").startsWith(waNumber)) ?? res[0] : null;
+        if (entry && entry.exists === false) {
+          throw new Error("Este número não possui WhatsApp. Verifique o número e o código do país.");
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        // If it's our friendly message from above, rethrow as-is.
+        if (msg.startsWith("Este número não possui WhatsApp")) throw e;
+        // Otherwise pass through the translator (logs stay server-side).
+        throw new Error(translateEvolutionError(e));
+      }
+
       const { data: existing } = await context.supabase
         .from("contacts")
         .select("id")
         .eq("company_id", profile.company_id)
-        .eq("phone", phoneDigits)
+        .eq("phone", storedPhone)
         .maybeSingle();
       if (existing) {
         contactId = (existing as any).id;
@@ -602,8 +626,8 @@ export const startNewConversation = createServerFn({ method: "POST" })
           .from("contacts")
           .insert({
             company_id: profile.company_id,
-            name: (data.name && data.name.trim()) || phoneDigits,
-            phone: phoneDigits,
+            name: (data.name && data.name.trim()) || storedPhone,
+            phone: storedPhone,
           })
           .select("id")
           .single();
@@ -624,7 +648,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
       conversationId = (existingConv as any).id;
       await context.supabase
         .from("conversations")
-        .update({ status: "open" })
+        .update({ status: "open", assigned_user_id: String(context.userId) })
         .eq("id", conversationId);
     } else {
       const { data: convIns, error: cErr } = await context.supabase
@@ -642,8 +666,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
       conversationId = convIns.id;
     }
 
-    const number =
-      phoneDigits.length === 10 || phoneDigits.length === 11 ? `55${phoneDigits}` : phoneDigits;
+    const number = toWaNumber(storedPhone);
 
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
     const cfg = await getEvolutionConfig();
@@ -651,7 +674,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
     try {
       res = await evolution.sendText(cfg, instanceName, number, data.text);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
 
@@ -674,4 +697,16 @@ export const startNewConversation = createServerFn({ method: "POST" })
       .eq("id", conversationId);
 
     return { conversation_id: conversationId };
+  });
+
+export const claimConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("conversations")
+      .update({ assigned_user_id: String(context.userId), status: "open" })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });

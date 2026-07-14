@@ -1311,6 +1311,8 @@ export type Database = {
           media_mime_type: string | null
           media_url: string | null
           message_type: string
+          participant_jid: string | null
+          participant_name: string | null
           remote_message_id: string | null
           status: string
           timestamp: string | null
@@ -1327,6 +1329,8 @@ export type Database = {
           media_mime_type?: string | null
           media_url?: string | null
           message_type?: string
+          participant_jid?: string | null
+          participant_name?: string | null
           remote_message_id?: string | null
           status?: string
           timestamp?: string | null
@@ -1343,6 +1347,8 @@ export type Database = {
           media_mime_type?: string | null
           media_url?: string | null
           message_type?: string
+          participant_jid?: string | null
+          participant_name?: string | null
           remote_message_id?: string | null
           status?: string
           timestamp?: string | null
