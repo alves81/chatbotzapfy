@@ -145,8 +145,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     if (!phone) throw new Error("Contato sem telefone");
     if (!instanceName) throw new Error("Instância indisponível");
 
-    const digits = String(phone).replace(/\D/g, "");
-    const number = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+    const number = toWaNumber(String(phone));
 
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
     const cfg = await getEvolutionConfig();
@@ -154,7 +153,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     try {
       res = await evolution.sendText(cfg, instanceName, number, data.text);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
 
