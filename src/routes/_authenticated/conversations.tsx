@@ -1054,9 +1054,10 @@ function Page() {
   );
 }
 
-function MessageBubble({ m }: { m: InboxMessage }) {
+function MessageBubble({ m, isGroup = false }: { m: InboxMessage; isGroup?: boolean }) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+  const showAuthor = isGroup && !mine && !!m.participant_name;
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
@@ -1066,6 +1067,12 @@ function MessageBubble({ m }: { m: InboxMessage }) {
             : "bg-white text-zinc-900 border border-zinc-200 rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
         }`}
       >
+        {showAuthor && (
+          <p className="mb-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            {m.participant_name}
+          </p>
+        )}
+
 
         {m.message_type === "image" && m.media_url && (
           <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
