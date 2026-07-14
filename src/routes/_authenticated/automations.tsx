@@ -146,16 +146,6 @@ function Page() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["keyword-responses"] }),
   });
 
-  const check = useMutation({
-    mutationFn: () => testAccess(),
-    onSuccess: (res: any) => {
-      const rls = res?.rls?.ok ? "OK" : `ERRO (${res?.rls?.error})`;
-      const svc = res?.service_role?.ok ? "OK" : `ERRO (${res?.service_role?.error})`;
-      toast.success(`ai_config → RLS: ${rls} | service_role: ${svc}`);
-      console.log("ai_config access test:", res);
-    },
-    onError: (e: any) => toast.error(`Falha: ${e?.message ?? e}`),
-  });
 
   return (
     <AppShell title="Automações">
