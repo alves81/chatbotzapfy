@@ -347,6 +347,9 @@ async function handleMessagesUpsert(instance: any, data: any) {
       if (!media_url && ext.remote_url) media_url = ext.remote_url;
     }
 
+    const participantJid: string | null = isGroup ? (msg.key.participant ?? null) : null;
+    const participantName: string | null = isGroup ? (pushName ?? null) : null;
+
     const { error: msgErr } = await supabase.from("messages").insert({
       company_id: instance.company_id,
       conversation_id: convId,
@@ -360,6 +363,8 @@ async function handleMessagesUpsert(instance: any, data: any) {
       status: fromMe ? "sent" : "received",
       remote_message_id: msg.key.id ?? null,
       timestamp: ts,
+      participant_jid: participantJid,
+      participant_name: participantName,
     });
     if (msgErr) {
       console.error("insert message failed:", msgErr.message);
