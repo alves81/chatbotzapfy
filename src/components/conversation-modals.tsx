@@ -421,7 +421,8 @@ export function NewConversationModal({
     name: string | null;
     phone: string;
   } | null>(null);
-  const [manualPhone, setManualPhone] = useState("");
+  const [countryCode, setCountryCode] = useState<string>("BR");
+  const [manualLocal, setManualLocal] = useState("");
   const [text, setText] = useState("");
 
   useEffect(() => {
@@ -430,7 +431,8 @@ export function NewConversationModal({
       setMode("search");
       setQ("");
       setSelectedContact(null);
-      setManualPhone("");
+      setCountryCode("BR");
+      setManualLocal("");
       setText("");
     }
   }, [open]);
@@ -441,15 +443,21 @@ export function NewConversationModal({
     enabled: open && mode === "search",
   });
 
+  const country = useMemo(
+    () => COUNTRIES.find((c) => c.code === countryCode) ?? findCountryByDial("55")!,
+    [countryCode],
+  );
+  const manualDigits = manualLocal.replace(/\D/g, "");
   const validManual = useMemo(() => {
     if (mode !== "manual") return true;
-    const d = manualPhone.replace(/\D/g, "");
-    return d.length >= 10 && d.length <= 15;
-  }, [mode, manualPhone]);
+    // full international digits must be 10..15
+    const total = country.dial.length + manualDigits.length;
+    return total >= 10 && total <= 15;
+  }, [mode, manualDigits, country]);
 
   const canSend =
     !!instanceId && !!text.trim() &&
-    (mode === "search" ? !!selectedContact : validManual && !!manualPhone.trim());
+    (mode === "search" ? !!selectedContact : validManual && !!manualDigits);
 
   const mut = useMutation({
     mutationFn: () =>
@@ -459,7 +467,7 @@ export function NewConversationModal({
           text: text.trim(),
           ...(mode === "search"
             ? { contact_id: selectedContact?.id ?? null }
-            : { phone: manualPhone.replace(/\D/g, "") }),
+            : { phone: `+${country.dial}${manualDigits}` }),
         },
       }),
     onSuccess: (r: any) => {
