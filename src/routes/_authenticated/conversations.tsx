@@ -279,7 +279,20 @@ function Page() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+      qc.invalidateQueries({ queryKey: ["inbox-counts"] });
     },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar status"),
+  });
+
+  const claimMut = useMutation({
+    mutationFn: () => claimFn({ data: { id: selectedId! } }),
+    onSuccess: () => {
+      toast.success("Atendimento iniciado");
+      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+      qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao atender"),
   });
 
   const sortedConvs = useMemo(() => {
