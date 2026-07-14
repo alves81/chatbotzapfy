@@ -61,7 +61,7 @@ function Page() {
   const qc = useQueryClient();
   const fetchList = useServerFn(listKeywordResponses);
   const fetchInsts = useServerFn(listInstancesLite);
-  const testAccess = useServerFn(testAiConfigAccess);
+  
   const createFn = useServerFn(createKeywordResponse);
   const updateFn = useServerFn(updateKeywordResponse);
   const deleteFn = useServerFn(deleteKeywordResponse);
