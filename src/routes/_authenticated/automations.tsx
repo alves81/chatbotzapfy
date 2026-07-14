@@ -174,10 +174,6 @@ function Page() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => check.mutate()} disabled={check.isPending}>
-              <ShieldCheck className="mr-2 h-4 w-4" />
-              {check.isPending ? "Testando..." : "Testar ai_config"}
-            </Button>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button onClick={openNew}>
