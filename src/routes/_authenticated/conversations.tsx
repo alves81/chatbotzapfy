@@ -114,6 +114,8 @@ type InboxMessage = {
   caption: string | null;
   status: string | null;
   timestamp: string | null;
+  participant_jid?: string | null;
+  participant_name?: string | null;
 };
 
 function isOutbound(value: unknown) {
