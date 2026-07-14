@@ -736,6 +736,11 @@ function Page() {
                       </Button>
                     );
                   })()}
+                  {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
+                    <Button size="sm" onClick={() => claimMut.mutate()} disabled={claimMut.isPending}>
+                      <UserPlus className="h-4 w-4" /> Pegar atendimento
+                    </Button>
+                  )}
                   <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
                     <ArrowRightLeft className="h-4 w-4" /> Transferir
                   </Button>
@@ -753,7 +758,7 @@ function Page() {
               </div>
               <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
-                  <MessageBubble key={m.id} m={m} />
+                  <MessageBubble key={m.id} m={m} isGroup={!!(conv as any)?.is_group} />
                 ))}
                 {messages.length === 0 && (
                   <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
