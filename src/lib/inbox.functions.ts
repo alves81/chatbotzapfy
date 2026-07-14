@@ -246,7 +246,7 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
         ...(data.mime_type ? { mimetype: data.mime_type } : {}),
       });
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
     await context.supabase.from("messages").insert({
@@ -294,7 +294,7 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
     try {
       res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, signedUrl);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
     await context.supabase.from("messages").insert({
@@ -653,7 +653,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
     try {
       res = await evolution.sendText(cfg, instanceName, number, data.text);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : "Falha ao enviar");
+      throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
 
