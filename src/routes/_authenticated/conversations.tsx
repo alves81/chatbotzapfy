@@ -24,6 +24,7 @@ import {
   Users,
   ArrowDownUp,
   Clock,
+  Smartphone,
 } from "lucide-react";
 
 
