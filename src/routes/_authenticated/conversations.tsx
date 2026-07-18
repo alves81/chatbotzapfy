@@ -24,6 +24,7 @@ import {
   Users,
   ArrowDownUp,
   Clock,
+  Smartphone,
 } from "lucide-react";
 
 
@@ -709,11 +710,22 @@ function Page() {
                       {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
                     </span>
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {(conv as any)?.is_group
-                      ? ((conv as any)?.remote_jid ?? "")
-                      : (conv as any)?.contacts?.phone}
-                    {" · "}{(conv as any)?.instances?.name}
+                  <p className="flex flex-wrap items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    <span className="truncate">
+                      {(conv as any)?.is_group
+                        ? ((conv as any)?.remote_jid ?? "")
+                        : (conv as any)?.contacts?.phone}
+                    </span>
+                    <span>·</span>
+                    <Badge
+                      variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
+                      className="h-4 gap-1 text-[10px]"
+                      title={(conv as any)?.instances?.status === "connected" ? "Instância conectada" : "Instância desconectada — novas mensagens podem não chegar aqui"}
+                    >
+                      <Smartphone className="h-3 w-3" />
+                      {(conv as any)?.instances?.name}
+                      {(conv as any)?.instances?.status !== "connected" && " (offline)"}
+                    </Badge>
                   </p>
                 </div>
 
