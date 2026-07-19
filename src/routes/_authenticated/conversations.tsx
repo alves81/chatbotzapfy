@@ -1179,6 +1179,30 @@ function MessageBubble({
           {mine && m.status && <span>· {m.status}</span>}
         </div>
       </div>
+      {!mine && quotable && (onReply || onForward) && (
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
+          {onReply && (
+            <button
+              type="button"
+              onClick={() => onReply(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Responder"
+            >
+              <Reply className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onForward && (
+            <button
+              type="button"
+              onClick={() => onForward(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Encaminhar"
+            >
+              <Forward className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
