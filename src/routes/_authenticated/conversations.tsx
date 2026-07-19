@@ -1091,6 +1091,26 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <ForwardModal
+        open={!!forwardText}
+        onOpenChange={(o) => { if (!o) setForwardText(null); }}
+        text={forwardText ?? ""}
+        excludeConversationId={selectedId ?? undefined}
+      />
+      {conv && (conv as any).contact_id && (conv as any).instance_id && (
+        <ScheduleMessageModal
+          open={scheduleOpen}
+          onOpenChange={setScheduleOpen}
+          contactId={(conv as any).contact_id}
+          instanceId={(conv as any).instance_id}
+          contactLabel={
+            (conv as any).contacts?.name ??
+            (conv as any).contacts?.phone ??
+            "Contato"
+          }
+          initialText={draft}
+        />
+      )}
     </AppShell>
 
   );
