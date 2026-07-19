@@ -376,12 +376,18 @@ async function handleMessagesUpsert(instance: any, data: any) {
     if (!fromMe) {
       const { data: cur } = await supabase
         .from("conversations")
-        .select("unread_count")
+        .select("unread_count, status, assigned_user_id")
         .eq("id", convId)
         .maybeSingle();
       convPatch.unread_count = (cur?.unread_count ?? 0) + 1;
+      // Reopen closed conversations as pending on new inbound (skip groups).
+      if (!isGroup && cur?.status === "closed") {
+        convPatch.status = "pending";
+        convPatch.assigned_user_id = null;
+      }
     }
     await supabase.from("conversations").update(convPatch).eq("id", convId);
+
 
     // Chatbot runner: only for inbound text-like content, and never for groups.
     if (!fromMe && !isGroup) {

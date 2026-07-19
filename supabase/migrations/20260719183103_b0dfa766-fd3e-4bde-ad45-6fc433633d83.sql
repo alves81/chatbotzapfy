@@ -1,0 +1,1 @@
+ALTER TABLE public.conversations ALTER COLUMN status SET DEFAULT 'pending';
