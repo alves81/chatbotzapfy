@@ -25,6 +25,9 @@ import {
   ArrowDownUp,
   Clock,
   Smartphone,
+  CalendarClock,
+  Reply,
+  Forward,
 } from "lucide-react";
 
 
@@ -63,6 +66,7 @@ import {
   TransferModal,
   NewConversationModal,
 } from "@/components/conversation-modals";
+import { ForwardModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
   conversationStatusCounts,
@@ -174,6 +178,8 @@ function Page() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [newConvOpen, setNewConvOpen] = useState(false);
+  const [forwardText, setForwardText] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
 
   // Attachment (image/video/document/audio file) preview state
@@ -770,7 +776,21 @@ function Page() {
               </div>
               <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
-                  <MessageBubble key={m.id} m={m} isGroup={!!(conv as any)?.is_group} />
+                  <MessageBubble
+                    key={m.id}
+                    m={m}
+                    isGroup={!!(conv as any)?.is_group}
+                    onReply={(quoted) => {
+                      setDraft((d) => {
+                        const prefix = quoted
+                          .split("\n")
+                          .map((l) => `> ${l}`)
+                          .join("\n");
+                        return `${prefix}\n\n${d}`;
+                      });
+                    }}
+                    onForward={(t) => setForwardText(t)}
+                  />
                 ))}
                 {messages.length === 0 && (
                   <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
@@ -848,6 +868,16 @@ function Page() {
                         }
                       }}
                     />
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => setScheduleOpen(true)}
+                      disabled={!conv || !(conv as any)?.contact_id}
+                      aria-label="Agendar mensagem"
+                      title="Agendar mensagem"
+                    >
+                      <CalendarClock className="h-4 w-4" />
+                    </Button>
                     <Button
                       size="icon"
                       variant="outline"
@@ -1061,17 +1091,72 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <ForwardModal
+        open={!!forwardText}
+        onOpenChange={(o) => { if (!o) setForwardText(null); }}
+        text={forwardText ?? ""}
+        excludeConversationId={selectedId ?? undefined}
+      />
+      {conv && (conv as any).contact_id && (conv as any).instance_id && (
+        <ScheduleMessageModal
+          open={scheduleOpen}
+          onOpenChange={setScheduleOpen}
+          contactId={(conv as any).contact_id}
+          instanceId={(conv as any).instance_id}
+          contactLabel={
+            (conv as any).contacts?.name ??
+            (conv as any).contacts?.phone ??
+            "Contato"
+          }
+          initialText={draft}
+        />
+      )}
     </AppShell>
 
   );
 }
 
-function MessageBubble({ m, isGroup = false }: { m: InboxMessage; isGroup?: boolean }) {
+function MessageBubble({
+  m,
+  isGroup = false,
+  onReply,
+  onForward,
+}: {
+  m: InboxMessage;
+  isGroup?: boolean;
+  onReply?: (quoted: string) => void;
+  onForward?: (text: string) => void;
+}) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   const showAuthor = isGroup && !mine && !!m.participant_name;
+  const quotable = (m.content ?? m.caption ?? "").toString();
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+      {mine && quotable && (onReply || onForward) && (
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
+          {onReply && (
+            <button
+              type="button"
+              onClick={() => onReply(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Responder"
+            >
+              <Reply className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onForward && (
+            <button
+              type="button"
+              onClick={() => onForward(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Encaminhar"
+            >
+              <Forward className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
       <div
         className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
@@ -1114,6 +1199,30 @@ function MessageBubble({ m, isGroup = false }: { m: InboxMessage; isGroup?: bool
           {mine && m.status && <span>· {m.status}</span>}
         </div>
       </div>
+      {!mine && quotable && (onReply || onForward) && (
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
+          {onReply && (
+            <button
+              type="button"
+              onClick={() => onReply(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Responder"
+            >
+              <Reply className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onForward && (
+            <button
+              type="button"
+              onClick={() => onForward(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Encaminhar"
+            >
+              <Forward className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
