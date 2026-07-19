@@ -776,7 +776,21 @@ function Page() {
               </div>
               <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any) => (
-                  <MessageBubble key={m.id} m={m} isGroup={!!(conv as any)?.is_group} />
+                  <MessageBubble
+                    key={m.id}
+                    m={m}
+                    isGroup={!!(conv as any)?.is_group}
+                    onReply={(quoted) => {
+                      setDraft((d) => {
+                        const prefix = quoted
+                          .split("\n")
+                          .map((l) => `> ${l}`)
+                          .join("\n");
+                        return `${prefix}\n\n${d}`;
+                      });
+                    }}
+                    onForward={(t) => setForwardText(t)}
+                  />
                 ))}
                 {messages.length === 0 && (
                   <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
