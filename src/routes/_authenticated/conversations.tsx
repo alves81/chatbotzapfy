@@ -178,6 +178,8 @@ function Page() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [newConvOpen, setNewConvOpen] = useState(false);
+  const [forwardText, setForwardText] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
 
   // Attachment (image/video/document/audio file) preview state
