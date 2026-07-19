@@ -871,6 +871,16 @@ function Page() {
                     <Button
                       size="icon"
                       variant="outline"
+                      onClick={() => setScheduleOpen(true)}
+                      disabled={!conv || !(conv as any)?.contact_id}
+                      aria-label="Agendar mensagem"
+                      title="Agendar mensagem"
+                    >
+                      <CalendarClock className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="outline"
                       onClick={startRecording}
                       disabled={uploading}
                       aria-label="Gravar áudio"
