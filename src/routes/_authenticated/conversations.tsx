@@ -1096,12 +1096,47 @@ function Page() {
   );
 }
 
-function MessageBubble({ m, isGroup = false }: { m: InboxMessage; isGroup?: boolean }) {
+function MessageBubble({
+  m,
+  isGroup = false,
+  onReply,
+  onForward,
+}: {
+  m: InboxMessage;
+  isGroup?: boolean;
+  onReply?: (quoted: string) => void;
+  onForward?: (text: string) => void;
+}) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   const showAuthor = isGroup && !mine && !!m.participant_name;
+  const quotable = (m.content ?? m.caption ?? "").toString();
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+      {mine && quotable && (onReply || onForward) && (
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
+          {onReply && (
+            <button
+              type="button"
+              onClick={() => onReply(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Responder"
+            >
+              <Reply className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {onForward && (
+            <button
+              type="button"
+              onClick={() => onForward(quotable)}
+              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
+              title="Encaminhar"
+            >
+              <Forward className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
       <div
         className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
