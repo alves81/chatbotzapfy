@@ -55,8 +55,10 @@ const operationItems: Item[] = [
 const adminItems: Item[] = [
   { title: "Filas", url: "/queues", icon: ListChecks, roles: ["super_admin", "admin"] },
   { title: "Usuários", url: "/users", icon: UserCog, roles: ["super_admin", "admin"] },
+  { title: "Auditoria", url: "/audit", icon: ShieldCheck, roles: ["super_admin", "admin"] },
   { title: "Configurações", url: "/settings", icon: Settings, roles: ["super_admin", "admin"] },
 ];
+
 
 export function AppSidebar() {
   const { state } = useSidebar();
