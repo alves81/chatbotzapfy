@@ -762,6 +762,10 @@ function Page() {
                   <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
                     <ArrowRightLeft className="h-4 w-4" /> Transferir
                   </Button>
+                  <Button size="sm" variant="outline" onClick={() => setScheduleOpen(true)}>
+                    <CalendarClock className="h-4 w-4" /> Agendar
+                  </Button>
+
                   {(conv as any)?.status !== "closed" ? (
                     <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")}>
                       <CheckCircle2 className="h-4 w-4" /> Fechar

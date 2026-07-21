@@ -110,11 +110,13 @@ export const getMessages = createServerFn({ method: "GET" })
         "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, status, timestamp, created_at, participant_jid, participant_name"
       )
       .eq("conversation_id", data.conversation_id)
-      .order("timestamp", { ascending: true })
+      .order("timestamp", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    // Return chronological order (oldest → newest) for the chat view.
+    return (rows ?? []).slice().reverse();
   });
+
 
 export const markConversationRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
