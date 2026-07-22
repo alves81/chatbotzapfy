@@ -1140,20 +1140,22 @@ function Page() {
 function MessageBubble({
   m,
   isGroup = false,
+  grouped = false,
   onReply,
   onForward,
 }: {
   m: InboxMessage;
   isGroup?: boolean;
+  grouped?: boolean;
   onReply?: (quoted: string) => void;
   onForward?: (text: string) => void;
 }) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
-  const showAuthor = isGroup && !mine && !!m.participant_name;
+  const showAuthor = isGroup && !mine && !!m.participant_name && !grouped;
   const quotable = (m.content ?? m.caption ?? "").toString();
   return (
-    <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
       {mine && quotable && (onReply || onForward) && (
         <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
           {onReply && (
@@ -1179,10 +1181,10 @@ function MessageBubble({
         </div>
       )}
       <div
-        className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
+        className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? "bg-[#dcf8c6] text-zinc-900 rounded-br-sm dark:bg-emerald-700 dark:text-white"
-            : "bg-white text-zinc-900 border border-zinc-200 rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
+            ? `bg-[#dcf8c6] text-zinc-900 dark:bg-emerald-700 dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
+            : `bg-white text-zinc-900 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
         }`}
       >
         {showAuthor && (
