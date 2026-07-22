@@ -95,6 +95,9 @@ function AuditPage() {
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Atualizar
             </Button>
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={filtered.length === 0}>
+              <Download className="h-4 w-4" /> Exportar CSV
+            </Button>
             <Button
               size="sm"
               onClick={() => consolidate.mutate()}
