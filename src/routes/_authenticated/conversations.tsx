@@ -253,14 +253,23 @@ function Page() {
   }, [messages.length, selectedId]);
 
   const sendMut = useMutation({
-    mutationFn: () => sendFn({ data: { conversation_id: selectedId!, text: draft } }),
+    mutationFn: (text: string) => sendFn({ data: { conversation_id: selectedId!, text } }),
     onSuccess: () => {
-      setDraft("");
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao enviar"),
+    onError: (e: any, text) => {
+      toast.error(e?.message ?? "Falha ao enviar");
+      // Restore the draft so the user can retry.
+      setDraft((d) => (d ? d : text));
+    },
   });
+  const submitDraft = () => {
+    const text = draft.trim();
+    if (!text || !selectedId) return;
+    setDraft(""); // clear immediately for snappy UX
+    sendMut.mutate(text);
+  };
 
   const noteMut = useMutation({
     mutationFn: () => addNoteFn({ data: { conversation_id: selectedId!, content: noteDraft } }),
