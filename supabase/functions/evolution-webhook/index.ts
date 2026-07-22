@@ -204,7 +204,12 @@ async function uploadMedia(opts: {
   return signed.signedUrl;
 }
 
-async function ensureContact(company_id: string, phone: string, name: string | null) {
+async function ensureContact(
+  company_id: string,
+  phone: string,
+  name: string | null,
+  opts?: { forceUpdateName?: boolean },
+) {
   if (!phone) return null;
   const { data: existing } = await supabase
     .from("contacts")
@@ -213,7 +218,14 @@ async function ensureContact(company_id: string, phone: string, name: string | n
     .eq("phone", phone)
     .maybeSingle();
   if (existing) {
-    if (!existing.name && name) {
+    const shouldUpdate =
+      !!name &&
+      (
+        !existing.name ||
+        existing.name === phone ||
+        (opts?.forceUpdateName === true && existing.name !== name)
+      );
+    if (shouldUpdate) {
       await supabase.from("contacts").update({ name }).eq("id", existing.id);
     }
     return existing.id as string;
