@@ -146,7 +146,7 @@ function AuditPage() {
               </div>
               <Input
                 className="h-8 w-64"
-                placeholder="Filtrar por instância, JID, participante…"
+                placeholder="Filtrar por JID, participante, tipo de evento, instância…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
