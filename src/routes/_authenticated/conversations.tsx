@@ -253,14 +253,23 @@ function Page() {
   }, [messages.length, selectedId]);
 
   const sendMut = useMutation({
-    mutationFn: () => sendFn({ data: { conversation_id: selectedId!, text: draft } }),
+    mutationFn: (text: string) => sendFn({ data: { conversation_id: selectedId!, text } }),
     onSuccess: () => {
-      setDraft("");
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao enviar"),
+    onError: (e: any, text) => {
+      toast.error(e?.message ?? "Falha ao enviar");
+      // Restore the draft so the user can retry.
+      setDraft((d) => (d ? d : text));
+    },
   });
+  const submitDraft = () => {
+    const text = draft.trim();
+    if (!text || !selectedId) return;
+    setDraft(""); // clear immediately for snappy UX
+    sendMut.mutate(text);
+  };
 
   const noteMut = useMutation({
     mutationFn: () => addNoteFn({ data: { conversation_id: selectedId!, content: noteDraft } }),
@@ -778,24 +787,32 @@ function Page() {
                 </div>
 
               </div>
-              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
-                {messages.map((m: any) => (
-                  <MessageBubble
-                    key={m.id}
-                    m={m}
-                    isGroup={!!(conv as any)?.is_group}
-                    onReply={(quoted) => {
-                      setDraft((d) => {
-                        const prefix = quoted
-                          .split("\n")
-                          .map((l) => `> ${l}`)
-                          .join("\n");
-                        return `${prefix}\n\n${d}`;
-                      });
-                    }}
-                    onForward={(t) => setForwardText(t)}
-                  />
-                ))}
+              <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
+                {messages.map((m: any, i: number) => {
+                  const prev = messages[i - 1] as any | undefined;
+                  const sameSender =
+                    !!prev &&
+                    isOutbound(prev.from_me) === isOutbound(m.from_me) &&
+                    (prev.participant_jid ?? null) === (m.participant_jid ?? null);
+                  return (
+                    <MessageBubble
+                      key={m.id}
+                      m={m}
+                      isGroup={!!(conv as any)?.is_group}
+                      grouped={sameSender}
+                      onReply={(quoted) => {
+                        setDraft((d) => {
+                          const prefix = quoted
+                            .split("\n")
+                            .map((l) => `> ${l}`)
+                            .join("\n");
+                          return `${prefix}\n\n${d}`;
+                        });
+                      }}
+                      onForward={(t) => setForwardText(t)}
+                    />
+                  );
+                })}
                 {messages.length === 0 && (
                   <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
                 )}
@@ -868,7 +885,7 @@ function Page() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
-                          if (draft.trim()) sendMut.mutate();
+                          submitDraft();
                         }
                       }}
                     />
@@ -892,7 +909,7 @@ function Page() {
                       <Mic className="h-4 w-4" />
                     </Button>
                     <Button
-                      onClick={() => sendMut.mutate()}
+                      onClick={submitDraft}
                       disabled={!draft.trim() || sendMut.isPending}
                     >
                       <Send className="h-4 w-4" />
@@ -1123,20 +1140,22 @@ function Page() {
 function MessageBubble({
   m,
   isGroup = false,
+  grouped = false,
   onReply,
   onForward,
 }: {
   m: InboxMessage;
   isGroup?: boolean;
+  grouped?: boolean;
   onReply?: (quoted: string) => void;
   onForward?: (text: string) => void;
 }) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
-  const showAuthor = isGroup && !mine && !!m.participant_name;
+  const showAuthor = isGroup && !mine && !!m.participant_name && !grouped;
   const quotable = (m.content ?? m.caption ?? "").toString();
   return (
-    <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
       {mine && quotable && (onReply || onForward) && (
         <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
           {onReply && (
@@ -1162,10 +1181,10 @@ function MessageBubble({
         </div>
       )}
       <div
-        className={`max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm ${
+        className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? "bg-[#dcf8c6] text-zinc-900 rounded-br-sm dark:bg-emerald-700 dark:text-white"
-            : "bg-white text-zinc-900 border border-zinc-200 rounded-bl-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
+            ? `bg-[#dcf8c6] text-zinc-900 dark:bg-emerald-700 dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
+            : `bg-white text-zinc-900 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
         }`}
       >
         {showAuthor && (

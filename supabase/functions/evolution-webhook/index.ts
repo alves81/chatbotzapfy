@@ -204,7 +204,12 @@ async function uploadMedia(opts: {
   return signed.signedUrl;
 }
 
-async function ensureContact(company_id: string, phone: string, name: string | null) {
+async function ensureContact(
+  company_id: string,
+  phone: string,
+  name: string | null,
+  opts?: { forceUpdateName?: boolean },
+) {
   if (!phone) return null;
   const { data: existing } = await supabase
     .from("contacts")
@@ -213,7 +218,14 @@ async function ensureContact(company_id: string, phone: string, name: string | n
     .eq("phone", phone)
     .maybeSingle();
   if (existing) {
-    if (!existing.name && name) {
+    const shouldUpdate =
+      !!name &&
+      (
+        !existing.name ||
+        existing.name === phone ||
+        (opts?.forceUpdateName === true && existing.name !== name)
+      );
+    if (shouldUpdate) {
       await supabase.from("contacts").update({ name }).eq("id", existing.id);
     }
     return existing.id as string;
@@ -292,13 +304,17 @@ async function handleMessagesUpsert(instance: any, data: any) {
     const phone = isGroup ? remoteJid : phoneFromJid(remoteJid);
     if (!phone) continue;
     const pushName: string | null = msg.pushName ?? null;
-    const subject: string | null = (data?.pushName ?? msg?.pushName ?? null) as string | null;
+    // The real group subject only ever comes from groupMetadata.subject.
+    // msg.pushName in group messages is the PARTICIPANT's name, never the group name,
+    // so we must not use it as a fallback for the contact/conversation title.
     const groupName: string | null = (msg?.groupMetadata?.subject ?? data?.groupMetadata?.subject ?? null) as string | null;
+    const groupFallback = isGroup ? `Grupo ${remoteJid.split("@")[0].slice(-6)}` : null;
 
     const contactId = await ensureContact(
       instance.company_id,
       phone,
-      isGroup ? (groupName ?? subject ?? null) : (fromMe ? null : pushName),
+      isGroup ? (groupName ?? groupFallback) : (fromMe ? null : pushName),
+      { forceUpdateName: isGroup && !!groupName },
     );
     if (!contactId) continue;
     const convId = await ensureConversation(instance.company_id, instance.id, contactId, {

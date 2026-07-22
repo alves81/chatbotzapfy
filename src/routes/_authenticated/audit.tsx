@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AlertCircle, CheckCircle2, RefreshCw, Users2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, RefreshCw, Users2, Download } from "lucide-react";
 import {
   listWebhookEventsDetailed,
   consolidateGroupConversations,
@@ -39,11 +39,34 @@ function AuditPage() {
     const s = q.trim().toLowerCase();
     if (!s) return events as any[];
     return (events as any[]).filter((e) =>
-      [e.event_type, e.instance_name, e.remote_jid, e.participant_jid, e.participant_name, e.error_message]
+      [e.event_type, e.instance_name, e.remote_jid, e.participant_jid, e.participant_name, e.message_type, e.error_message]
         .filter(Boolean)
         .some((v: string) => String(v).toLowerCase().includes(s)),
     );
   }, [events, q]);
+
+  const exportCsv = () => {
+    const rows = filtered as any[];
+    const headers = [
+      "created_at", "event_type", "instance_name", "remote_jid", "is_group",
+      "participant_jid", "participant_name", "from_me", "message_type", "success", "error_message",
+    ];
+    const escape = (v: unknown) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [
+      headers.join(","),
+      ...rows.map((r) => headers.map((h) => escape((r as any)[h])).join(",")),
+    ].join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `audit-webhook-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const consolidate = useMutation({
     mutationFn: () => consolidateFn({}),
@@ -71,6 +94,9 @@ function AuditPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Atualizar
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={filtered.length === 0}>
+              <Download className="h-4 w-4" /> Exportar CSV
             </Button>
             <Button
               size="sm"
@@ -120,7 +146,7 @@ function AuditPage() {
               </div>
               <Input
                 className="h-8 w-64"
-                placeholder="Filtrar por instância, JID, participante…"
+                placeholder="Filtrar por JID, participante, tipo de evento, instância…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
