@@ -901,7 +901,7 @@ function Page() {
                       <Mic className="h-4 w-4" />
                     </Button>
                     <Button
-                      onClick={() => sendMut.mutate()}
+                      onClick={submitDraft}
                       disabled={!draft.trim() || sendMut.isPending}
                     >
                       <Send className="h-4 w-4" />
