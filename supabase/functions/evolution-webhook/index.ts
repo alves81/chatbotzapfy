@@ -292,13 +292,17 @@ async function handleMessagesUpsert(instance: any, data: any) {
     const phone = isGroup ? remoteJid : phoneFromJid(remoteJid);
     if (!phone) continue;
     const pushName: string | null = msg.pushName ?? null;
-    const subject: string | null = (data?.pushName ?? msg?.pushName ?? null) as string | null;
+    // The real group subject only ever comes from groupMetadata.subject.
+    // msg.pushName in group messages is the PARTICIPANT's name, never the group name,
+    // so we must not use it as a fallback for the contact/conversation title.
     const groupName: string | null = (msg?.groupMetadata?.subject ?? data?.groupMetadata?.subject ?? null) as string | null;
+    const groupFallback = isGroup ? `Grupo ${remoteJid.split("@")[0].slice(-6)}` : null;
 
     const contactId = await ensureContact(
       instance.company_id,
       phone,
-      isGroup ? (groupName ?? subject ?? null) : (fromMe ? null : pushName),
+      isGroup ? (groupName ?? groupFallback) : (fromMe ? null : pushName),
+      { forceUpdateName: isGroup && !!groupName },
     );
     if (!contactId) continue;
     const convId = await ensureConversation(instance.company_id, instance.id, contactId, {
