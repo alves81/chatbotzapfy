@@ -877,7 +877,7 @@ function Page() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
-                          if (draft.trim()) sendMut.mutate();
+                          submitDraft();
                         }
                       }}
                     />
