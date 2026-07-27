@@ -1739,6 +1739,7 @@ export type Database = {
           avatar_url: string | null
           company_id: string | null
           created_at: string
+          created_by: string | null
           email: string
           id: string
           is_active: boolean
@@ -1750,6 +1751,7 @@ export type Database = {
           avatar_url?: string | null
           company_id?: string | null
           created_at?: string
+          created_by?: string | null
           email: string
           id: string
           is_active?: boolean
@@ -1761,6 +1763,7 @@ export type Database = {
           avatar_url?: string | null
           company_id?: string | null
           created_at?: string
+          created_by?: string | null
           email?: string
           id?: string
           is_active?: boolean
@@ -1774,6 +1777,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
