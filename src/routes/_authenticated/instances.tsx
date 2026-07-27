@@ -167,10 +167,12 @@ function InstancesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const nameOf = (id: string) => instances.find((i) => i.id === id)?.name ?? "instância";
+
   const disconnect = useMutation({
     mutationFn: (id: string) => disconnectFn({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Instância desconectada");
+    onSuccess: (_res, id) => {
+      toast.success(`"${nameOf(id)}" desconectada`);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -178,8 +180,8 @@ function InstancesPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Instância removida");
+    onSuccess: (_res, id) => {
+      toast.success(`"${nameOf(id)}" removida`);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -187,20 +189,21 @@ function InstancesPage() {
 
   const configWebhook = useMutation({
     mutationFn: (id: string) => webhookFn({ data: { id } }),
-    onSuccess: () => toast.success("Webhook configurado na Evolution"),
+    onSuccess: (_res, id) => toast.success(`Webhook configurado para "${nameOf(id)}"`),
     onError: (e: Error) => toast.error(e.message),
   });
 
   const testWh = useMutation({
     mutationFn: (id: string) => wTestFn({ data: { instance_id: id } }),
-    onSuccess: (res) => {
-      if (res.ok) toast.success(`Webhook OK (${res.status})`);
-      else toast.error(`Webhook falhou (${res.status})`);
+    onSuccess: (res, id) => {
+      if (res.ok) toast.success(`Webhook OK em "${nameOf(id)}" (${res.status})`);
+      else toast.error(`Webhook falhou em "${nameOf(id)}" (${res.status})`);
       void qc.invalidateQueries({ queryKey: ["webhook-events"] });
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
 
   const copyUrl = () => {
     if (!webhookInfo?.url) return;
@@ -284,56 +287,91 @@ function InstancesPage() {
                   )}
 
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="default"
-                      onClick={() => openQr.mutate(inst)}
-                      disabled={openQr.isPending}
-                    >
-                      <QrCode className="mr-1.5 h-3.5 w-3.5" />
-                      {inst.status === "connected" ? "Reconectar" : "QR Code"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => refresh.mutate(inst.id)}
-                      disabled={refresh.isPending}
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} />
-                    </Button>
-                    {canManage && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => configWebhook.mutate(inst.id)}
-                        disabled={configWebhook.isPending}
-                        title="Reconfigurar webhook na Evolution"
-                      >
-                        <Webhook className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                    {canManage && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => testWh.mutate(inst.id)}
-                        disabled={testWh.isPending}
-                        title="Testar webhook (envia evento sintético)"
-                      >
-                        <PlayCircle className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
+                    {(() => {
+                      // Loading isolado por instância: só o card clicado mostra carregando.
+                      const qrBusy = openQr.isPending && openQr.variables?.id === inst.id;
+                      const refreshBusy = refresh.isPending && refresh.variables === inst.id;
+                      const webhookBusy = configWebhook.isPending && configWebhook.variables === inst.id;
+                      const testBusy = testWh.isPending && testWh.variables === inst.id;
+                      const disconnectBusy = disconnect.isPending && disconnect.variables === inst.id;
+                      const removeBusy = remove.isPending && remove.variables === inst.id;
+                      return (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => openQr.mutate(inst)}
+                            disabled={qrBusy}
+                          >
+                            {qrBusy ? (
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <QrCode className="mr-1.5 h-3.5 w-3.5" />
+                            )}
+                            {inst.status === "connected" ? "Reconectar" : "QR Code"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => refresh.mutate(inst.id)}
+                            disabled={refreshBusy}
+                            title="Atualizar status desta instância"
+                          >
+                            <RefreshCw className={`h-3.5 w-3.5 ${refreshBusy ? "animate-spin" : ""}`} />
+                          </Button>
+                          {canManage && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => configWebhook.mutate(inst.id)}
+                              disabled={webhookBusy}
+                              title="Reconfigurar webhook desta instância na Evolution"
+                            >
+                              {webhookBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Webhook className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          )}
+                          {canManage && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => testWh.mutate(inst.id)}
+                              disabled={testBusy}
+                              title="Testar webhook desta instância (evento sintético)"
+                            >
+                              {testBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <PlayCircle className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          )}
 
-                    {inst.status === "connected" && canManage && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => disconnect.mutate(inst.id)}
-                        disabled={disconnect.isPending}
-                      >
-                        <Power className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
+                          {inst.status === "connected" && canManage && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => disconnect.mutate(inst.id)}
+                              disabled={disconnectBusy}
+                              title="Desligar apenas esta instância"
+                            >
+                              {disconnectBusy ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Power className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          )}
+                          {canManage && removeBusy && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin self-center text-destructive" />
+                          )}
+                        </>
+                      );
+                    })()}
+
                     {canManage && (
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
