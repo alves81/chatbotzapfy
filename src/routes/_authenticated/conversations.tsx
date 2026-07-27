@@ -29,6 +29,8 @@ import {
   Reply,
   Forward,
   ChevronLeft,
+  Trash2,
+  CheckSquare,
 } from "lucide-react";
 
 
@@ -62,6 +64,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AudioPlayer } from "@/components/audio-player";
 import {
   SaveContactModal,
@@ -85,6 +88,7 @@ import {
   listTeamUsers,
   listQueuesForSelect,
   claimConversation,
+  deleteMessages,
 } from "@/lib/inbox.functions";
 
 
@@ -147,6 +151,7 @@ function Page() {
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
   const claimFn = useServerFn(claimConversation);
+  const deleteMsgsFn = useServerFn(deleteMessages);
 
 
   const { profile } = useAuth();
@@ -182,6 +187,10 @@ function Page() {
   const [newConvOpen, setNewConvOpen] = useState(false);
   const [forwardText, setForwardText] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const isSuperAdmin = profile?.role === "super_admin";
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
 
   // Attachment (image/video/document/audio file) preview state
@@ -300,6 +309,36 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-counts"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar status"),
+  });
+
+  useEffect(() => {
+    setSelectMode(false);
+    setSelectedMsgIds(new Set());
+    setConfirmDeleteOpen(false);
+  }, [selectedId]);
+
+  const toggleMsgSelected = (id: string) =>
+    setSelectedMsgIds((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  const deleteMsgsMut = useMutation({
+    mutationFn: () =>
+      deleteMsgsFn({
+        data: { conversation_id: selectedId!, message_ids: Array.from(selectedMsgIds) },
+      }),
+    onSuccess: (r: any) => {
+      toast.success(`${r?.deleted ?? 0} mensagem(ns) apagada(s)`);
+      setConfirmDeleteOpen(false);
+      setSelectMode(false);
+      setSelectedMsgIds(new Set());
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao apagar mensagens"),
   });
 
   const claimMut = useMutation({
@@ -781,6 +820,33 @@ function Page() {
                       <UserPlus className="h-4 w-4" /> Pegar atendimento
                     </Button>
                   )}
+                  {isSuperAdmin &&
+                    (selectMode ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={selectedMsgIds.size === 0}
+                          onClick={() => setConfirmDeleteOpen(true)}
+                        >
+                          <Trash2 className="h-4 w-4" /> Apagar selecionadas ({selectedMsgIds.size})
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectMode(false);
+                            setSelectedMsgIds(new Set());
+                          }}
+                        >
+                          <X className="h-4 w-4" /> Cancelar
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
+                        <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                      </Button>
+                    ))}
                   <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
                     <ArrowRightLeft className="h-4 w-4" /> Transferir
                   </Button>
@@ -823,6 +889,9 @@ function Page() {
                         });
                       }}
                       onForward={(t) => setForwardText(t)}
+                      selectable={isSuperAdmin && selectMode}
+                      selected={selectedMsgIds.has(m.id)}
+                      onToggleSelect={() => toggleMsgSelected(m.id)}
                     />
                   );
                 })}
@@ -1134,6 +1203,33 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Apagar mensagens</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Tem certeza que deseja apagar {selectedMsgIds.size} mensagem(ns)? Esta ação não pode ser desfeita.
+          </p>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={deleteMsgsMut.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteMsgsMut.mutate()}
+              disabled={deleteMsgsMut.isPending}
+            >
+              {deleteMsgsMut.isPending ? "Apagando…" : "Confirmar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <ForwardModal
         open={!!forwardText}
         onOpenChange={(o) => { if (!o) setForwardText(null); }}
@@ -1165,12 +1261,18 @@ function MessageBubble({
   grouped = false,
   onReply,
   onForward,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
 }: {
   m: InboxMessage;
   isGroup?: boolean;
   grouped?: boolean;
   onReply?: (quoted: string) => void;
   onForward?: (text: string) => void;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
 }) {
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -1178,6 +1280,14 @@ function MessageBubble({
   const quotable = (m.content ?? m.caption ?? "").toString();
   return (
     <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
+      {selectable && (
+        <Checkbox
+          checked={selected}
+          onCheckedChange={() => onToggleSelect?.()}
+          aria-label="Selecionar mensagem"
+          className="shrink-0 bg-background"
+        />
+      )}
       {mine && quotable && (onReply || onForward) && (
         <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
           {onReply && (
