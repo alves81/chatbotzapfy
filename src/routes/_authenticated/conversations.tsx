@@ -863,7 +863,7 @@ function Page() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-end gap-2">
+                  <div className="flex w-full items-end gap-1.5 sm:gap-2">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -871,9 +871,11 @@ function Page() {
                           variant="outline"
                           disabled={uploading}
                           aria-label="Anexar"
+                          className="shrink-0"
                         >
                           <Paperclip className="h-4 w-4" />
                         </Button>
+
                       </DropdownMenuTrigger>
                       <DropdownMenuContent side="top" align="start">
                         <DropdownMenuItem onClick={() => openPicker("image")}>
