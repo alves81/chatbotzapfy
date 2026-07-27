@@ -1007,7 +1007,7 @@ function Page() {
         </div>
 
         {/* RIGHT — context */}
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3">
+        <div className="hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3 lg:flex">
           {!selectedId ? (
             <p className="text-center text-xs text-muted-foreground">—</p>
           ) : (
