@@ -704,7 +704,7 @@ function Page() {
         </div>
 
         {/* CENTER — chat */}
-        <div className="flex min-h-0 flex-col rounded-md border bg-card">
+        <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "flex" : "hidden md:flex"}`}>
           {!selectedId ? (
             <div className="grid flex-1 place-items-center text-center text-sm text-muted-foreground">
               <div>
@@ -714,9 +714,19 @@ function Page() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 border-b p-3">
-                <div className="min-w-0">
+              <div className="flex items-center gap-2 border-b p-3">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="shrink-0 md:hidden"
+                  aria-label="Voltar para a lista"
+                  onClick={() => setSelectedId(null)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+
                     {(conv as any)?.is_group && (
                       <Badge variant="secondary" className="h-4 gap-1 text-[10px]">
                         <Users className="h-3 w-3" /> Grupo
