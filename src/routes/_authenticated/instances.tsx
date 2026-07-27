@@ -167,10 +167,12 @@ function InstancesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const nameOf = (id: string) => instances.find((i) => i.id === id)?.name ?? "instância";
+
   const disconnect = useMutation({
     mutationFn: (id: string) => disconnectFn({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Instância desconectada");
+    onSuccess: (_res, id) => {
+      toast.success(`"${nameOf(id)}" desconectada`);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -178,8 +180,8 @@ function InstancesPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Instância removida");
+    onSuccess: (_res, id) => {
+      toast.success(`"${nameOf(id)}" removida`);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -187,20 +189,21 @@ function InstancesPage() {
 
   const configWebhook = useMutation({
     mutationFn: (id: string) => webhookFn({ data: { id } }),
-    onSuccess: () => toast.success("Webhook configurado na Evolution"),
+    onSuccess: (_res, id) => toast.success(`Webhook configurado para "${nameOf(id)}"`),
     onError: (e: Error) => toast.error(e.message),
   });
 
   const testWh = useMutation({
     mutationFn: (id: string) => wTestFn({ data: { instance_id: id } }),
-    onSuccess: (res) => {
-      if (res.ok) toast.success(`Webhook OK (${res.status})`);
-      else toast.error(`Webhook falhou (${res.status})`);
+    onSuccess: (res, id) => {
+      if (res.ok) toast.success(`Webhook OK em "${nameOf(id)}" (${res.status})`);
+      else toast.error(`Webhook falhou em "${nameOf(id)}" (${res.status})`);
       void qc.invalidateQueries({ queryKey: ["webhook-events"] });
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
 
   const copyUrl = () => {
     if (!webhookInfo?.url) return;
