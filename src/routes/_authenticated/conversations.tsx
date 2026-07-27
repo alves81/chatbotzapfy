@@ -28,7 +28,9 @@ import {
   CalendarClock,
   Reply,
   Forward,
+  ChevronLeft,
 } from "lucide-react";
+
 
 
 import { AppShell } from "@/components/app-shell";
@@ -590,9 +592,10 @@ function Page() {
 
   return (
     <AppShell title="Atendimento">
-      <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_1fr_280px]">
+      <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)_280px]">
         {/* LEFT — list */}
-        <div className="flex min-h-0 flex-col rounded-md border bg-card">
+        <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "hidden md:flex" : "flex"}`}>
+
           <div className="space-y-2 border-b p-3">
             <Button size="sm" className="w-full" onClick={() => setNewConvOpen(true)}>
               <Plus className="h-4 w-4" /> Nova conversa
@@ -703,7 +706,7 @@ function Page() {
         </div>
 
         {/* CENTER — chat */}
-        <div className="flex min-h-0 flex-col rounded-md border bg-card">
+        <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "flex" : "hidden md:flex"}`}>
           {!selectedId ? (
             <div className="grid flex-1 place-items-center text-center text-sm text-muted-foreground">
               <div>
@@ -713,9 +716,19 @@ function Page() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 border-b p-3">
-                <div className="min-w-0">
+              <div className="flex items-center gap-2 border-b p-3">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="shrink-0 md:hidden"
+                  aria-label="Voltar para a lista"
+                  onClick={() => setSelectedId(null)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+
                     {(conv as any)?.is_group && (
                       <Badge variant="secondary" className="h-4 gap-1 text-[10px]">
                         <Users className="h-3 w-3" /> Grupo
@@ -744,7 +757,7 @@ function Page() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1">
+                <div className="flex max-w-[55%] shrink-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
@@ -850,7 +863,7 @@ function Page() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-end gap-2">
+                  <div className="flex w-full items-end gap-1.5 sm:gap-2">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -858,9 +871,11 @@ function Page() {
                           variant="outline"
                           disabled={uploading}
                           aria-label="Anexar"
+                          className="shrink-0"
                         >
                           <Paperclip className="h-4 w-4" />
                         </Button>
+
                       </DropdownMenuTrigger>
                       <DropdownMenuContent side="top" align="start">
                         <DropdownMenuItem onClick={() => openPicker("image")}>
@@ -879,6 +894,7 @@ function Page() {
                     </DropdownMenu>
                     <Textarea
                       rows={2}
+                      className="min-h-[44px] max-h-32 w-full min-w-0 flex-1 resize-none"
                       placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
@@ -892,6 +908,7 @@ function Page() {
                     <Button
                       size="icon"
                       variant="outline"
+                      className="hidden shrink-0 sm:inline-flex"
                       onClick={() => setScheduleOpen(true)}
                       disabled={!conv || !(conv as any)?.contact_id}
                       aria-label="Agendar mensagem"
@@ -902,6 +919,7 @@ function Page() {
                     <Button
                       size="icon"
                       variant="outline"
+                      className="shrink-0"
                       onClick={startRecording}
                       disabled={uploading}
                       aria-label="Gravar áudio"
@@ -909,12 +927,16 @@ function Page() {
                       <Mic className="h-4 w-4" />
                     </Button>
                     <Button
+                      size="icon"
+                      className="shrink-0"
                       onClick={submitDraft}
                       disabled={!draft.trim() || sendMut.isPending}
+                      aria-label="Enviar"
                     >
                       <Send className="h-4 w-4" />
                     </Button>
                   </div>
+
                 )}
               </div>
               <Dialog
@@ -994,7 +1016,7 @@ function Page() {
         </div>
 
         {/* RIGHT — context */}
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3">
+        <div className="hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3 lg:flex">
           {!selectedId ? (
             <p className="text-center text-xs text-muted-foreground">—</p>
           ) : (
