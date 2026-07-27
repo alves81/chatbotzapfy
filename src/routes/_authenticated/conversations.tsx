@@ -757,7 +757,7 @@ function Page() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1">
+                <div className="flex max-w-[55%] shrink-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
