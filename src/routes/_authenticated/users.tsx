@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck } from "lucide-react";
+import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck, Smartphone } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/components/auth-provider";
 import {
   listUsers, inviteUser, updateUser, deleteUser, resetUserPassword, listCompaniesForSelect,
+  listUserInstances, setUserInstances,
 } from "@/lib/users.functions";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/_authenticated/users")({ component: Page });
 
@@ -45,6 +47,11 @@ const ROLES = [
   { value: "operator", label: "Operador" },
 ] as const;
 
+/** Papéis que o gestor logado pode atribuir (validado também no servidor). */
+function assignableRoles(isSuper: boolean) {
+  return isSuper ? ROLES : ROLES.filter((r) => r.value === "operator" || r.value === "supervisor");
+}
+
 function Page() {
   const { hasAnyRole, hasRole, loading, profile } = useAuth();
   const qc = useQueryClient();
@@ -54,6 +61,8 @@ function Page() {
   const deleteFn = useServerFn(deleteUser);
   const resetFn = useServerFn(resetUserPassword);
   const companiesFn = useServerFn(listCompaniesForSelect);
+  const listInstFn = useServerFn(listUserInstances);
+  const setInstFn = useServerFn(setUserInstances);
 
   const isSuper = hasRole("super_admin");
 
@@ -74,6 +83,7 @@ function Page() {
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [resetting, setResetting] = useState<UserRow | null>(null);
   const [deleting, setDeleting] = useState<UserRow | null>(null);
+  const [linking, setLinking] = useState<UserRow | null>(null);
 
   const rows = useMemo(() => {
     const all = data?.users ?? [];
@@ -120,7 +130,9 @@ function Page() {
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Gestão de usuários</h2>
             <p className="text-sm text-muted-foreground">
-              {isSuper ? "Você é super administrador — gerencia todos os usuários da plataforma." : "Convide e gerencie sua equipe."}
+              {isSuper
+                ? "Você é super administrador — gerencia todos os usuários da plataforma."
+                : "Você gerencia apenas os operadores e supervisores criados por você."}
             </p>
           </div>
           <Button onClick={() => setOpenInvite(true)}><Plus className="mr-2 h-4 w-4" /> Novo usuário</Button>
@@ -166,6 +178,7 @@ function Page() {
                         </TableCell>
                         <TableCell className="text-right space-x-1">
                           <Button size="icon" variant="ghost" onClick={() => setEditing(u)} title="Editar"><Pencil className="h-4 w-4" /></Button>
+                          <Button size="icon" variant="ghost" onClick={() => setLinking(u)} title="Instâncias"><Smartphone className="h-4 w-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => setResetting(u)} title="Redefinir senha"><KeyRound className="h-4 w-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => setDeleting(u)} disabled={u.id === profile?.id} title="Remover">
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -203,6 +216,13 @@ function Page() {
         onClose={() => setResetting(null)}
         loading={reset.isPending}
         onSubmit={(password) => resetting && reset.mutate({ id: resetting.id, password })}
+      />
+
+      <InstancesDialog
+        user={linking}
+        onClose={() => setLinking(null)}
+        load={(id) => listInstFn({ data: { id } }) as Promise<{ instances: LinkInstance[] }>}
+        save={(id, instanceIds) => setInstFn({ data: { id, instanceIds } })}
       />
 
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
@@ -263,7 +283,7 @@ function InviteDialog({
             <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as UserRow["role"] })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {ROLES.filter((r) => isSuper || r.value !== "super_admin").map((r) => (
+                {assignableRoles(isSuper).map((r) => (
                   <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                 ))}
               </SelectContent>
@@ -329,7 +349,7 @@ function EditDialog({
             <Select value={role} onValueChange={(v) => setRole(v as UserRow["role"])}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {ROLES.filter((r) => isSuper || r.value !== "super_admin").map((r) => (
+                {assignableRoles(isSuper).map((r) => (
                   <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
                 ))}
               </SelectContent>
@@ -372,6 +392,76 @@ function ResetPasswordDialog({
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button disabled={loading || pw.length < 6} onClick={() => onSubmit(pw)}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Redefinir
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type LinkInstance = { id: string; name: string; status: string; phone_number: string | null; linked: boolean };
+
+function InstancesDialog({
+  user, onClose, load, save,
+}: {
+  user: UserRow | null;
+  onClose: () => void;
+  load: (id: string) => Promise<{ instances: LinkInstance[] }>;
+  save: (id: string, instanceIds: string[]) => Promise<unknown>;
+}) {
+  const qc = useQueryClient();
+  const [selected, setSelected] = useState<string[] | null>(null);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["user-instances", user?.id],
+    queryFn: () => load(user!.id),
+    enabled: !!user,
+  });
+
+  const list = data?.instances ?? [];
+  const current = selected ?? list.filter((i) => i.linked).map((i) => i.id);
+
+  const mutation = useMutation({
+    mutationFn: () => save(user!.id, current),
+    onSuccess: () => {
+      toast.success("Instâncias atualizadas");
+      qc.invalidateQueries({ queryKey: ["user-instances"] });
+      setSelected(null);
+      onClose();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (!user) return null;
+  const toggle = (id: string) =>
+    setSelected(current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) { setSelected(null); onClose(); } }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Instâncias de {user.name}</DialogTitle>
+          <DialogDescription>Selecione quais instâncias este usuário pode utilizar.</DialogDescription>
+        </DialogHeader>
+        {isLoading ? (
+          <div className="grid place-items-center py-8"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+        ) : list.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma instância disponível.</p>
+        ) : (
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {list.map((i) => (
+              <label key={i.id} className="flex cursor-pointer items-center gap-3 rounded-md border p-3">
+                <Checkbox checked={current.includes(i.id)} onCheckedChange={() => toggle(i.id)} />
+                <span className="flex-1 text-sm font-medium">{i.name}</span>
+                <Badge variant="secondary" className="text-xs">{i.status}</Badge>
+              </label>
+            ))}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => { setSelected(null); onClose(); }}>Cancelar</Button>
+          <Button disabled={mutation.isPending || isLoading} onClick={() => mutation.mutate()}>
+            {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar
           </Button>
         </DialogFooter>
       </DialogContent>
