@@ -894,6 +894,7 @@ function Page() {
                     </DropdownMenu>
                     <Textarea
                       rows={2}
+                      className="min-h-[44px] max-h-32 w-full min-w-0 flex-1 resize-none"
                       placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
@@ -907,6 +908,7 @@ function Page() {
                     <Button
                       size="icon"
                       variant="outline"
+                      className="hidden shrink-0 sm:inline-flex"
                       onClick={() => setScheduleOpen(true)}
                       disabled={!conv || !(conv as any)?.contact_id}
                       aria-label="Agendar mensagem"
@@ -917,6 +919,7 @@ function Page() {
                     <Button
                       size="icon"
                       variant="outline"
+                      className="shrink-0"
                       onClick={startRecording}
                       disabled={uploading}
                       aria-label="Gravar áudio"
@@ -924,12 +927,16 @@ function Page() {
                       <Mic className="h-4 w-4" />
                     </Button>
                     <Button
+                      size="icon"
+                      className="shrink-0"
                       onClick={submitDraft}
                       disabled={!draft.trim() || sendMut.isPending}
+                      aria-label="Enviar"
                     >
                       <Send className="h-4 w-4" />
                     </Button>
                   </div>
+
                 )}
               </div>
               <Dialog
