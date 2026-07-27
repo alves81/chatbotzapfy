@@ -712,3 +712,58 @@ export const claimConversation = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const deleteMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id: string; message_ids: string[] }) =>
+    z
+      .object({
+        conversation_id: z.string().uuid(),
+        message_ids: z.array(z.string().uuid()).min(1).max(200),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    if (profile.role !== "super_admin") throw new Error("Sem permissão");
+
+    const { data: rows, error: selErr } = await context.supabase
+      .from("messages")
+      .select("id, content, caption, message_type, from_me, timestamp")
+      .eq("conversation_id", data.conversation_id)
+      .eq("company_id", profile.company_id)
+      .in("id", data.message_ids);
+    if (selErr) throw new Error(selErr.message);
+    const found = (rows ?? []) as any[];
+    if (found.length === 0) return { deleted: 0 };
+
+    const ids = found.map((r) => r.id as string);
+    const { error: delErr } = await context.supabase
+      .from("messages")
+      .delete()
+      .eq("company_id", profile.company_id)
+      .in("id", ids);
+    if (delErr) throw new Error(delErr.message);
+
+    await context.supabase.from("activity_logs").insert({
+      company_id: profile.company_id,
+      user_id: String(context.userId),
+      action: "delete_messages",
+      entity_type: "message",
+      entity_id: data.conversation_id,
+      details: {
+        conversation_id: data.conversation_id,
+        count: ids.length,
+        message_ids: ids,
+        deleted_at: new Date().toISOString(),
+        preview: found.map((r) => ({
+          id: r.id,
+          from_me: r.from_me,
+          type: r.message_type,
+          snippet: String(r.content ?? r.caption ?? `[${r.message_type}]`).slice(0, 80),
+        })),
+      },
+    });
+
+    return { deleted: ids.length };
+  });
