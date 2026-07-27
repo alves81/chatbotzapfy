@@ -590,9 +590,10 @@ function Page() {
 
   return (
     <AppShell title="Atendimento">
-      <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_1fr_280px]">
+      <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)_280px]">
         {/* LEFT — list */}
-        <div className="flex min-h-0 flex-col rounded-md border bg-card">
+        <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "hidden md:flex" : "flex"}`}>
+
           <div className="space-y-2 border-b p-3">
             <Button size="sm" className="w-full" onClick={() => setNewConvOpen(true)}>
               <Plus className="h-4 w-4" /> Nova conversa
