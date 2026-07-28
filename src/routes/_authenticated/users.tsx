@@ -208,9 +208,12 @@ function Page() {
         user={editing}
         onClose={() => setEditing(null)}
         isSuper={isSuper}
+        companies={companies}
+        myCompanyId={data?.me.company_id ?? null}
         loading={update.isPending}
-        onSubmit={(patch) => update.mutate(patch)}
+        onSubmit={(patch) => update.mutate(patch as any)}
       />
+
 
       <ResetPasswordDialog
         user={resetting}
