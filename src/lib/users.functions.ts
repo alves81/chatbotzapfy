@@ -131,6 +131,7 @@ const updateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   role: roleSchema.optional(),
   is_active: z.boolean().optional(),
+  company_id: z.string().uuid().optional(),
 });
 
 export const updateUser = createServerFn({ method: "POST" })
@@ -144,23 +145,39 @@ export const updateUser = createServerFn({ method: "POST" })
     if (data.id === me.id && data.role && data.role !== me.role)
       throw new Error("Não é possível alterar o próprio papel");
 
-    await assertCanManageTarget(me, data.id);
+    const target = await assertCanManageTarget(me, data.id);
 
     if (me.role === "admin") {
       if (data.role !== undefined && !SUB_ROLES.includes(data.role as any))
         throw new Error("Admin só pode definir papéis Operador ou Supervisor");
+      if (data.company_id !== undefined && data.company_id !== me.company_id)
+        throw new Error("Sem permissão: você só pode vincular usuários à sua própria empresa");
     }
 
-    const patch: { name?: string; role?: string; is_active?: boolean } = {};
+    const patch: { name?: string; role?: string; is_active?: boolean; company_id?: string } = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.role !== undefined) patch.role = data.role;
     if (data.is_active !== undefined) patch.is_active = data.is_active;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    if (data.company_id !== undefined && data.company_id !== (target as any).company_id) {
+      if (me.role !== "super_admin")
+        throw new Error("Apenas o super administrador pode mover usuários entre empresas");
+      const { data: comp } = await supabaseAdmin
+        .from("companies")
+        .select("id")
+        .eq("id", data.company_id)
+        .maybeSingle();
+      if (!comp) throw new Error("Empresa não encontrada");
+      patch.company_id = data.company_id;
+    }
+
     const { error } = await supabaseAdmin.from("users").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
 
 export const resetUserPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
