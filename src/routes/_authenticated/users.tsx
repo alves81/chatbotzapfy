@@ -75,8 +75,9 @@ function Page() {
   const { data: companies = [] } = useQuery({
     queryKey: ["companies-select"],
     queryFn: () => companiesFn() as Promise<{ id: string; name: string }[]>,
-    enabled: isSuper,
+    enabled: !loading && hasAnyRole(["super_admin", "admin"]),
   });
+
 
   const [search, setSearch] = useState("");
   const [openInvite, setOpenInvite] = useState(false);
