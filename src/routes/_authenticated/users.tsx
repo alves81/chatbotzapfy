@@ -200,6 +200,8 @@ function Page() {
         onOpenChange={setOpenInvite}
         isSuper={isSuper}
         companies={companies}
+        myCompanyId={data?.me.company_id ?? profile?.company_id ?? null}
+
         loading={invite.isPending}
         onSubmit={(payload) => invite.mutate(payload)}
       />
