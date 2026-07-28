@@ -250,17 +250,19 @@ function Page() {
 }
 
 function InviteDialog({
-  open, onOpenChange, isSuper, companies, loading, onSubmit,
+  open, onOpenChange, isSuper, companies, myCompanyId, loading, onSubmit,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   isSuper: boolean;
   companies: { id: string; name: string }[];
+  myCompanyId: string | null;
   loading: boolean;
   onSubmit: (p: { name: string; email: string; password: string; role: UserRow["role"]; company_id: string | null }) => void;
 }) {
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "operator" as UserRow["role"], company_id: "" });
   const reset = () => setForm({ name: "", email: "", password: "", role: "operator", company_id: "" });
+  const myCompanyName = companies.find((c) => c.id === myCompanyId)?.name;
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
@@ -293,23 +295,37 @@ function InviteDialog({
               </SelectContent>
             </Select>
           </div>
-          {isSuper && (
-            <div className="grid gap-2">
-              <Label>Empresa</Label>
-              <Select value={form.company_id} onValueChange={(v) => setForm({ ...form, company_id: v })}>
-                <SelectTrigger><SelectValue placeholder="(minha empresa)" /></SelectTrigger>
-                <SelectContent>
-                  {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
+          <div className="grid gap-2">
+            <Label>Empresa</Label>
+            {isSuper ? (
+              <>
+                <Select value={form.company_id} onValueChange={(v) => setForm({ ...form, company_id: v })}>
+                  <SelectTrigger><SelectValue placeholder="(minha empresa)" /></SelectTrigger>
+                  <SelectContent>
+                    {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {companies.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhuma empresa cadastrada. Crie uma em Configurações → Empresas.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <Input value={myCompanyName ?? "Sua empresa"} disabled />
+                <p className="text-xs text-muted-foreground">
+                  Você só pode criar usuários dentro da sua própria empresa.
+                </p>
+              </>
+            )}
+          </div>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button
             disabled={loading || form.name.length < 2 || !form.email.includes("@") || form.password.length < 6}
-            onClick={() => onSubmit({ ...form, company_id: form.company_id || null })}
+            onClick={() => onSubmit({ ...form, company_id: isSuper ? form.company_id || null : myCompanyId })}
           >
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar
           </Button>
@@ -320,23 +336,28 @@ function InviteDialog({
 }
 
 function EditDialog({
-  user, onClose, isSuper, loading, onSubmit,
+  user, onClose, isSuper, companies, myCompanyId, loading, onSubmit,
 }: {
   user: UserRow | null;
   onClose: () => void;
   isSuper: boolean;
+  companies: { id: string; name: string }[];
+  myCompanyId: string | null;
   loading: boolean;
-  onSubmit: (p: { id: string; name?: string; role?: UserRow["role"] }) => void;
+  onSubmit: (p: { id: string; name?: string; role?: UserRow["role"]; company_id?: string }) => void;
 }) {
   const [name, setName] = useState(user?.name ?? "");
   const [role, setRole] = useState<UserRow["role"]>(user?.role ?? "operator");
+  const [companyId, setCompanyId] = useState<string>(user?.company_id ?? "");
 
   // sync when user changes
   useMemo(() => {
-    if (user) { setName(user.name); setRole(user.role); }
+    if (user) { setName(user.name); setRole(user.role); setCompanyId(user.company_id ?? ""); }
   }, [user]);
 
   if (!user) return null;
+  const myCompanyName = companies.find((c) => c.id === myCompanyId)?.name;
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
@@ -359,10 +380,33 @@ function EditDialog({
               </SelectContent>
             </Select>
           </div>
+          <div className="grid gap-2">
+            <Label>Empresa</Label>
+            {isSuper ? (
+              <Select value={companyId} onValueChange={setCompanyId}>
+                <SelectTrigger><SelectValue placeholder="Selecione a empresa" /></SelectTrigger>
+                <SelectContent>
+                  {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            ) : (
+              <>
+                <Input value={myCompanyName ?? "Sua empresa"} disabled />
+                <p className="text-xs text-muted-foreground">
+                  Somente o super administrador pode mover usuários entre empresas.
+                </p>
+              </>
+            )}
+          </div>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button disabled={loading || name.length < 2} onClick={() => onSubmit({ id: user.id, name, role })}>
+          <Button
+            disabled={loading || name.length < 2}
+            onClick={() =>
+              onSubmit({ id: user.id, name, role, ...(isSuper && companyId ? { company_id: companyId } : {}) })
+            }
+          >
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Salvar
           </Button>
         </DialogFooter>
@@ -370,6 +414,7 @@ function EditDialog({
     </Dialog>
   );
 }
+
 
 function ResetPasswordDialog({
   user, onClose, loading, onSubmit,
