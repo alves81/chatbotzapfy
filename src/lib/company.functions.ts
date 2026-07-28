@@ -54,3 +54,87 @@ export const updateMyCompany = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return updated;
   });
+
+/* -------------------------------------------------------------------------- */
+/*  Gestão de empresas (super admin cria/edita todas; admin edita a sua)       */
+/* -------------------------------------------------------------------------- */
+
+async function loadProfile(context: any) {
+  const { data } = await context.supabase
+    .from("users")
+    .select("id, role, company_id")
+    .eq("id", String(context.userId))
+    .maybeSingle();
+  if (!data) throw new Error("Perfil não encontrado");
+  return data as { id: string; role: string; company_id: string | null };
+}
+
+export const listCompanies = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const me = await loadProfile(context);
+    if (!["super_admin", "admin"].includes(me.role)) throw new Error("Sem permissão");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin
+      .from("companies")
+      .select("id, name, cnpj, address, logo_url, plan, created_at")
+      .order("name");
+    if (me.role !== "super_admin") q = q.eq("id", me.company_id ?? "");
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    return { companies: data ?? [], role: me.role, myCompanyId: me.company_id };
+  });
+
+export const createCompany = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    companySchema.extend({ plan: z.string().trim().max(30).optional() }).parse(input)
+  )
+  .handler(async ({ data, context }) => {
+    const me = await loadProfile(context);
+    if (me.role !== "super_admin") throw new Error("Apenas o super administrador pode criar empresas");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: created, error } = await supabaseAdmin
+      .from("companies")
+      .insert({
+        name: data.name,
+        cnpj: data.cnpj || null,
+        address: data.address || null,
+        logo_url: data.logo_url || null,
+        ...(data.plan ? { plan: data.plan } : {}),
+      })
+      .select("id, name, cnpj, address, logo_url, plan, created_at")
+      .single();
+    if (error) throw new Error(error.message);
+    return created;
+  });
+
+export const updateCompany = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    companySchema
+      .extend({ id: z.string().uuid(), plan: z.string().trim().max(30).optional() })
+      .parse(input)
+  )
+  .handler(async ({ data, context }) => {
+    const me = await loadProfile(context);
+    if (!["super_admin", "admin"].includes(me.role)) throw new Error("Sem permissão");
+    if (me.role === "admin" && data.id !== me.company_id)
+      throw new Error("Sem permissão: você só pode editar a sua empresa");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: updated, error } = await supabaseAdmin
+      .from("companies")
+      .update({
+        name: data.name,
+        cnpj: data.cnpj || null,
+        address: data.address || null,
+        logo_url: data.logo_url || null,
+        ...(me.role === "super_admin" && data.plan ? { plan: data.plan } : {}),
+      })
+      .eq("id", data.id)
+      .select("id, name, cnpj, address, logo_url, plan, created_at")
+      .single();
+    if (error) throw new Error(error.message);
+    return updated;
+  });
