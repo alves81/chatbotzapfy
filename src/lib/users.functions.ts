@@ -214,14 +214,15 @@ export const listCompaniesForSelect = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const me = await loadMe(context as any);
-    if (me.role !== "super_admin") return [];
-    const { data, error } = await context.supabase
-      .from("companies")
-      .select("id, name")
-      .order("name");
+    if (!canManage(me)) return [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin.from("companies").select("id, name").order("name");
+    if (me.role !== "super_admin") q = q.eq("id", me.company_id ?? "");
+    const { data, error } = await q;
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
 
 /* -------------------------------------------------------------------------- */
 /*  Vínculo de instâncias por usuário                                         */
