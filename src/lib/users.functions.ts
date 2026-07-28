@@ -85,9 +85,22 @@ export const inviteUser = createServerFn({ method: "POST" })
     if (me.role === "admin" && !SUB_ROLES.includes(data.role as any))
       throw new Error("Admin só pode criar usuários Operador ou Supervisor");
 
-    const company_id =
-      me.role === "super_admin" && data.company_id ? data.company_id : me.company_id;
+    if (me.role === "admin" && data.company_id && data.company_id !== me.company_id)
+      throw new Error("Sem permissão: você só pode vincular usuários à sua própria empresa");
+
+    const company_id = me.role === "super_admin" ? data.company_id || me.company_id : me.company_id;
     if (!company_id) throw new Error("Empresa inválida");
+
+    if (me.role === "super_admin") {
+      const { supabaseAdmin: adminCheck } = await import("@/integrations/supabase/client.server");
+      const { data: comp } = await adminCheck
+        .from("companies")
+        .select("id")
+        .eq("id", company_id)
+        .maybeSingle();
+      if (!comp) throw new Error("Empresa não encontrada");
+    }
+
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
