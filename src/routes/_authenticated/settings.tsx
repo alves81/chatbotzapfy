@@ -190,7 +190,10 @@ function SettingsPage() {
               </CardContent>
             </Card>
 
+            <CompaniesCard />
+
             <EvolutionCredentialsCard />
+
 
           </>
         )}
