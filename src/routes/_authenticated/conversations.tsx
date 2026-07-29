@@ -71,6 +71,7 @@ import {
   TransferModal,
   NewConversationModal,
 } from "@/components/conversation-modals";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
@@ -1308,7 +1309,7 @@ function Page() {
             <AlertDialogCancel disabled={bulkBusy}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               disabled={bulkBusy}
-              onClick={(e) => { e.preventDefault(); handleDeleteSelected(); }}
+              onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDeleteSelected(); }}
             >
               Confirmar
             </AlertDialogAction>
