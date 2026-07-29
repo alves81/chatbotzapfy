@@ -767,3 +767,134 @@ export const deleteMessages = createServerFn({ method: "POST" })
 
     return { deleted: ids.length };
   });
+
+export const forwardMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: { message_ids: string[]; contact_ids: string[]; instance_id: string }) =>
+      z
+        .object({
+          message_ids: z.array(z.string().uuid()).min(1).max(30),
+          contact_ids: z.array(z.string().uuid()).min(1).max(20),
+          instance_id: z.string().uuid(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+
+    const { data: instance } = await context.supabase
+      .from("instances")
+      .select("id, instance_name")
+      .eq("id", data.instance_id)
+      .maybeSingle();
+    const instanceName = (instance as any)?.instance_name;
+    if (!instanceName) throw new Error("Instância indisponível");
+
+    const { data: msgRows, error: mErr } = await context.supabase
+      .from("messages")
+      .select("id, message_type, content, caption, media_url, media_mime_type, file_name, timestamp")
+      .eq("company_id", profile.company_id)
+      .in("id", data.message_ids)
+      .order("timestamp", { ascending: true });
+    if (mErr) throw new Error(mErr.message);
+    const msgs = (msgRows ?? []) as any[];
+    if (msgs.length === 0) throw new Error("Nenhuma mensagem encontrada para encaminhar");
+
+    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
+    const cfg = await getEvolutionConfig();
+
+    let sent = 0;
+    for (const contactId of data.contact_ids) {
+      const { data: contact } = await context.supabase
+        .from("contacts")
+        .select("id, name, phone")
+        .eq("id", contactId)
+        .eq("company_id", profile.company_id)
+        .maybeSingle();
+      const phone = (contact as any)?.phone;
+      if (!phone) continue;
+      const number = toWaNumber(String(phone));
+
+      // Reuse (or create) the conversation for this contact + instance.
+      const { data: existingConv } = await context.supabase
+        .from("conversations")
+        .select("id")
+        .eq("company_id", profile.company_id)
+        .eq("contact_id", contactId)
+        .eq("instance_id", data.instance_id)
+        .maybeSingle();
+      let conversationId: string;
+      if (existingConv) {
+        conversationId = (existingConv as any).id;
+      } else {
+        const { data: convIns, error: cErr } = await context.supabase
+          .from("conversations")
+          .insert({
+            company_id: profile.company_id,
+            contact_id: contactId,
+            instance_id: data.instance_id,
+            status: "open",
+            assigned_user_id: String(context.userId),
+          })
+          .select("id")
+          .single();
+        if (cErr) throw new Error(cErr.message);
+        conversationId = convIns.id;
+      }
+
+      let lastPreview = "";
+      for (const m of msgs) {
+        const type = String(m.message_type ?? "text");
+        let res: any = null;
+        try {
+          if (type === "audio" && m.media_url) {
+            res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, m.media_url);
+          } else if (["image", "video", "document"].includes(type) && m.media_url) {
+            res = await evolution.sendMedia(cfg, instanceName, {
+              number,
+              mediatype: type as "image" | "video" | "document",
+              media: m.media_url,
+              ...(m.caption ? { caption: m.caption } : {}),
+              ...(m.file_name ? { fileName: m.file_name } : {}),
+              ...(m.media_mime_type ? { mimetype: m.media_mime_type } : {}),
+            });
+          } else {
+            const text = String(m.content ?? m.caption ?? "").trim();
+            if (!text) continue;
+            res = await evolution.sendText(cfg, instanceName, number, text);
+          }
+        } catch (e) {
+          throw new Error(translateEvolutionError(e));
+        }
+        const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+        const isMedia = ["image", "video", "document", "audio"].includes(type) && !!m.media_url;
+        lastPreview = isMedia
+          ? (m.caption ? String(m.caption).slice(0, 200) : `[${type}]`)
+          : String(m.content ?? m.caption ?? "").slice(0, 200);
+        await context.supabase.from("messages").insert({
+          company_id: profile.company_id,
+          conversation_id: conversationId,
+          from_me: true,
+          message_type: isMedia ? type : "text",
+          content: isMedia ? null : String(m.content ?? m.caption ?? ""),
+          caption: isMedia ? m.caption ?? null : null,
+          media_url: isMedia ? m.media_url : null,
+          media_mime_type: isMedia ? m.media_mime_type ?? null : null,
+          file_name: isMedia ? m.file_name ?? null : null,
+          status: "sent",
+          remote_message_id: remoteId,
+          timestamp: new Date().toISOString(),
+        });
+        sent++;
+      }
+
+      await context.supabase
+        .from("conversations")
+        .update({ last_message: lastPreview, last_message_at: new Date().toISOString() })
+        .eq("id", conversationId);
+    }
+
+    if (sent === 0) throw new Error("Nada foi encaminhado. Verifique os contatos selecionados.");
+    return { forwarded: sent, recipients: data.contact_ids.length };
+  });
