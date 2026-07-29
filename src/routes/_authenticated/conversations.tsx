@@ -825,7 +825,8 @@ function Page() {
                       )}
                     </div>
                   </div>
-                </button>
+                </div>
+
               );
             })}
 
