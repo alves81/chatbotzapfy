@@ -720,6 +720,39 @@ function Page() {
               </Select>
             </div>
 
+            {!convSelectMode ? (
+              <Button size="sm" variant="outline" className="w-full" onClick={() => setConvSelectMode(true)}>
+                <CheckSquare className="h-4 w-4" /> Selecionar conversas
+              </Button>
+            ) : (
+              <div className="space-y-2 rounded-md border bg-muted/40 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium">{selectedConvIds.size} selecionadas</span>
+                  <Button size="sm" variant="ghost" onClick={clearConvSelection}>Cancelar</Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={selectedConvIds.size === 0 || bulkBusy}
+                    onClick={handleCloseSelected}
+                  >
+                    Fechar selecionadas
+                  </Button>
+                  {isSuperAdmin && (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={selectedConvIds.size === 0 || bulkBusy}
+                      onClick={() => setDeleteConvsOpen(true)}
+                    >
+                      Apagar selecionadas
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
           </div>
           <div className="flex-1 overflow-y-auto">
             {sortedConvs.length === 0 && (
@@ -729,19 +762,43 @@ function Page() {
               const active = c.id === selectedId;
               const name = c.contacts?.name ?? c.contacts?.phone ?? "?";
               const waiting = isWaiting(c);
+              const checked = selectedConvIds.has(c.id);
+              const toggleConv = () =>
+                setSelectedConvIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(c.id)) next.delete(c.id);
+                  else next.add(c.id);
+                  return next;
+                });
               return (
-                <button
+                <div
                   key={c.id}
-                  onClick={() => setSelectedId(c.id)}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => (convSelectMode ? toggleConv() : setSelectedId(c.id))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (convSelectMode ? toggleConv() : setSelectedId(c.id));
+                  }}
                   className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent ${
                     active ? "bg-accent" : ""
                   } ${waiting ? "border-l-4 border-l-amber-500" : ""}`}
                 >
+                  {convSelectMode && (
+                    <input
+                      type="checkbox"
+                      className="mt-3 h-4 w-4 shrink-0"
+                      checked={checked}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={toggleConv}
+                      aria-label={`Selecionar conversa com ${name}`}
+                    />
+                  )}
                   <Avatar className="h-9 w-9">
                     <AvatarFallback className="text-xs">
                       {c.is_group ? <Users className="h-4 w-4" /> : name.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
+
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1">
