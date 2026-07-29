@@ -74,6 +74,8 @@ import {
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
+  closeConversations,
+  deleteConversations,
   conversationStatusCounts,
   getConversation,
   getMessages,
@@ -212,7 +214,7 @@ function Page() {
       clearConvSelection();
       refreshLists();
     } catch (e: any) {
-      toast.error(translateError?.(e) ?? e?.message ?? "Erro ao fechar conversas");
+      toast.error(e?.message ?? "Erro ao fechar conversas");
     } finally {
       setBulkBusy(false);
     }
@@ -228,7 +230,7 @@ function Page() {
       clearConvSelection();
       refreshLists();
     } catch (e: any) {
-      toast.error(translateError?.(e) ?? e?.message ?? "Erro ao apagar conversas");
+      toast.error(e?.message ?? "Erro ao apagar conversas");
     } finally {
       setBulkBusy(false);
     }
