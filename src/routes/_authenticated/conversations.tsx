@@ -188,6 +188,52 @@ function Page() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
   const [forwardMsgsOpen, setForwardMsgsOpen] = useState(false);
+  const [convSelectMode, setConvSelectMode] = useState(false);
+  const [selectedConvIds, setSelectedConvIds] = useState<Set<string>>(new Set());
+  const [deleteConvsOpen, setDeleteConvsOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const closeConvsFn = useServerFn(closeConversations);
+  const deleteConvsFn = useServerFn(deleteConversations);
+  const isSuperAdmin = (profile as any)?.role === "super_admin";
+
+  const clearConvSelection = () => {
+    setConvSelectMode(false);
+    setSelectedConvIds(new Set());
+  };
+  const refreshLists = () => {
+    qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+  };
+  const handleCloseSelected = async () => {
+    setBulkBusy(true);
+    try {
+      const res: any = await closeConvsFn({ data: { conversation_ids: Array.from(selectedConvIds) } });
+      toast.success(`${res?.closed ?? 0} conversas fechadas`);
+      clearConvSelection();
+      refreshLists();
+    } catch (e: any) {
+      toast.error(translateError?.(e) ?? e?.message ?? "Erro ao fechar conversas");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const handleDeleteSelected = async () => {
+    setBulkBusy(true);
+    try {
+      const ids = Array.from(selectedConvIds);
+      const res: any = await deleteConvsFn({ data: { conversation_ids: ids } });
+      toast.success(`${res?.deleted ?? 0} conversa(s) apagada(s)`);
+      if (selectedId && ids.includes(selectedId)) setSelectedId(null);
+      setDeleteConvsOpen(false);
+      clearConvSelection();
+      refreshLists();
+    } catch (e: any) {
+      toast.error(translateError?.(e) ?? e?.message ?? "Erro ao apagar conversas");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
 
 
   // Attachment (image/video/document/audio file) preview state
