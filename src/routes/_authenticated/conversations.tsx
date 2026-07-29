@@ -933,78 +933,71 @@ function Page() {
                   </div>
                 ) : (
                   <div className="flex w-full items-end gap-1.5 sm:gap-2">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          size="icon"
-                          variant="outline"
-                          disabled={uploading}
-                          aria-label="Anexar"
-                          className="shrink-0"
-                        >
-                          <Paperclip className="h-4 w-4" />
-                        </Button>
-
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent side="top" align="start">
-                        <DropdownMenuItem onClick={() => openPicker("image")}>
-                          <ImageIcon className="mr-2 h-4 w-4" /> Imagem
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openPicker("video")}>
-                          <VideoIcon className="mr-2 h-4 w-4" /> Vídeo
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openPicker("document")}>
-                          <FileText className="mr-2 h-4 w-4" /> Documento
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openPicker("audio")}>
-                          <Music className="mr-2 h-4 w-4" /> Áudio (arquivo)
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    <Textarea
-                      rows={2}
-                      className="min-h-[44px] max-h-32 w-full min-w-0 flex-1 resize-none"
-                      placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          submitDraft();
-                        }
-                      }}
-                    />
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="hidden shrink-0 sm:inline-flex"
-                      onClick={() => setScheduleOpen(true)}
-                      disabled={!conv || !(conv as any)?.contact_id}
-                      aria-label="Agendar mensagem"
-                      title="Agendar mensagem"
-                    >
-                      <CalendarClock className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="shrink-0"
-                      onClick={startRecording}
-                      disabled={uploading}
-                      aria-label="Gravar áudio"
-                    >
-                      <Mic className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      className="shrink-0"
-                      onClick={submitDraft}
-                      disabled={!draft.trim() || sendMut.isPending}
-                      aria-label="Enviar"
-                    >
-                      <Send className="h-4 w-4" />
-                    </Button>
+                    <div className="relative flex min-w-0 flex-1 items-end">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={uploading}
+                            aria-label="Anexar"
+                            className="absolute bottom-1 left-1 h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+                          >
+                            <Paperclip className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent side="top" align="start">
+                          <DropdownMenuItem onClick={() => openPicker("image")}>
+                            <ImageIcon className="mr-2 h-4 w-4" /> Imagem
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openPicker("video")}>
+                            <VideoIcon className="mr-2 h-4 w-4" /> Vídeo
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openPicker("document")}>
+                            <FileText className="mr-2 h-4 w-4" /> Documento
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => openPicker("audio")}>
+                            <Music className="mr-2 h-4 w-4" /> Áudio (arquivo)
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Textarea
+                        rows={1}
+                        className="min-h-[44px] max-h-32 w-full min-w-0 resize-none py-3 pl-11 pr-3"
+                        placeholder="Escreva uma mensagem…"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            submitDraft();
+                          }
+                        }}
+                      />
+                    </div>
+                    {draft.trim() ? (
+                      <Button
+                        size="icon"
+                        className="h-11 w-11 shrink-0 rounded-full"
+                        onClick={submitDraft}
+                        disabled={sendMut.isPending}
+                        aria-label="Enviar"
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button
+                        size="icon"
+                        className="h-11 w-11 shrink-0 rounded-full"
+                        onClick={startRecording}
+                        disabled={uploading}
+                        aria-label="Gravar áudio"
+                      >
+                        <Mic className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
+
 
                 )}
               </div>
