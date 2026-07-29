@@ -898,3 +898,98 @@ export const forwardMessages = createServerFn({ method: "POST" })
     if (sent === 0) throw new Error("Nada foi encaminhado. Verifique os contatos selecionados.");
     return { forwarded: sent, recipients: data.contact_ids.length };
   });
+
+export const closeConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_ids: string[] }) =>
+    z
+      .object({ conversation_ids: z.array(z.string().uuid()).min(1).max(200) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const { data: rows, error } = await context.supabase
+      .from("conversations")
+      .update({ status: "closed" })
+      .eq("company_id", profile.company_id)
+      .in("id", data.conversation_ids)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { closed: (rows ?? []).length };
+  });
+
+export const deleteConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_ids: string[] }) =>
+    z
+      .object({ conversation_ids: z.array(z.string().uuid()).min(1).max(100) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    if (profile.role !== "super_admin") throw new Error("Sem permissão");
+
+    const { data: convs, error: selErr } = await context.supabase
+      .from("conversations")
+      .select("id, contact_id, remote_jid, is_group, contacts(name, phone)")
+      .eq("company_id", profile.company_id)
+      .in("id", data.conversation_ids);
+    if (selErr) throw new Error(selErr.message);
+    const found = (convs ?? []) as any[];
+    if (found.length === 0) return { deleted: 0 };
+    const ids = found.map((c) => c.id as string);
+
+    // Count messages per conversation before deleting
+    const { data: msgs } = await context.supabase
+      .from("messages")
+      .select("id, conversation_id")
+      .eq("company_id", profile.company_id)
+      .in("conversation_id", ids);
+    const perConv: Record<string, number> = {};
+    for (const m of (msgs ?? []) as any[]) {
+      perConv[m.conversation_id] = (perConv[m.conversation_id] ?? 0) + 1;
+    }
+
+    const { error: msgErr } = await context.supabase
+      .from("messages")
+      .delete()
+      .eq("company_id", profile.company_id)
+      .in("conversation_id", ids);
+    if (msgErr) throw new Error(msgErr.message);
+
+    // Remove dependent rows that would block conversation deletion
+    await context.supabase.from("internal_notes").delete().in("conversation_id", ids);
+    await context.supabase.from("deals").update({ conversation_id: null }).in("conversation_id", ids);
+
+    const { error: convErr } = await context.supabase
+      .from("conversations")
+      .delete()
+      .eq("company_id", profile.company_id)
+      .in("id", ids);
+    if (convErr) throw new Error(convErr.message);
+
+    await context.supabase.from("activity_logs").insert({
+      company_id: profile.company_id,
+      user_id: String(context.userId),
+      action: "delete_conversations",
+      entity_type: "conversation",
+      entity_id: ids[0],
+      details: {
+        deleted_at: new Date().toISOString(),
+        count: ids.length,
+        conversation_ids: ids,
+        total_messages_deleted: Object.values(perConv).reduce((a, b) => a + b, 0),
+        conversations: found.map((c) => ({
+          id: c.id,
+          contact_id: c.contact_id,
+          contact_name: c.contacts?.name ?? null,
+          phone: c.contacts?.phone ?? null,
+          remote_jid: c.remote_jid ?? null,
+          is_group: !!c.is_group,
+          messages_deleted: perConv[c.id] ?? 0,
+        })),
+      },
+    });
+
+    return { deleted: ids.length };
+  });
