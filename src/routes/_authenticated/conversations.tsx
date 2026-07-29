@@ -29,7 +29,6 @@ import {
   Reply,
   Forward,
   ChevronLeft,
-  Trash2,
   CheckSquare,
 } from "lucide-react";
 
@@ -186,7 +185,6 @@ function Page() {
   const [newConvOpen, setNewConvOpen] = useState(false);
   const [forwardText, setForwardText] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const isSuperAdmin = profile?.role === "super_admin";
   const [selectMode, setSelectMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
   const [forwardMsgsOpen, setForwardMsgsOpen] = useState(false);
