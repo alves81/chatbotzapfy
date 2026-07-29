@@ -13,7 +13,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { listConversations, sendInboxMessage } from "@/lib/inbox.functions";
+import {
+  listConversations,
+  sendInboxMessage,
+  searchContactsInbox,
+  listInstancesForInbox,
+  forwardMessages,
+} from "@/lib/inbox.functions";
 import { createSchedule } from "@/lib/schedules.functions";
 
 /* -------------------- Forward Modal -------------------- */
@@ -226,6 +232,150 @@ export function ScheduleMessageModal({
             disabled={!text.trim() || !when || mut.isPending}
           >
             {mut.isPending ? "Agendando…" : "Agendar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* -------------------- Forward Selected Messages Modal -------------------- */
+
+export function ForwardMessagesModal({
+  open,
+  onOpenChange,
+  messageIds,
+  defaultInstanceId,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  messageIds: string[];
+  defaultInstanceId?: string | null;
+  onDone?: () => void;
+}) {
+  const searchFn = useServerFn(searchContactsInbox);
+  const instancesFn = useServerFn(listInstancesForInbox);
+  const forwardFn = useServerFn(forwardMessages);
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [instanceId, setInstanceId] = useState<string>("");
+
+  useEffect(() => {
+    if (open) {
+      setQ("");
+      setSelected(new Set());
+      setInstanceId(defaultInstanceId ?? "");
+    }
+  }, [open, defaultInstanceId]);
+
+  const { data: instances = [] } = useQuery({
+    queryKey: ["forward-instances"],
+    queryFn: () => instancesFn({ data: undefined as any }),
+    enabled: open,
+  });
+
+  useEffect(() => {
+    if (open && !instanceId && (instances as any[]).length > 0) {
+      setInstanceId((instances as any[])[0].id);
+    }
+  }, [open, instances, instanceId]);
+
+  const { data: contacts = [], isLoading } = useQuery({
+    queryKey: ["forward-contacts", q],
+    queryFn: () => searchFn({ data: { q } }),
+    enabled: open,
+  });
+
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  const mut = useMutation({
+    mutationFn: () =>
+      forwardFn({
+        data: {
+          message_ids: messageIds,
+          contact_ids: Array.from(selected),
+          instance_id: instanceId,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Mensagens encaminhadas");
+      onOpenChange(false);
+      onDone?.();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Falha ao encaminhar mensagens"),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Encaminhar {messageIds.length} mensagem(ns)</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3">
+          {(instances as any[]).length > 1 && (
+            <div className="grid gap-1.5">
+              <Label className="text-xs">Instância de envio</Label>
+              <select
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+                value={instanceId}
+                onChange={(e) => setInstanceId(e.target.value)}
+              >
+                {(instances as any[]).map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <Input
+            placeholder="Buscar contato por nome, telefone…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <div className="max-h-64 overflow-y-auto rounded border">
+            {isLoading && (
+              <p className="p-3 text-center text-xs text-muted-foreground">Carregando…</p>
+            )}
+            {!isLoading && (contacts as any[]).length === 0 && (
+              <p className="p-3 text-center text-xs text-muted-foreground">
+                Nenhum contato encontrado.
+              </p>
+            )}
+            {(contacts as any[]).map((c) => {
+              const on = selected.has(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => toggle(c.id)}
+                  className={`flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm hover:bg-accent ${
+                    on ? "bg-accent" : ""
+                  }`}
+                >
+                  <span className="truncate">{c.name ?? c.phone}</span>
+                  <span className="ml-2 shrink-0 text-xs text-muted-foreground">{c.phone}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mut.isPending}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => mut.mutate()}
+            disabled={selected.size === 0 || !instanceId || mut.isPending}
+          >
+            {mut.isPending ? "Encaminhando…" : `Encaminhar (${selected.size})`}
           </Button>
         </DialogFooter>
       </DialogContent>
