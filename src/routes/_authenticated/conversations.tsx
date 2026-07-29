@@ -29,7 +29,6 @@ import {
   Reply,
   Forward,
   ChevronLeft,
-  Trash2,
   CheckSquare,
 } from "lucide-react";
 
@@ -72,7 +71,7 @@ import {
   TransferModal,
   NewConversationModal,
 } from "@/components/conversation-modals";
-import { ForwardModal, ScheduleMessageModal } from "@/components/chat-action-modals";
+import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
   conversationStatusCounts,
@@ -89,7 +88,6 @@ import {
   listTeamUsers,
   listQueuesForSelect,
   claimConversation,
-  deleteMessages,
 } from "@/lib/inbox.functions";
 
 
@@ -152,7 +150,6 @@ function Page() {
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
   const claimFn = useServerFn(claimConversation);
-  const deleteMsgsFn = useServerFn(deleteMessages);
 
 
   const { profile } = useAuth();
@@ -188,10 +185,9 @@ function Page() {
   const [newConvOpen, setNewConvOpen] = useState(false);
   const [forwardText, setForwardText] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const isSuperAdmin = profile?.role === "super_admin";
   const [selectMode, setSelectMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [forwardMsgsOpen, setForwardMsgsOpen] = useState(false);
 
 
   // Attachment (image/video/document/audio file) preview state
@@ -315,7 +311,7 @@ function Page() {
   useEffect(() => {
     setSelectMode(false);
     setSelectedMsgIds(new Set());
-    setConfirmDeleteOpen(false);
+    setForwardMsgsOpen(false);
   }, [selectedId]);
 
   const toggleMsgSelected = (id: string) =>
@@ -325,22 +321,6 @@ function Page() {
       else n.add(id);
       return n;
     });
-
-  const deleteMsgsMut = useMutation({
-    mutationFn: () =>
-      deleteMsgsFn({
-        data: { conversation_id: selectedId!, message_ids: Array.from(selectedMsgIds) },
-      }),
-    onSuccess: (r: any) => {
-      toast.success(`${r?.deleted ?? 0} mensagem(ns) apagada(s)`);
-      setConfirmDeleteOpen(false);
-      setSelectMode(false);
-      setSelectedMsgIds(new Set());
-      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao apagar mensagens"),
-  });
 
   const claimMut = useMutation({
     mutationFn: () => claimFn({ data: { id: selectedId! } }),
@@ -823,33 +803,32 @@ function Page() {
                       <UserPlus className="h-4 w-4" /> Pegar atendimento
                     </Button>
                   )}
-                  {isSuperAdmin &&
-                    (selectMode ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={selectedMsgIds.size === 0}
-                          onClick={() => setConfirmDeleteOpen(true)}
-                        >
-                          <Trash2 className="h-4 w-4" /> Apagar selecionadas ({selectedMsgIds.size})
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSelectMode(false);
-                            setSelectedMsgIds(new Set());
-                          }}
-                        >
-                          <X className="h-4 w-4" /> Cancelar
-                        </Button>
-                      </>
-                    ) : (
-                      <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
-                        <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                  {selectMode ? (
+                    <>
+                      <Button
+                        size="sm"
+                        disabled={selectedMsgIds.size === 0}
+                        onClick={() => setForwardMsgsOpen(true)}
+                      >
+                        <Forward className="h-4 w-4" /> Encaminhar ({selectedMsgIds.size})
                       </Button>
-                    ))}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectMode(false);
+                          setSelectedMsgIds(new Set());
+                        }}
+                      >
+                        <X className="h-4 w-4" /> Cancelar
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
+                      <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                    </Button>
+                  )}
+
                   <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
                     <ArrowRightLeft className="h-4 w-4" /> Transferir
                   </Button>
@@ -892,7 +871,7 @@ function Page() {
                         });
                       }}
                       onForward={(t) => setForwardText(t)}
-                      selectable={isSuperAdmin && selectMode}
+                      selectable={selectMode}
                       selected={selectedMsgIds.has(m.id)}
                       onToggleSelect={() => toggleMsgSelected(m.id)}
                     />
@@ -1199,33 +1178,17 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
-      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Apagar mensagens</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Tem certeza que deseja apagar {selectedMsgIds.size} mensagem(ns)? Esta ação não pode ser desfeita.
-          </p>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setConfirmDeleteOpen(false)}
-              disabled={deleteMsgsMut.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => deleteMsgsMut.mutate()}
-              disabled={deleteMsgsMut.isPending}
-            >
-              {deleteMsgsMut.isPending ? "Apagando…" : "Confirmar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      <ForwardMessagesModal
+        open={forwardMsgsOpen}
+        onOpenChange={setForwardMsgsOpen}
+        messageIds={Array.from(selectedMsgIds)}
+        defaultInstanceId={(conv as any)?.instance_id ?? null}
+        onDone={() => {
+          setSelectMode(false);
+          setSelectedMsgIds(new Set());
+          qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+        }}
+      />
       <ForwardModal
         open={!!forwardText}
         onOpenChange={(o) => { if (!o) setForwardText(null); }}
