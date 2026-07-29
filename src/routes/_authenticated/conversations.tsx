@@ -823,33 +823,32 @@ function Page() {
                       <UserPlus className="h-4 w-4" /> Pegar atendimento
                     </Button>
                   )}
-                  {isSuperAdmin &&
-                    (selectMode ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={selectedMsgIds.size === 0}
-                          onClick={() => setConfirmDeleteOpen(true)}
-                        >
-                          <Trash2 className="h-4 w-4" /> Apagar selecionadas ({selectedMsgIds.size})
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSelectMode(false);
-                            setSelectedMsgIds(new Set());
-                          }}
-                        >
-                          <X className="h-4 w-4" /> Cancelar
-                        </Button>
-                      </>
-                    ) : (
-                      <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
-                        <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                  {selectMode ? (
+                    <>
+                      <Button
+                        size="sm"
+                        disabled={selectedMsgIds.size === 0}
+                        onClick={() => setForwardMsgsOpen(true)}
+                      >
+                        <Forward className="h-4 w-4" /> Encaminhar ({selectedMsgIds.size})
                       </Button>
-                    ))}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectMode(false);
+                          setSelectedMsgIds(new Set());
+                        }}
+                      >
+                        <X className="h-4 w-4" /> Cancelar
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
+                      <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                    </Button>
+                  )}
+
                   <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
                     <ArrowRightLeft className="h-4 w-4" /> Transferir
                   </Button>
