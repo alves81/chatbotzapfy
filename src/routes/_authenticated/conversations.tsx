@@ -1295,7 +1295,28 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <AlertDialog open={deleteConvsOpen} onOpenChange={setDeleteConvsOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar conversas</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja apagar {selectedConvIds.size} conversa(s) e todo o seu histórico de
+              mensagens? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkBusy}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkBusy}
+              onClick={(e) => { e.preventDefault(); handleDeleteSelected(); }}
+            >
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ForwardModal
+
         open={!!forwardText}
         onOpenChange={(o) => { if (!o) setForwardText(null); }}
         text={forwardText ?? ""}
