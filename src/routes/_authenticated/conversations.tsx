@@ -71,9 +71,12 @@ import {
   TransferModal,
   NewConversationModal,
 } from "@/components/conversation-modals";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
+  closeConversations,
+  deleteConversations,
   conversationStatusCounts,
   getConversation,
   getMessages,
@@ -188,6 +191,52 @@ function Page() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
   const [forwardMsgsOpen, setForwardMsgsOpen] = useState(false);
+  const [convSelectMode, setConvSelectMode] = useState(false);
+  const [selectedConvIds, setSelectedConvIds] = useState<Set<string>>(new Set());
+  const [deleteConvsOpen, setDeleteConvsOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const closeConvsFn = useServerFn(closeConversations);
+  const deleteConvsFn = useServerFn(deleteConversations);
+  const isSuperAdmin = (profile as any)?.role === "super_admin";
+
+  const clearConvSelection = () => {
+    setConvSelectMode(false);
+    setSelectedConvIds(new Set());
+  };
+  const refreshLists = () => {
+    qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+  };
+  const handleCloseSelected = async () => {
+    setBulkBusy(true);
+    try {
+      const res: any = await closeConvsFn({ data: { conversation_ids: Array.from(selectedConvIds) } });
+      toast.success(`${res?.closed ?? 0} conversas fechadas`);
+      clearConvSelection();
+      refreshLists();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro ao fechar conversas");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+  const handleDeleteSelected = async () => {
+    setBulkBusy(true);
+    try {
+      const ids = Array.from(selectedConvIds);
+      const res: any = await deleteConvsFn({ data: { conversation_ids: ids } });
+      toast.success(`${res?.deleted ?? 0} conversa(s) apagada(s)`);
+      if (selectedId && ids.includes(selectedId)) setSelectedId(null);
+      setDeleteConvsOpen(false);
+      clearConvSelection();
+      refreshLists();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro ao apagar conversas");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
 
 
   // Attachment (image/video/document/audio file) preview state
@@ -672,6 +721,39 @@ function Page() {
               </Select>
             </div>
 
+            {!convSelectMode ? (
+              <Button size="sm" variant="outline" className="w-full" onClick={() => setConvSelectMode(true)}>
+                <CheckSquare className="h-4 w-4" /> Selecionar conversas
+              </Button>
+            ) : (
+              <div className="space-y-2 rounded-md border bg-muted/40 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium">{selectedConvIds.size} selecionadas</span>
+                  <Button size="sm" variant="ghost" onClick={clearConvSelection}>Cancelar</Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={selectedConvIds.size === 0 || bulkBusy}
+                    onClick={handleCloseSelected}
+                  >
+                    Fechar selecionadas
+                  </Button>
+                  {isSuperAdmin && (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={selectedConvIds.size === 0 || bulkBusy}
+                      onClick={() => setDeleteConvsOpen(true)}
+                    >
+                      Apagar selecionadas
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
           </div>
           <div className="flex-1 overflow-y-auto">
             {sortedConvs.length === 0 && (
@@ -681,19 +763,43 @@ function Page() {
               const active = c.id === selectedId;
               const name = c.contacts?.name ?? c.contacts?.phone ?? "?";
               const waiting = isWaiting(c);
+              const checked = selectedConvIds.has(c.id);
+              const toggleConv = () =>
+                setSelectedConvIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(c.id)) next.delete(c.id);
+                  else next.add(c.id);
+                  return next;
+                });
               return (
-                <button
+                <div
                   key={c.id}
-                  onClick={() => setSelectedId(c.id)}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => (convSelectMode ? toggleConv() : setSelectedId(c.id))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") (convSelectMode ? toggleConv() : setSelectedId(c.id));
+                  }}
                   className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent ${
                     active ? "bg-accent" : ""
                   } ${waiting ? "border-l-4 border-l-amber-500" : ""}`}
                 >
+                  {convSelectMode && (
+                    <input
+                      type="checkbox"
+                      className="mt-3 h-4 w-4 shrink-0"
+                      checked={checked}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={toggleConv}
+                      aria-label={`Selecionar conversa com ${name}`}
+                    />
+                  )}
                   <Avatar className="h-9 w-9">
                     <AvatarFallback className="text-xs">
                       {c.is_group ? <Users className="h-4 w-4" /> : name.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
+
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1">
@@ -720,7 +826,8 @@ function Page() {
                       )}
                     </div>
                   </div>
-                </button>
+                </div>
+
               );
             })}
 
@@ -1189,7 +1296,28 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <AlertDialog open={deleteConvsOpen} onOpenChange={setDeleteConvsOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar conversas</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja apagar {selectedConvIds.size} conversa(s) e todo o seu histórico de
+              mensagens? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkBusy}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkBusy}
+              onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDeleteSelected(); }}
+            >
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <ForwardModal
+
         open={!!forwardText}
         onOpenChange={(o) => { if (!o) setForwardText(null); }}
         text={forwardText ?? ""}
