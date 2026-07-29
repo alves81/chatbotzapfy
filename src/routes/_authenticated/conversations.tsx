@@ -36,6 +36,7 @@ import {
 
 
 import { AppShell } from "@/components/app-shell";
+import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1375,4 +1376,16 @@ function MessageBubble({
       )}
     </div>
   );
+}
+
+function CollapseSidebarOnChat({ active }: { active: boolean }) {
+  const { setOpen, setOpenMobile } = useSidebar();
+  useEffect(() => {
+    if (!active) return;
+    if (typeof window === "undefined") return;
+    if (window.innerWidth >= 1024) return;
+    setOpenMobile(false);
+    setOpen(false);
+  }, [active, setOpen, setOpenMobile]);
+  return null;
 }
