@@ -631,7 +631,9 @@ function Page() {
 
   return (
     <AppShell title="Atendimento">
+      <CollapseSidebarOnChat active={!!selectedId} />
       <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)_280px]">
+
         {/* LEFT — list */}
         <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "hidden md:flex" : "flex"}`}>
 
