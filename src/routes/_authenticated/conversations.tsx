@@ -423,6 +423,37 @@ function Page() {
     return arr;
   }, [convs, sort]);
 
+  // Bulk selection helpers (stable across refetches, filters and pagination)
+  const visibleIds = useMemo(() => sortedConvs.map((c) => c.id), [sortedConvs]);
+  const visibleSelectedCount = useMemo(
+    () => visibleIds.filter((id) => selectedConvIds.has(id)).length,
+    [visibleIds, selectedConvIds],
+  );
+  const hiddenSelectedCount = selectedConvIds.size - visibleSelectedCount;
+  const allVisibleSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (selectAllRef.current)
+      selectAllRef.current.indeterminate = visibleSelectedCount > 0 && !allVisibleSelected;
+  }, [visibleSelectedCount, allVisibleSelected]);
+  const toggleSelectAllVisible = () =>
+    setSelectedConvIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
+      else visibleIds.forEach((id) => next.add(id));
+      return next;
+    });
+  useEffect(() => {
+    if (!convSelectMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !bulkBusy) clearConvSelection();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [convSelectMode, bulkBusy]);
+
+
+
   const WAITING_MS = 15 * 60 * 1000;
   const isWaiting = (c: ConvRow) => {
     if (c.status !== "open") return false;
