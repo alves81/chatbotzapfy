@@ -944,50 +944,48 @@ function Page() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b p-3 lg:flex">
-                <div className="flex min-w-0 items-center gap-2 lg:flex-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="shrink-0 md:hidden"
-                    aria-label="Voltar para a lista"
-                    onClick={() => setSelectedId(null)}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
+              <div className="flex items-center gap-2 border-b p-3">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="shrink-0 md:hidden"
+                  aria-label="Voltar para a lista"
+                  onClick={() => setSelectedId(null)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 
-                      {(conv as any)?.is_group && (
-                        <Badge variant="secondary" className="h-4 shrink-0 gap-1 text-[10px]">
-                          <Users className="h-3 w-3" /> Grupo
-                        </Badge>
-                      )}
-                      <span className="truncate">
-                        {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
-                      </span>
-                    </p>
-                    <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
-                      <span className="truncate">
-                        {(conv as any)?.is_group
-                          ? ((conv as any)?.remote_jid ?? "")
-                          : (conv as any)?.contacts?.phone}
-                      </span>
-                      <span className="shrink-0">·</span>
-                      <Badge
-                        variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
-                        className="h-4 shrink-0 gap-1 text-[10px]"
-                        title={(conv as any)?.instances?.status === "connected" ? "Instância conectada" : "Instância desconectada — novas mensagens podem não chegar aqui"}
-                      >
-                        <Smartphone className="h-3 w-3" />
-                        <span className="truncate">{(conv as any)?.instances?.name}</span>
-                        {(conv as any)?.instances?.status !== "connected" && " (offline)"}
+                    {(conv as any)?.is_group && (
+                      <Badge variant="secondary" className="h-4 shrink-0 gap-1 text-[10px]">
+                        <Users className="h-3 w-3" /> Grupo
                       </Badge>
-                    </p>
-                  </div>
+                    )}
+                    <span className="truncate">
+                      {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                    </span>
+                  </p>
+                  <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    <span className="truncate">
+                      {(conv as any)?.is_group
+                        ? ((conv as any)?.remote_jid ?? "")
+                        : (conv as any)?.contacts?.phone}
+                    </span>
+                    <span className="shrink-0">·</span>
+                    <Badge
+                      variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
+                      className="h-4 shrink-0 gap-1 text-[10px]"
+                      title={(conv as any)?.instances?.status === "connected" ? "Instância conectada" : "Instância desconectada — novas mensagens podem não chegar aqui"}
+                    >
+                      <Smartphone className="h-3 w-3" />
+                      <span className="truncate">{(conv as any)?.instances?.name}</span>
+                      {(conv as any)?.instances?.status !== "connected" && " (offline)"}
+                    </Badge>
+                  </p>
                 </div>
 
-                <div className="flex shrink-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <div className="flex min-w-0 shrink-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[55%] lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
