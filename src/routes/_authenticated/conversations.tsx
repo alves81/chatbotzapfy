@@ -840,7 +840,12 @@ function Page() {
 
 
           </div>
-          <div className="flex-1 overflow-y-auto">
+          <div
+            className="flex-1 overflow-y-auto"
+            role={convSelectMode ? "listbox" : undefined}
+            aria-multiselectable={convSelectMode ? true : undefined}
+            aria-label={convSelectMode ? "Conversas (modo de seleção)" : undefined}
+          >
             {sortedConvs.length === 0 && (
               <p className="p-6 text-center text-sm text-muted-foreground">Nenhuma conversa.</p>
             )}
@@ -859,19 +864,27 @@ function Page() {
               return (
                 <div
                   key={c.id}
-                  role="button"
+                  role={convSelectMode ? "option" : "button"}
                   tabIndex={0}
+                  aria-selected={convSelectMode ? checked : undefined}
+                  aria-label={
+                    convSelectMode ? `Selecionar conversa com ${name}` : `Abrir conversa com ${name}`
+                  }
                   onClick={() => (convSelectMode ? toggleConv() : setSelectedId(c.id))}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") (convSelectMode ? toggleConv() : setSelectedId(c.id));
+                    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
+                      e.preventDefault();
+                      convSelectMode ? toggleConv() : setSelectedId(c.id);
+                    }
                   }}
-                  className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent ${
+                  className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
                     active ? "bg-accent" : ""
                   } ${waiting ? "border-l-4 border-l-amber-500" : ""}`}
                 >
                   {convSelectMode && (
                     <input
                       type="checkbox"
+                      tabIndex={-1}
                       className="mt-3 h-4 w-4 shrink-0"
                       checked={checked}
                       onClick={(e) => e.stopPropagation()}
@@ -879,6 +892,7 @@ function Page() {
                       aria-label={`Selecionar conversa com ${name}`}
                     />
                   )}
+
                   <Avatar className="h-9 w-9">
                     <AvatarFallback className="text-xs">
                       {c.is_group ? <Users className="h-4 w-4" /> : name.charAt(0).toUpperCase()}
