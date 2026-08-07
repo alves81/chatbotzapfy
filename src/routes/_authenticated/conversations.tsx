@@ -954,7 +954,7 @@ function Page() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-auto">
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 
                     {(conv as any)?.is_group && (
@@ -985,7 +985,7 @@ function Page() {
                   </p>
                 </div>
 
-                <div className="flex min-w-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[55%] lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <div className="min-w-0 flex-initial gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[55%] lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
