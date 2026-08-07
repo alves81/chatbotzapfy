@@ -1027,25 +1027,38 @@ function Page() {
                     <>
                       <Button
                         size="sm"
+                        className="px-2 sm:px-3"
+                        aria-label={`Encaminhar ${selectedMsgIds.size}`}
+                        title="Encaminhar"
                         disabled={selectedMsgIds.size === 0}
                         onClick={() => setForwardMsgsOpen(true)}
                       >
-                        <Forward className="h-4 w-4" /> Encaminhar ({selectedMsgIds.size})
+                        <Forward className="h-4 w-4" /> <span className="hidden sm:inline">Encaminhar ({selectedMsgIds.size})</span>
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
+                        className="px-2 sm:px-3"
+                        aria-label="Cancelar"
+                        title="Cancelar"
                         onClick={() => {
                           setSelectMode(false);
                           setSelectedMsgIds(new Set());
                         }}
                       >
-                        <X className="h-4 w-4" /> Cancelar
+                        <X className="h-4 w-4" /> <span className="hidden sm:inline">Cancelar</span>
                       </Button>
                     </>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
-                      <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="px-2 sm:px-3"
+                      aria-label="Selecionar mensagens"
+                      title="Selecionar mensagens"
+                      onClick={() => setSelectMode(true)}
+                    >
+                      <CheckSquare className="h-4 w-4" /> <span className="hidden sm:inline">Selecionar mensagens</span>
                     </Button>
                   )}
 
