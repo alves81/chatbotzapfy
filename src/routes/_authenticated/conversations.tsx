@@ -1395,7 +1395,7 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
-      <AlertDialog open={deleteConvsOpen} onOpenChange={setDeleteConvsOpen}>
+      <AlertDialog open={deleteConvsOpen} onOpenChange={(o) => { if (!bulkBusy) setDeleteConvsOpen(o); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Apagar conversas</AlertDialogTitle>
