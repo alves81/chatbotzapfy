@@ -991,14 +991,21 @@ function Page() {
                     const hasName =
                       !!c?.name && String(c.name).trim() !== "" && String(c.name).trim() !== String(c.phone);
                     return (
-                      <Button size="sm" variant="outline" onClick={() => setContactModalOpen(true)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="px-2 sm:px-3"
+                        aria-label={hasName ? "Editar contato" : "Salvar contato"}
+                        title={hasName ? "Editar contato" : "Salvar contato"}
+                        onClick={() => setContactModalOpen(true)}
+                      >
                         {hasName ? (
                           <>
-                            <UserCog className="h-4 w-4" /> Editar contato
+                            <UserCog className="h-4 w-4" /> <span className="hidden sm:inline">Editar contato</span>
                           </>
                         ) : (
                           <>
-                            <UserPlus className="h-4 w-4" /> Salvar contato
+                            <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Salvar contato</span>
                           </>
                         )}
                       </Button>
