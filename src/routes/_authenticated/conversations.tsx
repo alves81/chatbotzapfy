@@ -194,7 +194,8 @@ function Page() {
   const [convSelectMode, setConvSelectMode] = useState(false);
   const [selectedConvIds, setSelectedConvIds] = useState<Set<string>>(new Set());
   const [deleteConvsOpen, setDeleteConvsOpen] = useState(false);
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkAction, setBulkAction] = useState<null | "close" | "delete">(null);
+  const bulkBusy = bulkAction !== null;
   const closeConvsFn = useServerFn(closeConversations);
   const deleteConvsFn = useServerFn(deleteConversations);
   const isSuperAdmin = (profile as any)?.role === "super_admin";
@@ -207,21 +208,34 @@ function Page() {
     qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     qc.invalidateQueries({ queryKey: ["inbox-counts"] });
   };
+  const friendlyBulkError = (e: any, fallback: string) => {
+    const msg = String(e?.message ?? "");
+    if (/sem permiss|permission denied|unauthorized|forbidden|403|401/i.test(msg))
+      return "Você não tem permissão para apagar conversas. Apenas o super admin pode fazer isso.";
+    return msg || fallback;
+  };
   const handleCloseSelected = async () => {
-    setBulkBusy(true);
+    if (bulkBusy || selectedConvIds.size === 0) return;
+    setBulkAction("close");
     try {
       const res: any = await closeConvsFn({ data: { conversation_ids: Array.from(selectedConvIds) } });
       toast.success(`${res?.closed ?? 0} conversas fechadas`);
       clearConvSelection();
       refreshLists();
     } catch (e: any) {
-      toast.error(e?.message ?? "Erro ao fechar conversas");
+      toast.error(friendlyBulkError(e, "Erro ao fechar conversas"));
     } finally {
-      setBulkBusy(false);
+      setBulkAction(null);
     }
   };
   const handleDeleteSelected = async () => {
-    setBulkBusy(true);
+    if (bulkBusy || selectedConvIds.size === 0) return;
+    if (!isSuperAdmin) {
+      toast.error("Você não tem permissão para apagar conversas. Apenas o super admin pode fazer isso.");
+      setDeleteConvsOpen(false);
+      return;
+    }
+    setBulkAction("delete");
     try {
       const ids = Array.from(selectedConvIds);
       const res: any = await deleteConvsFn({ data: { conversation_ids: ids } });
@@ -231,11 +245,12 @@ function Page() {
       clearConvSelection();
       refreshLists();
     } catch (e: any) {
-      toast.error(e?.message ?? "Erro ao apagar conversas");
+      toast.error(friendlyBulkError(e, "Erro ao apagar conversas"));
     } finally {
-      setBulkBusy(false);
+      setBulkAction(null);
     }
   };
+
 
 
 
