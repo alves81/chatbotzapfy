@@ -1062,20 +1062,48 @@ function Page() {
                     </Button>
                   )}
 
-                  <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
-                    <ArrowRightLeft className="h-4 w-4" /> Transferir
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="px-2 sm:px-3"
+                    aria-label="Transferir"
+                    title="Transferir"
+                    onClick={() => setTransferModalOpen(true)}
+                  >
+                    <ArrowRightLeft className="h-4 w-4" /> <span className="hidden sm:inline">Transferir</span>
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => setScheduleOpen(true)}>
-                    <CalendarClock className="h-4 w-4" /> Agendar
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="px-2 sm:px-3"
+                    aria-label="Agendar"
+                    title="Agendar"
+                    onClick={() => setScheduleOpen(true)}
+                  >
+                    <CalendarClock className="h-4 w-4" /> <span className="hidden sm:inline">Agendar</span>
                   </Button>
 
                   {(conv as any)?.status !== "closed" ? (
-                    <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")}>
-                      <CheckCircle2 className="h-4 w-4" /> Fechar
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="px-2 sm:px-3"
+                      aria-label="Fechar conversa"
+                      title="Fechar conversa"
+                      onClick={() => statusMut.mutate("closed")}
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> <span className="hidden sm:inline">Fechar</span>
                     </Button>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => statusMut.mutate("open")}>
-                      <Clock4 className="h-4 w-4" /> Reabrir
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="px-2 sm:px-3"
+                      aria-label="Reabrir conversa"
+                      title="Reabrir conversa"
+                      onClick={() => statusMut.mutate("open")}
+                    >
+                      <Clock4 className="h-4 w-4" /> <span className="hidden sm:inline">Reabrir</span>
                     </Button>
                   )}
                 </div>
