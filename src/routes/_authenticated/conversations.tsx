@@ -954,11 +954,11 @@ function Page() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-auto">
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 
                     {(conv as any)?.is_group && (
-                      <Badge variant="secondary" className="h-4 gap-1 text-[10px]">
+                      <Badge variant="secondary" className="h-4 shrink-0 gap-1 text-[10px]">
                         <Users className="h-3 w-3" /> Grupo
                       </Badge>
                     )}
@@ -966,89 +966,144 @@ function Page() {
                       {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
                     </span>
                   </p>
-                  <p className="flex flex-wrap items-center gap-1.5 truncate text-xs text-muted-foreground">
+                  <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
                     <span className="truncate">
                       {(conv as any)?.is_group
                         ? ((conv as any)?.remote_jid ?? "")
                         : (conv as any)?.contacts?.phone}
                     </span>
-                    <span>·</span>
+                    <span className="shrink-0">·</span>
                     <Badge
                       variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
-                      className="h-4 gap-1 text-[10px]"
+                      className="h-4 shrink-0 gap-1 text-[10px]"
                       title={(conv as any)?.instances?.status === "connected" ? "Instância conectada" : "Instância desconectada — novas mensagens podem não chegar aqui"}
                     >
                       <Smartphone className="h-3 w-3" />
-                      {(conv as any)?.instances?.name}
+                      <span className="truncate">{(conv as any)?.instances?.name}</span>
                       {(conv as any)?.instances?.status !== "connected" && " (offline)"}
                     </Badge>
                   </p>
                 </div>
 
-                <div className="flex max-w-[55%] shrink-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <div className="flex flex-initial min-w-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[55%] lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
                       !!c?.name && String(c.name).trim() !== "" && String(c.name).trim() !== String(c.phone);
                     return (
-                      <Button size="sm" variant="outline" onClick={() => setContactModalOpen(true)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="px-2 sm:px-3"
+                        aria-label={hasName ? "Editar contato" : "Salvar contato"}
+                        title={hasName ? "Editar contato" : "Salvar contato"}
+                        onClick={() => setContactModalOpen(true)}
+                      >
                         {hasName ? (
                           <>
-                            <UserCog className="h-4 w-4" /> Editar contato
+                            <UserCog className="h-4 w-4" /> <span className="hidden sm:inline">Editar contato</span>
                           </>
                         ) : (
                           <>
-                            <UserPlus className="h-4 w-4" /> Salvar contato
+                            <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Salvar contato</span>
                           </>
                         )}
                       </Button>
                     );
                   })()}
                   {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
-                    <Button size="sm" onClick={() => claimMut.mutate()} disabled={claimMut.isPending}>
-                      <UserPlus className="h-4 w-4" /> Pegar atendimento
+                    <Button
+                      size="sm"
+                      className="px-2 sm:px-3"
+                      aria-label="Pegar atendimento"
+                      title="Pegar atendimento"
+                      onClick={() => claimMut.mutate()}
+                      disabled={claimMut.isPending}
+                    >
+                      <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Pegar atendimento</span>
                     </Button>
                   )}
                   {selectMode ? (
                     <>
                       <Button
                         size="sm"
+                        className="px-2 sm:px-3"
+                        aria-label={`Encaminhar ${selectedMsgIds.size}`}
+                        title="Encaminhar"
                         disabled={selectedMsgIds.size === 0}
                         onClick={() => setForwardMsgsOpen(true)}
                       >
-                        <Forward className="h-4 w-4" /> Encaminhar ({selectedMsgIds.size})
+                        <Forward className="h-4 w-4" /> <span className="hidden sm:inline">Encaminhar ({selectedMsgIds.size})</span>
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
+                        className="px-2 sm:px-3"
+                        aria-label="Cancelar"
+                        title="Cancelar"
                         onClick={() => {
                           setSelectMode(false);
                           setSelectedMsgIds(new Set());
                         }}
                       >
-                        <X className="h-4 w-4" /> Cancelar
+                        <X className="h-4 w-4" /> <span className="hidden sm:inline">Cancelar</span>
                       </Button>
                     </>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => setSelectMode(true)}>
-                      <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="px-2 sm:px-3"
+                      aria-label="Selecionar mensagens"
+                      title="Selecionar mensagens"
+                      onClick={() => setSelectMode(true)}
+                    >
+                      <CheckSquare className="h-4 w-4" /> <span className="hidden sm:inline">Selecionar mensagens</span>
                     </Button>
                   )}
 
-                  <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)}>
-                    <ArrowRightLeft className="h-4 w-4" /> Transferir
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="px-2 sm:px-3"
+                    aria-label="Transferir"
+                    title="Transferir"
+                    onClick={() => setTransferModalOpen(true)}
+                  >
+                    <ArrowRightLeft className="h-4 w-4" /> <span className="hidden sm:inline">Transferir</span>
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => setScheduleOpen(true)}>
-                    <CalendarClock className="h-4 w-4" /> Agendar
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="px-2 sm:px-3"
+                    aria-label="Agendar"
+                    title="Agendar"
+                    onClick={() => setScheduleOpen(true)}
+                  >
+                    <CalendarClock className="h-4 w-4" /> <span className="hidden sm:inline">Agendar</span>
                   </Button>
 
                   {(conv as any)?.status !== "closed" ? (
-                    <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")}>
-                      <CheckCircle2 className="h-4 w-4" /> Fechar
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="px-2 sm:px-3"
+                      aria-label="Fechar conversa"
+                      title="Fechar conversa"
+                      onClick={() => statusMut.mutate("closed")}
+                    >
+                      <CheckCircle2 className="h-4 w-4" /> <span className="hidden sm:inline">Fechar</span>
                     </Button>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => statusMut.mutate("open")}>
-                      <Clock4 className="h-4 w-4" /> Reabrir
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="px-2 sm:px-3"
+                      aria-label="Reabrir conversa"
+                      title="Reabrir conversa"
+                      onClick={() => statusMut.mutate("open")}
+                    >
+                      <Clock4 className="h-4 w-4" /> <span className="hidden sm:inline">Reabrir</span>
                     </Button>
                   )}
                 </div>
