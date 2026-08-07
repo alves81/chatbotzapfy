@@ -1012,8 +1012,15 @@ function Page() {
                     );
                   })()}
                   {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
-                    <Button size="sm" onClick={() => claimMut.mutate()} disabled={claimMut.isPending}>
-                      <UserPlus className="h-4 w-4" /> Pegar atendimento
+                    <Button
+                      size="sm"
+                      className="px-2 sm:px-3"
+                      aria-label="Pegar atendimento"
+                      title="Pegar atendimento"
+                      onClick={() => claimMut.mutate()}
+                      disabled={claimMut.isPending}
+                    >
+                      <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Pegar atendimento</span>
                     </Button>
                   )}
                   {selectMode ? (
