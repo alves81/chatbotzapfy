@@ -737,23 +737,58 @@ function Page() {
             </div>
 
             {!convSelectMode ? (
-              <Button size="sm" variant="outline" className="w-full" onClick={() => setConvSelectMode(true)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={() => setConvSelectMode(true)}
+                aria-pressed={false}
+              >
                 <CheckSquare className="h-4 w-4" /> Selecionar conversas
               </Button>
             ) : (
-              <div className="space-y-2 rounded-md border bg-muted/40 p-2">
+              <div
+                className="space-y-2 rounded-md border bg-muted/40 p-2"
+                role="toolbar"
+                aria-label="Ações em massa de conversas"
+                aria-busy={bulkBusy}
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">{selectedConvIds.size} selecionadas</span>
-                  <Button size="sm" variant="ghost" onClick={clearConvSelection}>Cancelar</Button>
+                  <span className="text-xs font-medium" aria-live="polite">
+                    {selectedConvIds.size} selecionadas
+                    {hiddenSelectedCount > 0 ? ` (${hiddenSelectedCount} fora do filtro)` : ""}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={clearConvSelection}
+                    disabled={bulkBusy}
+                    aria-label="Cancelar seleção de conversas"
+                  >
+                    Cancelar
+                  </Button>
                 </div>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    ref={selectAllRef}
+                    checked={allVisibleSelected}
+                    disabled={bulkBusy || sortedConvs.length === 0}
+                    onChange={toggleSelectAllVisible}
+                  />
+                  Selecionar todas visíveis ({sortedConvs.length})
+                </label>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
                     disabled={selectedConvIds.size === 0 || bulkBusy}
                     onClick={handleCloseSelected}
+                    aria-label={`Fechar ${selectedConvIds.size} conversas selecionadas`}
                   >
-                    Fechar selecionadas
+                    {bulkAction === "close" && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {bulkAction === "close" ? "Fechando..." : "Fechar selecionadas"}
                   </Button>
                   {isSuperAdmin && (
                     <Button
@@ -761,13 +796,16 @@ function Page() {
                       variant="destructive"
                       disabled={selectedConvIds.size === 0 || bulkBusy}
                       onClick={() => setDeleteConvsOpen(true)}
+                      aria-label={`Apagar ${selectedConvIds.size} conversas selecionadas`}
                     >
-                      Apagar selecionadas
+                      {bulkAction === "delete" && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {bulkAction === "delete" ? "Apagando..." : "Apagar selecionadas"}
                     </Button>
                   )}
                 </div>
               </div>
             )}
+
 
           </div>
           <div className="flex-1 overflow-y-auto">
