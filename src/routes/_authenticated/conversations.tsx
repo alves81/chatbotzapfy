@@ -1408,9 +1408,11 @@ function Page() {
             <AlertDialogCancel disabled={bulkBusy}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               disabled={bulkBusy}
+              aria-busy={bulkAction === "delete"}
               onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDeleteSelected(); }}
             >
-              Confirmar
+              {bulkAction === "delete" && <Loader2 className="h-4 w-4 animate-spin" />}
+              {bulkAction === "delete" ? "Apagando..." : "Confirmar"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
