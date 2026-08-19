@@ -1084,6 +1084,41 @@ function Page() {
                 </div>
 
               </div>
+              {selectMode && (
+                <div
+                  className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2"
+                  role="toolbar"
+                  aria-label="Ações de seleção de mensagens"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium" aria-live="polite">
+                    {selectedMsgIds.size} mensagem{selectedMsgIds.size === 1 ? "" : "s"} selecionada
+                    {selectedMsgIds.size === 1 ? "" : "s"}
+                  </span>
+                  <Button
+                    size="sm"
+                    className="shrink-0"
+                    aria-label={`Encaminhar ${selectedMsgIds.size} mensagens`}
+                    title="Encaminhar mensagens selecionadas"
+                    disabled={selectedMsgIds.size === 0}
+                    onClick={() => setForwardMsgsOpen(true)}
+                  >
+                    <Forward className="h-4 w-4" /> Encaminhar ({selectedMsgIds.size})
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0"
+                    aria-label="Cancelar seleção de mensagens"
+                    title="Cancelar seleção"
+                    onClick={() => {
+                      setSelectMode(false);
+                      setSelectedMsgIds(new Set());
+                    }}
+                  >
+                    <X className="h-4 w-4" /> Cancelar
+                  </Button>
+                </div>
+              )}
               <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any, i: number) => {
                   const prev = messages[i - 1] as any | undefined;
