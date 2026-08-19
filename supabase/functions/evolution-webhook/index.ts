@@ -338,7 +338,11 @@ async function handleMessagesUpsert(instance: any, data: any) {
     // The real group subject only ever comes from groupMetadata.subject.
     // msg.pushName in group messages is the PARTICIPANT's name, never the group name,
     // so we must not use it as a fallback for the contact/conversation title.
-    const groupName: string | null = (msg?.groupMetadata?.subject ?? data?.groupMetadata?.subject ?? null) as string | null;
+    let groupName: string | null = (msg?.groupMetadata?.subject ?? data?.groupMetadata?.subject ?? null) as string | null;
+    if (isGroup && !groupName) {
+      // Ask Evolution for the real group subject instead of falling back to a participant name.
+      groupName = await fetchGroupSubject(instance, remoteJid);
+    }
     const groupFallback = isGroup ? `Grupo ${remoteJid.split("@")[0].slice(-6)}` : null;
 
     const contactId = await ensureContact(
