@@ -242,19 +242,27 @@ async function ensureContact(
   return created.id as string;
 }
 
+async function findConversation(company_id: string, instance_id: string, contact_id: string) {
+  // NOTE: never use maybeSingle() here — if duplicates ever exist it errors out
+  // and the caller would create yet another conversation.
+  const { data } = await supabase
+    .from("conversations")
+    .select("id, is_group, remote_jid")
+    .eq("company_id", company_id)
+    .eq("instance_id", instance_id)
+    .eq("contact_id", contact_id)
+    .order("created_at", { ascending: true })
+    .limit(1);
+  return data?.[0] ?? null;
+}
+
 async function ensureConversation(
   company_id: string,
   instance_id: string,
   contact_id: string,
   opts?: { is_group?: boolean; remote_jid?: string | null },
 ) {
-  const { data: existing } = await supabase
-    .from("conversations")
-    .select("id, is_group, remote_jid")
-    .eq("company_id", company_id)
-    .eq("instance_id", instance_id)
-    .eq("contact_id", contact_id)
-    .maybeSingle();
+  const existing = await findConversation(company_id, instance_id, contact_id);
   if (existing) {
     // Backfill is_group/remote_jid if they are missing but now known.
     const patch: Record<string, unknown> = {};
@@ -282,11 +290,34 @@ async function ensureConversation(
     .select("id")
     .single();
   if (error) {
+    // Unique index violation → a concurrent webhook created it first.
+    const again = await findConversation(company_id, instance_id, contact_id);
+    if (again) return again.id as string;
     console.error("ensureConversation insert failed:", error.message);
     return null;
   }
   return created.id as string;
 }
+
+async function fetchGroupSubject(instance: any, groupJid: string): Promise<string | null> {
+  try {
+    const global = await getGlobalEvolution();
+    const url = instance.evolution_url ?? global?.url;
+    const apikey = instance.evolution_apikey ?? global?.apikey;
+    if (!url || !apikey) return null;
+    const res = await fetch(
+      `${String(url).replace(/\/$/, "")}/group/findGroupInfos/${encodeURIComponent(instance.instance_name)}?groupJid=${encodeURIComponent(groupJid)}`,
+      { headers: { apikey } },
+    );
+    if (!res.ok) return null;
+    const body: any = await res.json().catch(() => null);
+    const subject = body?.subject ?? body?.data?.subject ?? null;
+    return subject ? String(subject) : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 
 
 async function handleMessagesUpsert(instance: any, data: any) {
