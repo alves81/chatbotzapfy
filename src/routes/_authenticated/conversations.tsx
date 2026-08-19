@@ -1023,33 +1023,7 @@ function Page() {
                       <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Pegar atendimento</span>
                     </Button>
                   )}
-                  {selectMode ? (
-                    <>
-                      <Button
-                        size="sm"
-                        className="px-2 sm:px-3"
-                        aria-label={`Encaminhar ${selectedMsgIds.size}`}
-                        title="Encaminhar"
-                        disabled={selectedMsgIds.size === 0}
-                        onClick={() => setForwardMsgsOpen(true)}
-                      >
-                        <Forward className="h-4 w-4" /> <span className="hidden sm:inline">Encaminhar ({selectedMsgIds.size})</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="px-2 sm:px-3"
-                        aria-label="Cancelar"
-                        title="Cancelar"
-                        onClick={() => {
-                          setSelectMode(false);
-                          setSelectedMsgIds(new Set());
-                        }}
-                      >
-                        <X className="h-4 w-4" /> <span className="hidden sm:inline">Cancelar</span>
-                      </Button>
-                    </>
-                  ) : (
+                  {!selectMode && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -1061,6 +1035,7 @@ function Page() {
                       <CheckSquare className="h-4 w-4" /> <span className="hidden sm:inline">Selecionar mensagens</span>
                     </Button>
                   )}
+
 
                   <Button
                     size="sm"
