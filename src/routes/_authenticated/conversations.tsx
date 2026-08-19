@@ -985,7 +985,7 @@ function Page() {
                   </p>
                 </div>
 
-                <div className="flex flex-initial min-w-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[55%] lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[60%] sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0 lg:max-w-[70%]">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
