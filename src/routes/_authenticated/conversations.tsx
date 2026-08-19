@@ -985,7 +985,7 @@ function Page() {
                   </p>
                 </div>
 
-                <div className="flex flex-initial min-w-0 gap-1 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[55%] lg:max-w-none lg:flex-wrap lg:overflow-visible lg:pb-0">
+                <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[60%] sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0 lg:max-w-[70%]">
                   {(() => {
                     const c = (conv as any)?.contacts;
                     const hasName =
@@ -1023,33 +1023,7 @@ function Page() {
                       <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Pegar atendimento</span>
                     </Button>
                   )}
-                  {selectMode ? (
-                    <>
-                      <Button
-                        size="sm"
-                        className="px-2 sm:px-3"
-                        aria-label={`Encaminhar ${selectedMsgIds.size}`}
-                        title="Encaminhar"
-                        disabled={selectedMsgIds.size === 0}
-                        onClick={() => setForwardMsgsOpen(true)}
-                      >
-                        <Forward className="h-4 w-4" /> <span className="hidden sm:inline">Encaminhar ({selectedMsgIds.size})</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="px-2 sm:px-3"
-                        aria-label="Cancelar"
-                        title="Cancelar"
-                        onClick={() => {
-                          setSelectMode(false);
-                          setSelectedMsgIds(new Set());
-                        }}
-                      >
-                        <X className="h-4 w-4" /> <span className="hidden sm:inline">Cancelar</span>
-                      </Button>
-                    </>
-                  ) : (
+                  {!selectMode && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -1061,6 +1035,7 @@ function Page() {
                       <CheckSquare className="h-4 w-4" /> <span className="hidden sm:inline">Selecionar mensagens</span>
                     </Button>
                   )}
+
 
                   <Button
                     size="sm"
@@ -1109,6 +1084,41 @@ function Page() {
                 </div>
 
               </div>
+              {selectMode && (
+                <div
+                  className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2"
+                  role="toolbar"
+                  aria-label="Ações de seleção de mensagens"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium" aria-live="polite">
+                    {selectedMsgIds.size} mensagem{selectedMsgIds.size === 1 ? "" : "s"} selecionada
+                    {selectedMsgIds.size === 1 ? "" : "s"}
+                  </span>
+                  <Button
+                    size="sm"
+                    className="shrink-0"
+                    aria-label={`Encaminhar ${selectedMsgIds.size} mensagens`}
+                    title="Encaminhar mensagens selecionadas"
+                    disabled={selectedMsgIds.size === 0}
+                    onClick={() => setForwardMsgsOpen(true)}
+                  >
+                    <Forward className="h-4 w-4" /> Encaminhar ({selectedMsgIds.size})
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0"
+                    aria-label="Cancelar seleção de mensagens"
+                    title="Cancelar seleção"
+                    onClick={() => {
+                      setSelectMode(false);
+                      setSelectedMsgIds(new Set());
+                    }}
+                  >
+                    <X className="h-4 w-4" /> Cancelar
+                  </Button>
+                </div>
+              )}
               <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
                 {messages.map((m: any, i: number) => {
                   const prev = messages[i - 1] as any | undefined;
