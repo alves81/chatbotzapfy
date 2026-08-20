@@ -1486,7 +1486,48 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <Dialog open={!!renameTarget} onOpenChange={(o) => { if (!o && !renameBusy) setRenameTarget(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Renomear conversa</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder="Nome do grupo ou contato"
+            aria-label="Novo nome"
+            maxLength={120}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={renameBusy || !renameValue.trim()}
+              onClick={async () => {
+                if (!renameTarget) return;
+                setRenameBusy(true);
+                try {
+                  await renameFn({ data: { conversation_id: renameTarget.id, name: renameValue.trim() } });
+                  toast.success("Nome atualizado");
+                  setRenameTarget(null);
+                  qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+                  qc.invalidateQueries({ queryKey: ["inbox-conv"] });
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Erro ao renomear");
+                } finally {
+                  setRenameBusy(false);
+                }
+              }}
+            >
+              {renameBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={deleteConvsOpen} onOpenChange={(o) => { if (!bulkBusy) setDeleteConvsOpen(o); }}>
+
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Apagar conversas</AlertDialogTitle>
