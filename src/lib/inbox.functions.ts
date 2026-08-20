@@ -638,50 +638,21 @@ export const startNewConversation = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: existingConvs } = await context.supabase
+    const { ensureConversation } = await import("@/lib/conversation-dedupe");
+    const { id: conversationId } = await ensureConversation(
+      context.supabase,
+      {
+        company_id: profile.company_id,
+        contact_id: contactId,
+        instance_id: data.instance_id,
+      },
+      { status: "open", assigned_user_id: String(context.userId) },
+    );
+    await context.supabase
       .from("conversations")
-      .select("id")
-      .eq("company_id", profile.company_id)
-      .eq("contact_id", contactId)
-      .eq("instance_id", data.instance_id)
-      .order("created_at", { ascending: true })
-      .limit(1);
-    const existingConv = existingConvs?.[0] ?? null;
-    let conversationId: string;
-    if (existingConv) {
-      conversationId = (existingConv as any).id;
-      await context.supabase
-        .from("conversations")
-        .update({ status: "open", assigned_user_id: String(context.userId) })
-        .eq("id", conversationId);
-    } else {
-      const { data: convIns, error: cErr } = await context.supabase
-        .from("conversations")
-        .insert({
-          company_id: profile.company_id,
-          contact_id: contactId,
-          instance_id: data.instance_id,
-          status: "open",
-          assigned_user_id: String(context.userId),
-        })
-        .select("id")
-        .single();
-      if (cErr) {
-        // Unique index (company, instance, contact) → another request won the race.
-        const { data: again } = await context.supabase
-          .from("conversations")
-          .select("id")
-          .eq("company_id", profile.company_id)
-          .eq("contact_id", contactId)
-          .eq("instance_id", data.instance_id)
-          .order("created_at", { ascending: true })
-          .limit(1);
-        if (!again?.[0]) throw new Error(cErr.message);
-        conversationId = (again[0] as any).id;
-      } else {
-        conversationId = convIns.id;
-      }
-    }
+      .update({ status: "open", assigned_user_id: String(context.userId) })
+      .eq("id", conversationId);
+
 
 
     const number = toWaNumber(storedPhone);
