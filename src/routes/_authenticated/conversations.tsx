@@ -78,6 +78,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
+  renameConversation,
+
   closeConversations,
   deleteConversations,
   conversationStatusCounts,
