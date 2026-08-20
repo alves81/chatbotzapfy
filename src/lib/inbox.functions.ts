@@ -638,50 +638,21 @@ export const startNewConversation = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: existingConvs } = await context.supabase
+    const { ensureConversation } = await import("@/lib/conversation-dedupe");
+    const { id: conversationId } = await ensureConversation(
+      context.supabase,
+      {
+        company_id: profile.company_id,
+        contact_id: contactId,
+        instance_id: data.instance_id,
+      },
+      { status: "open", assigned_user_id: String(context.userId) },
+    );
+    await context.supabase
       .from("conversations")
-      .select("id")
-      .eq("company_id", profile.company_id)
-      .eq("contact_id", contactId)
-      .eq("instance_id", data.instance_id)
-      .order("created_at", { ascending: true })
-      .limit(1);
-    const existingConv = existingConvs?.[0] ?? null;
-    let conversationId: string;
-    if (existingConv) {
-      conversationId = (existingConv as any).id;
-      await context.supabase
-        .from("conversations")
-        .update({ status: "open", assigned_user_id: String(context.userId) })
-        .eq("id", conversationId);
-    } else {
-      const { data: convIns, error: cErr } = await context.supabase
-        .from("conversations")
-        .insert({
-          company_id: profile.company_id,
-          contact_id: contactId,
-          instance_id: data.instance_id,
-          status: "open",
-          assigned_user_id: String(context.userId),
-        })
-        .select("id")
-        .single();
-      if (cErr) {
-        // Unique index (company, instance, contact) → another request won the race.
-        const { data: again } = await context.supabase
-          .from("conversations")
-          .select("id")
-          .eq("company_id", profile.company_id)
-          .eq("contact_id", contactId)
-          .eq("instance_id", data.instance_id)
-          .order("created_at", { ascending: true })
-          .limit(1);
-        if (!again?.[0]) throw new Error(cErr.message);
-        conversationId = (again[0] as any).id;
-      } else {
-        conversationId = convIns.id;
-      }
-    }
+      .update({ status: "open", assigned_user_id: String(context.userId) })
+      .eq("id", conversationId);
+
 
 
     const number = toWaNumber(storedPhone);
@@ -1008,4 +979,45 @@ export const deleteConversations = createServerFn({ method: "POST" })
     });
 
     return { deleted: ids.length };
+  });
+
+/** Renomeia o contato/grupo de uma conversa (usado na lista de conversas). */
+export const renameConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id: string; name: string }) =>
+    z
+      .object({
+        conversation_id: z.string().uuid(),
+        name: z.string().trim().min(1, "Informe um nome").max(120),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const { data: conv, error } = await context.supabase
+      .from("conversations")
+      .select("id, contact_id, company_id, contacts(name)")
+      .eq("id", data.conversation_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!conv?.contact_id) throw new Error("Conversa não encontrada");
+
+    const previous = (conv as any).contacts?.name ?? null;
+    const { error: upErr } = await context.supabase
+      .from("contacts")
+      .update({ name: data.name })
+      .eq("id", (conv as any).contact_id)
+      .eq("company_id", profile.company_id);
+    if (upErr) throw new Error(upErr.message);
+
+    await context.supabase.from("activity_logs").insert({
+      company_id: profile.company_id,
+      user_id: String(context.userId),
+      action: "rename_conversation",
+      entity_type: "conversation",
+      entity_id: data.conversation_id,
+      details: { from: previous, to: data.name },
+    });
+
+    return { ok: true, name: data.name };
   });

@@ -31,6 +31,8 @@ import {
   ChevronLeft,
   CheckSquare,
   Loader2,
+  Pencil,
+
 } from "lucide-react";
 
 
@@ -76,6 +78,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import {
   listConversations,
+  renameConversation,
+
   closeConversations,
   deleteConversations,
   conversationStatusCounts,
@@ -200,6 +204,12 @@ function Page() {
   const closeConvsFn = useServerFn(closeConversations);
   const deleteConvsFn = useServerFn(deleteConversations);
   const isSuperAdmin = (profile as any)?.role === "super_admin";
+  const renameFn = useServerFn(renameConversation);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameBusy, setRenameBusy] = useState(false);
+
+
 
   const clearConvSelection = () => {
     setConvSelectMode(false);
@@ -906,9 +916,25 @@ function Page() {
                         <span className="truncate text-sm font-medium">{name}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                        {!convSelectMode && (
+                          <button
+                            type="button"
+                            aria-label={`Renomear ${c.is_group ? "grupo" : "contato"} ${name}`}
+                            title="Renomear"
+                            className="rounded p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRenameTarget({ id: c.id, name });
+                              setRenameValue(name);
+                            }}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
                         {waiting && <Clock className="h-3 w-3 text-amber-600" />}
                         {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}
                       </span>
+
                     </div>
                     <p className="truncate text-xs text-muted-foreground">{c.last_message ?? "—"}</p>
                     <div className="mt-1 flex items-center gap-1">
@@ -1460,7 +1486,48 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <Dialog open={!!renameTarget} onOpenChange={(o) => { if (!o && !renameBusy) setRenameTarget(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Renomear conversa</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder="Nome do grupo ou contato"
+            aria-label="Novo nome"
+            maxLength={120}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={renameBusy || !renameValue.trim()}
+              onClick={async () => {
+                if (!renameTarget) return;
+                setRenameBusy(true);
+                try {
+                  await renameFn({ data: { conversation_id: renameTarget.id, name: renameValue.trim() } });
+                  toast.success("Nome atualizado");
+                  setRenameTarget(null);
+                  qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+                  qc.invalidateQueries({ queryKey: ["inbox-conv"] });
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Erro ao renomear");
+                } finally {
+                  setRenameBusy(false);
+                }
+              }}
+            >
+              {renameBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <AlertDialog open={deleteConvsOpen} onOpenChange={(o) => { if (!bulkBusy) setDeleteConvsOpen(o); }}>
+
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Apagar conversas</AlertDialogTitle>
