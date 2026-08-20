@@ -202,6 +202,12 @@ function Page() {
   const closeConvsFn = useServerFn(closeConversations);
   const deleteConvsFn = useServerFn(deleteConversations);
   const isSuperAdmin = (profile as any)?.role === "super_admin";
+  const renameFn = useServerFn(renameConversation);
+  const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameBusy, setRenameBusy] = useState(false);
+
+
 
   const clearConvSelection = () => {
     setConvSelectMode(false);
