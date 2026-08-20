@@ -980,3 +980,44 @@ export const deleteConversations = createServerFn({ method: "POST" })
 
     return { deleted: ids.length };
   });
+
+/** Renomeia o contato/grupo de uma conversa (usado na lista de conversas). */
+export const renameConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id: string; name: string }) =>
+    z
+      .object({
+        conversation_id: z.string().uuid(),
+        name: z.string().trim().min(1, "Informe um nome").max(120),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const { data: conv, error } = await context.supabase
+      .from("conversations")
+      .select("id, contact_id, company_id, contacts(name)")
+      .eq("id", data.conversation_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!conv?.contact_id) throw new Error("Conversa não encontrada");
+
+    const previous = (conv as any).contacts?.name ?? null;
+    const { error: upErr } = await context.supabase
+      .from("contacts")
+      .update({ name: data.name })
+      .eq("id", (conv as any).contact_id)
+      .eq("company_id", profile.company_id);
+    if (upErr) throw new Error(upErr.message);
+
+    await context.supabase.from("activity_logs").insert({
+      company_id: profile.company_id,
+      user_id: String(context.userId),
+      action: "rename_conversation",
+      entity_type: "conversation",
+      entity_id: data.conversation_id,
+      details: { from: previous, to: data.name },
+    });
+
+    return { ok: true, name: data.name };
+  });
