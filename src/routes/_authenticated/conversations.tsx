@@ -916,9 +916,25 @@ function Page() {
                         <span className="truncate text-sm font-medium">{name}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                        {!convSelectMode && (
+                          <button
+                            type="button"
+                            aria-label={`Renomear ${c.is_group ? "grupo" : "contato"} ${name}`}
+                            title="Renomear"
+                            className="rounded p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRenameTarget({ id: c.id, name });
+                              setRenameValue(name);
+                            }}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
                         {waiting && <Clock className="h-3 w-3 text-amber-600" />}
                         {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}
                       </span>
+
                     </div>
                     <p className="truncate text-xs text-muted-foreground">{c.last_message ?? "—"}</p>
                     <div className="mt-1 flex items-center gap-1">
