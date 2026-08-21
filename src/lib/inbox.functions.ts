@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { toWaNumber } from "@/lib/phone";
 import { translateEvolutionError } from "@/lib/evolution-errors";
+import { computeUndoTarget } from "@/lib/conversation-rename";
 
 
 
@@ -1020,4 +1021,232 @@ export const renameConversation = createServerFn({ method: "POST" })
     });
 
     return { ok: true, name: data.name };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Duplicatas: varredura e mesclagem sob demanda                       */
+/* ------------------------------------------------------------------ */
+
+type DupGroup = {
+  key: string;
+  contact_id: string;
+  instance_id: string | null;
+  name: string | null;
+  keep_id: string;
+  duplicate_ids: string[];
+};
+
+export const scanDuplicateConversations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    if (!["admin", "super_admin"].includes(profile.role)) throw new Error("Sem permissão");
+
+    const { data, error } = await context.supabase
+      .from("conversations")
+      .select("id, contact_id, instance_id, created_at, contacts(name, phone)")
+      .eq("company_id", profile.company_id)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+
+    const byKey = new Map<string, any[]>();
+    for (const row of (data ?? []) as any[]) {
+      const key = `${row.contact_id}|${row.instance_id ?? "null"}`;
+      const arr = byKey.get(key) ?? [];
+      arr.push(row);
+      byKey.set(key, arr);
+    }
+
+    const groups: DupGroup[] = [];
+    for (const [key, rows] of byKey) {
+      if (rows.length < 2) continue;
+      const [keep, ...rest] = rows;
+      groups.push({
+        key,
+        contact_id: keep.contact_id,
+        instance_id: keep.instance_id ?? null,
+        name: keep.contacts?.name ?? keep.contacts?.phone ?? null,
+        keep_id: keep.id,
+        duplicate_ids: rest.map((r: any) => r.id as string),
+      });
+    }
+    return { groups, total_duplicates: groups.reduce((a, g) => a + g.duplicate_ids.length, 0) };
+  });
+
+export const mergeDuplicateGroup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { keep_id: string; duplicate_ids: string[] }) =>
+    z
+      .object({
+        keep_id: z.string().uuid(),
+        duplicate_ids: z.array(z.string().uuid()).min(1).max(100),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    if (!["admin", "super_admin"].includes(profile.role)) throw new Error("Sem permissão");
+
+    const ids = data.duplicate_ids.filter((id) => id !== data.keep_id);
+    if (ids.length === 0) return { merged: 0, messages_moved: 0 };
+
+    const { data: owned, error: ownErr } = await context.supabase
+      .from("conversations")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .in("id", [data.keep_id, ...ids]);
+    if (ownErr) throw new Error(ownErr.message);
+    const ownedIds = new Set(((owned ?? []) as any[]).map((r) => r.id as string));
+    if (!ownedIds.has(data.keep_id)) throw new Error("Conversa principal não encontrada");
+    const targets = ids.filter((id) => ownedIds.has(id));
+    if (targets.length === 0) return { merged: 0, messages_moved: 0 };
+
+    const { data: msgs } = await context.supabase
+      .from("messages")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .in("conversation_id", targets);
+    const messagesMoved = (msgs ?? []).length;
+
+    const { error: moveErr } = await context.supabase
+      .from("messages")
+      .update({ conversation_id: data.keep_id })
+      .eq("company_id", profile.company_id)
+      .in("conversation_id", targets);
+    if (moveErr) throw new Error(moveErr.message);
+
+    await context.supabase
+      .from("internal_notes")
+      .update({ conversation_id: data.keep_id })
+      .in("conversation_id", targets);
+    await context.supabase
+      .from("deals")
+      .update({ conversation_id: data.keep_id })
+      .in("conversation_id", targets);
+
+    const { error: delErr } = await context.supabase
+      .from("conversations")
+      .delete()
+      .eq("company_id", profile.company_id)
+      .in("id", targets);
+    if (delErr) throw new Error(delErr.message);
+
+    // Recalcula a última mensagem da conversa mantida
+    const { data: last } = await context.supabase
+      .from("messages")
+      .select("content, caption, message_type, timestamp, created_at")
+      .eq("conversation_id", data.keep_id)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const lastRow = (last ?? [])[0] as any;
+    if (lastRow) {
+      await context.supabase
+        .from("conversations")
+        .update({
+          last_message: lastRow.content ?? lastRow.caption ?? `[${lastRow.message_type}]`,
+          last_message_at: lastRow.timestamp ?? lastRow.created_at,
+        })
+        .eq("id", data.keep_id);
+    }
+
+    await context.supabase.from("activity_logs").insert({
+      company_id: profile.company_id,
+      user_id: String(context.userId),
+      action: "merge_conversations",
+      entity_type: "conversation",
+      entity_id: data.keep_id,
+      details: { keep_id: data.keep_id, merged_ids: targets, messages_moved: messagesMoved },
+    });
+
+    return { merged: targets.length, messages_moved: messagesMoved };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Histórico de renomeios + desfazer                                   */
+/* ------------------------------------------------------------------ */
+
+export const listRenameHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id?: string } | undefined) =>
+    z.object({ conversation_id: z.string().uuid().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    let query = context.supabase
+      .from("activity_logs")
+      .select("id, user_id, action, entity_id, details, created_at, users(name)")
+      .eq("company_id", profile.company_id)
+      .in("action", ["rename_conversation", "undo_rename_conversation"])
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (data.conversation_id) query = query.eq("entity_id", data.conversation_id);
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    return ((rows ?? []) as any[]).map((r) => ({
+      id: r.id as string,
+      conversation_id: (r.entity_id ?? null) as string | null,
+      user_id: (r.user_id ?? null) as string | null,
+      user_name: r.users?.name ?? null,
+      action: r.action as string,
+      from: (r.details?.from ?? null) as string | null,
+      to: (r.details?.to ?? null) as string | null,
+      created_at: r.created_at as string,
+    }));
+  });
+
+export const undoLastRename = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id: string }) =>
+    z.object({ conversation_id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+
+    const { data: rows, error } = await context.supabase
+      .from("activity_logs")
+      .select("id, action, details, created_at")
+      .eq("company_id", profile.company_id)
+      .eq("entity_id", data.conversation_id)
+      .in("action", ["rename_conversation", "undo_rename_conversation"])
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) throw new Error(error.message);
+
+    const entries = ((rows ?? []) as any[]).map((r) => ({
+      id: r.id as string,
+      conversation_id: data.conversation_id,
+      user_id: null,
+      action: r.action as string,
+      from: (r.details?.from ?? null) as string | null,
+      to: (r.details?.to ?? null) as string | null,
+      created_at: r.created_at as string,
+    }));
+    const target = computeUndoTarget(entries);
+    if (!target) throw new Error("Não há renomeio recente para desfazer.");
+
+    const { data: conv } = await context.supabase
+      .from("conversations")
+      .select("contact_id")
+      .eq("id", data.conversation_id)
+      .eq("company_id", profile.company_id)
+      .maybeSingle();
+    if (!(conv as any)?.contact_id) throw new Error("Conversa não encontrada");
+
+    const { error: upErr } = await context.supabase
+      .from("contacts")
+      .update({ name: target.from as string })
+      .eq("id", (conv as any).contact_id)
+      .eq("company_id", profile.company_id);
+    if (upErr) throw new Error(upErr.message);
+
+    await context.supabase.from("activity_logs").insert({
+      company_id: profile.company_id,
+      user_id: String(context.userId),
+      action: "undo_rename_conversation",
+      entity_type: "conversation",
+      entity_id: data.conversation_id,
+      details: { from: target.to, to: target.from, undone_log_id: target.id },
+    });
+
+    return { ok: true, name: target.from as string };
   });
