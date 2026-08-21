@@ -1234,7 +1234,7 @@ export const undoLastRename = createServerFn({ method: "POST" })
 
     const { error: upErr } = await context.supabase
       .from("contacts")
-      .update({ name: target.from })
+      .update({ name: target.from as string })
       .eq("id", (conv as any).contact_id)
       .eq("company_id", profile.company_id);
     if (upErr) throw new Error(upErr.message);
