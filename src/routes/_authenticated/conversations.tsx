@@ -76,6 +76,7 @@ import {
 } from "@/components/conversation-modals";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
+import { MergeDuplicatesButton, RenameHistory } from "@/components/conversation-maintenance";
 import {
   listConversations,
   renameConversation,
@@ -1501,7 +1502,7 @@ function Page() {
           {renameTarget && (
             <RenameHistory
               conversationId={renameTarget.id}
-              onUndone={(name) => {
+              onUndone={(name: string) => {
                 setRenameValue(name);
                 setRenameTarget((t) => (t ? { ...t, name } : t));
                 refreshLists();
