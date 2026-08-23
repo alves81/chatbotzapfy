@@ -780,15 +780,20 @@ function Page() {
             </div>
 
             {!convSelectMode ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full"
-                onClick={() => setConvSelectMode(true)}
-                aria-pressed={false}
-              >
-                <CheckSquare className="h-4 w-4" /> Selecionar conversas
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setConvSelectMode(true)}
+                  aria-pressed={false}
+                >
+                  <CheckSquare className="h-4 w-4" /> Selecionar conversas
+                </Button>
+                {(isSuperAdmin || (profile as any)?.role === "admin") && (
+                  <MergeDuplicatesButton onDone={refreshLists} />
+                )}
+              </div>
             ) : (
               <div
                 className="space-y-2 rounded-md border bg-muted/40 p-2"
