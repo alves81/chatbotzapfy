@@ -76,6 +76,7 @@ import {
 } from "@/components/conversation-modals";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
+import { MergeDuplicatesButton, RenameHistory } from "@/components/conversation-maintenance";
 import {
   listConversations,
   renameConversation,
@@ -779,15 +780,20 @@ function Page() {
             </div>
 
             {!convSelectMode ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full"
-                onClick={() => setConvSelectMode(true)}
-                aria-pressed={false}
-              >
-                <CheckSquare className="h-4 w-4" /> Selecionar conversas
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setConvSelectMode(true)}
+                  aria-pressed={false}
+                >
+                  <CheckSquare className="h-4 w-4" /> Selecionar conversas
+                </Button>
+                {(isSuperAdmin || (profile as any)?.role === "admin") && (
+                  <MergeDuplicatesButton onDone={refreshLists} />
+                )}
+              </div>
             ) : (
               <div
                 className="space-y-2 rounded-md border bg-muted/40 p-2"
@@ -1498,6 +1504,17 @@ function Page() {
             aria-label="Novo nome"
             maxLength={120}
           />
+          {renameTarget && (
+            <RenameHistory
+              conversationId={renameTarget.id}
+              onUndone={(name: string) => {
+                setRenameValue(name);
+                setRenameTarget((t) => (t ? { ...t, name } : t));
+                refreshLists();
+                qc.invalidateQueries({ queryKey: ["inbox-conv"] });
+              }}
+            />
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
               Cancelar
