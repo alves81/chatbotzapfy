@@ -1498,6 +1498,17 @@ function Page() {
             aria-label="Novo nome"
             maxLength={120}
           />
+          {renameTarget && (
+            <RenameHistory
+              conversationId={renameTarget.id}
+              onUndone={(name) => {
+                setRenameValue(name);
+                setRenameTarget((t) => (t ? { ...t, name } : t));
+                refreshLists();
+                qc.invalidateQueries({ queryKey: ["inbox-conv"] });
+              }}
+            />
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenameTarget(null)} disabled={renameBusy}>
               Cancelar
