@@ -5,6 +5,7 @@ import { toWaNumber } from "@/lib/phone";
 import { translateEvolutionError } from "@/lib/evolution-errors";
 import { computeUndoTarget } from "@/lib/conversation-rename";
 import { withRetry } from "@/lib/retry";
+import { MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
 
 
 
@@ -47,8 +48,19 @@ export const listConversations = createServerFn({ method: "GET" })
     let list = rows ?? [];
     if (data.q) {
       const s = data.q.toLowerCase();
+      let hits = new Set<string>();
+      if (s.trim().length >= 3) {
+        const term = `%${s.trim().replace(/[%_,()]/g, " ")}%`;
+        const { data: mrows } = await context.supabase
+          .from("messages")
+          .select("conversation_id")
+          .or(`transcript.ilike.${term},content.ilike.${term}`)
+          .limit(500);
+        hits = new Set(((mrows ?? []) as any[]).map((m) => m.conversation_id as string));
+      }
       list = list.filter(
         (r: any) =>
+          hits.has(r.id) ||
           (r.contacts?.name ?? "").toLowerCase().includes(s) ||
           (r.contacts?.phone ?? "").toLowerCase().includes(s) ||
           (r.last_message ?? "").toLowerCase().includes(s)
@@ -109,7 +121,7 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select(
-        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, status, timestamp, created_at, participant_jid, participant_name"
+        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name"
       )
       .eq("conversation_id", data.conversation_id)
       .order("timestamp", { ascending: false })
@@ -224,7 +236,7 @@ async function signMediaUrl(storage_path: string, company_id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.storage
     .from("media")
-    .createSignedUrl(storage_path, 60 * 60 * 24 * 365 * 5);
+    .createSignedUrl(storage_path, MEDIA_SIGNED_URL_TTL_SECONDS);
   if (error || !data?.signedUrl) throw new Error("Falha ao gerar URL do arquivo");
   return data.signedUrl;
 }
@@ -321,23 +333,27 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
       throw new Error(translateEvolutionError(e));
     }
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
-    await context.supabase.from("messages").insert({
-      company_id: (conv as any).company_id,
-      conversation_id: data.conversation_id,
-      from_me: true,
-      message_type: "audio",
-      content: null,
-      media_url: signedUrl,
-      media_mime_type: data.mime_type ?? null,
-      status: "sent",
-      remote_message_id: remoteId,
-      timestamp: new Date().toISOString(),
-    });
+    const { data: inserted } = await context.supabase
+      .from("messages")
+      .insert({
+        company_id: (conv as any).company_id,
+        conversation_id: data.conversation_id,
+        from_me: true,
+        message_type: "audio",
+        content: null,
+        media_url: signedUrl,
+        media_mime_type: data.mime_type ?? null,
+        status: "sent",
+        remote_message_id: remoteId,
+        timestamp: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
     await context.supabase
       .from("conversations")
       .update({ last_message: "[audio]", last_message_at: new Date().toISOString() })
       .eq("id", data.conversation_id);
-    return { ok: true };
+    return { ok: true, message_id: (inserted as any)?.id ?? null };
   });
 
 export const assignConversation = createServerFn({ method: "POST" })
@@ -802,7 +818,7 @@ export const forwardMessages = createServerFn({ method: "POST" })
 
     const { data: msgRows, error: mErr } = await context.supabase
       .from("messages")
-      .select("id, message_type, content, caption, media_url, media_mime_type, file_name, timestamp")
+      .select("id, message_type, content, caption, media_url, media_mime_type, file_name, transcript, timestamp")
       .eq("company_id", profile.company_id)
       .in("id", data.message_ids)
       .order("timestamp", { ascending: true });
@@ -855,23 +871,17 @@ export const forwardMessages = createServerFn({ method: "POST" })
       let lastPreview = "";
       for (const m of msgs) {
         const type = String(m.message_type ?? "text");
+        const plan = planForward(m);
+        if (!plan) continue;
         let res: any = null;
         try {
-          if (type === "audio" && m.media_url) {
-            res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, m.media_url);
-          } else if (["image", "video", "document"].includes(type) && m.media_url) {
-            res = await evolution.sendMedia(cfg, instanceName, {
-              number,
-              mediatype: type as "image" | "video" | "document",
-              media: m.media_url,
-              ...(m.caption ? { caption: m.caption } : {}),
-              ...(m.file_name ? { fileName: m.file_name } : {}),
-              ...(m.media_mime_type ? { mimetype: m.media_mime_type } : {}),
-            });
+          if (plan.kind === "audio") {
+            res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, plan.url);
+          } else if (plan.kind === "media") {
+            const { kind: _k, ...payload } = plan;
+            res = await evolution.sendMedia(cfg, instanceName, { number, ...payload });
           } else {
-            const text = String(m.content ?? m.caption ?? "").trim();
-            if (!text) continue;
-            res = await evolution.sendText(cfg, instanceName, number, text);
+            res = await evolution.sendText(cfg, instanceName, number, plan.text);
           }
         } catch (e) {
           throw new Error(translateEvolutionError(e));
@@ -891,6 +901,7 @@ export const forwardMessages = createServerFn({ method: "POST" })
           media_url: isMedia ? m.media_url : null,
           media_mime_type: isMedia ? m.media_mime_type ?? null : null,
           file_name: isMedia ? m.file_name ?? null : null,
+          transcript: isMedia && type === "audio" ? m.transcript ?? null : null,
           status: "sent",
           remote_message_id: remoteId,
           timestamp: new Date().toISOString(),
@@ -1373,4 +1384,33 @@ export const listConversationAudit = createServerFn({ method: "POST" })
       details: (r.details ?? {}) as Record<string, any>,
       created_at: r.created_at as string,
     }));
+  });
+
+/* ------------------------------------------------------------------ */
+/* Transcrição de áudio (AI Gateway)                                   */
+/* ------------------------------------------------------------------ */
+
+export const transcribeMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { message_id: string }) =>
+    z.object({ message_id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    // RLS-scoped read guarantees the caller can see this message.
+    const { data: msg, error } = await context.supabase
+      .from("messages")
+      .select("id, company_id, message_type, media_url, media_mime_type, transcript")
+      .eq("id", data.message_id)
+      .maybeSingle();
+    if (error || !msg) throw new Error("Mensagem não encontrada");
+    const m = msg as any;
+    if (m.message_type !== "audio" || !m.media_url) throw new Error("Esta mensagem não é um áudio");
+    if (m.transcript) return { transcript: m.transcript as string };
+    const { transcribeStoredAudio, storagePathFromSignedUrl } = await import("@/lib/transcribe.server");
+    const path = storagePathFromSignedUrl(String(m.media_url));
+    if (!path || !path.startsWith(`${m.company_id}/`)) throw new Error("Arquivo de áudio indisponível");
+    const transcript = await transcribeStoredAudio(path, m.media_mime_type ?? null);
+    const finalText = transcript || "(sem fala detectada)";
+    await context.supabase.from("messages").update({ transcript: finalText }).eq("id", m.id);
+    return { transcript: finalText };
   });

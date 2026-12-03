@@ -1338,6 +1338,7 @@ export type Database = {
           remote_message_id: string | null
           status: string
           timestamp: string | null
+          transcript: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1357,6 +1358,7 @@ export type Database = {
           remote_message_id?: string | null
           status?: string
           timestamp?: string | null
+          transcript?: string | null
         }
         Update: {
           caption?: string | null
@@ -1375,6 +1377,7 @@ export type Database = {
           remote_message_id?: string | null
           status?: string
           timestamp?: string | null
+          transcript?: string | null
         }
         Relationships: [
           {

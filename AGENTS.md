@@ -1,0 +1,2 @@
+- Chat media signed URLs use MEDIA_SIGNED_URL_TTL_SECONDS (src/lib/media.ts), kept equal to the webhook's SIGNED_URL_TTL — stored links must outlive the message history.
+- Audio transcription uses @lovable.dev/ai-gateway (openai/gpt-transcribe) in src/lib/transcribe.server.ts, saved to messages.transcript so search covers it.

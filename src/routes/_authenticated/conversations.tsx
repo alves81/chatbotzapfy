@@ -89,6 +89,7 @@ import {
   sendInboxMessage,
   sendInboxMedia,
   sendInboxAudio,
+  transcribeMessage,
   markConversationRead,
   assignConversation,
   setConversationStatus,
@@ -130,6 +131,7 @@ type InboxMessage = {
   content: string | null;
   media_url?: string | null;
   file_name?: string | null;
+  transcript?: string | null;
   caption: string | null;
   status: string | null;
   timestamp: string | null;
@@ -151,6 +153,18 @@ function Page() {
   const sendFn = useServerFn(sendInboxMessage);
   const sendMediaFn = useServerFn(sendInboxMedia);
   const sendAudioFn = useServerFn(sendInboxAudio);
+  const transcribeFn = useServerFn(transcribeMessage);
+  // Transcribe a freshly sent audio in the background, with progress toast.
+  const autoTranscribe = (messageId: string | null | undefined, convId: string) => {
+    if (!messageId) return;
+    const id = toast.loading("Transcrevendo áudio…");
+    transcribeFn({ data: { message_id: messageId } })
+      .then(() => {
+        toast.success("Transcrição pronta — já pode ser pesquisada", { id });
+        qc.invalidateQueries({ queryKey: ["inbox-msgs", convId] });
+      })
+      .catch((e: any) => toast.error(e?.message ?? "Falha ao transcrever", { id }));
+  };
   const markReadFn = useServerFn(markConversationRead);
   const assignFn = useServerFn(assignConversation);
   const statusFn = useServerFn(setConversationStatus);
@@ -563,13 +577,14 @@ function Page() {
     try {
       const path = await uploadToBucket(pending.file, pending.kind);
       if (pending.kind === "audio") {
-        await sendAudioFn({
+        const r: any = await sendAudioFn({
           data: {
             conversation_id: selectedId,
             storage_path: path,
             mime_type: pending.file.type || undefined,
           },
         });
+        autoTranscribe(r?.message_id, selectedId);
       } else {
         await sendMediaFn({
           data: {
@@ -599,13 +614,14 @@ function Page() {
     setUploading(true);
     try {
       const path = await uploadToBucket(file, "audio");
-      await sendAudioFn({
+      const r: any = await sendAudioFn({
         data: {
           conversation_id: selectedId,
           storage_path: path,
           mime_type: file.type || undefined,
         },
       });
+      autoTranscribe(r?.message_id, selectedId);
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     } catch (e: any) {
@@ -1700,6 +1716,7 @@ function MessageBubble({
         {m.message_type === "audio" && m.media_url && (
           <div className="mb-1">
             <AudioPlayer src={m.media_url} mine={mine} />
+            <AudioTranscript messageId={m.id} transcript={m.transcript ?? null} />
           </div>
         )}
         {m.message_type === "video" && m.media_url && (
@@ -1760,4 +1777,40 @@ function CollapseSidebarOnChat({ active }: { active: boolean }) {
     setOpen(false);
   }, [active, setOpen, setOpenMobile]);
   return null;
+}
+
+function AudioTranscript({ messageId, transcript }: { messageId: string; transcript: string | null }) {
+  const fn = useServerFn(transcribeMessage);
+  const qc = useQueryClient();
+  const [text, setText] = useState<string | null>(transcript);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setText(transcript), [transcript]);
+  if (text) {
+    return (
+      <p className="mt-1 max-w-xs whitespace-pre-wrap border-l-2 border-current/30 pl-2 text-xs italic opacity-80">
+        {text}
+      </p>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="mt-1 text-[11px] underline opacity-70 hover:opacity-100 disabled:opacity-50"
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const r: any = await fn({ data: { message_id: messageId } });
+          setText(r?.transcript ?? null);
+          qc.invalidateQueries({ queryKey: ["inbox-msgs"] });
+        } catch (e: any) {
+          toast.error(e?.message ?? "Falha ao transcrever");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? "Transcrevendo…" : "Transcrever áudio"}
+    </button>
+  );
 }
