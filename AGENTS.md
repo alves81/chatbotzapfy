@@ -5,3 +5,4 @@
 - /conversations accepts ?c=<conversationId>&m=<messageId> to open a chat and focus a message; bubbles are wrapped in id="msg-<id>".
 - Conversation entries are logged as activity_logs "conversation_received" by DB trigger app_private.log_conversation_received (insert + closed→pending) — covers webhook and manual paths.
 - Company alerts: realtime listener mounted once in app-sidebar (src/components/company-alerts.tsx module store); pages only read the store.
+- Notifications = activity_logs rows (received/closed/forwarded/transferred) for the user company; per-user read state in notification_reads (src/lib/team-insights.functions.ts). Closed-tab push is not implemented (needs Web Push + service worker).

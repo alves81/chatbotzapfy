@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
+import { InactiveContactsCard } from "@/components/inactive-contacts-card";
 import { markAlertsRead, useCompanyAlerts } from "@/components/company-alerts";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Users, Inbox, ArrowDownLeft, ArrowUpRight } from "lucide-react";
@@ -127,6 +128,7 @@ function Page() {
             </Card>
           </div>
         )}
+        {cid && <InactiveContactsCard companyId={cid} />}
       </div>
     </AppShell>
   );

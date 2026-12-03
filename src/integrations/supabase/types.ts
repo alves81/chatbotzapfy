@@ -1396,6 +1396,25 @@ export type Database = {
           },
         ]
       }
+      notification_reads: {
+        Row: {
+          log_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          log_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          log_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pipeline_stages: {
         Row: {
           color: string

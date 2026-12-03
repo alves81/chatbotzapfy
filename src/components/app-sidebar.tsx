@@ -17,7 +17,7 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
-  BarChart3, MessagesSquare, Mic, Building2, Activity } from "lucide-react";
+  BarChart3, MessagesSquare, Mic, Building2, Activity, Bell, Headset } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -33,7 +33,10 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth, type AppRole } from "./auth-provider";
 import { Button } from "./ui/button";
-import { useCompanyAlerts, useCompanyAlertsListener } from "./company-alerts";
+import { useCompanyAlerts, useCompanyAlertsListener, useUnreadBadge } from "./company-alerts";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listNotifications } from "@/lib/team-insights.functions";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }>; roles?: AppRole[] };
 
@@ -52,6 +55,8 @@ const operationItems: Item[] = [
   { title: "Automações", url: "/automations", icon: Zap, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Relatórios", url: "/reports", icon: BarChart3, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Métricas", url: "/metrics", icon: Activity, roles: ["super_admin", "admin", "supervisor"] },
+  { title: "Notificações", url: "/notifications", icon: Bell },
+  { title: "Atendentes", url: "/attendants", icon: Headset, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Visão por empresa", url: "/company-overview", icon: Building2, roles: ["super_admin", "admin", "supervisor"] },
   { title: "IA", url: "/ai", icon: Sparkles, roles: ["super_admin", "admin", "supervisor"] },
 ];
@@ -74,6 +79,10 @@ export function AppSidebar() {
   const allowed = (item: Item) => !item.roles || hasAnyRole(item.roles);
   useCompanyAlertsListener(hasAnyRole(["super_admin", "admin", "supervisor"]));
   const { unread } = useCompanyAlerts();
+  const notifFn = useServerFn(listNotifications);
+  const { data: notif } = useQuery({ queryKey: ["notifications", "badge"], queryFn: () => notifFn({ data: { only_unread: true, limit: 200 } }), refetchInterval: 60000 });
+  const notifUnread = notif?.unread ?? 0;
+  useUnreadBadge(notifUnread);
 
   return (
     <Sidebar collapsible="icon">
@@ -102,6 +111,9 @@ export function AppSidebar() {
                     <Link to={item.url} className="flex items-center gap-2">
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
+                      {item.url === "/notifications" && notifUnread > 0 && (
+                        <span aria-label={`${notifUnread} não lidas`} className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-semibold text-destructive-foreground">{notifUnread > 99 ? "99+" : notifUnread}</span>
+                      )}
                       {item.url === "/company-overview" && unread > 0 && (
                         <span aria-label={`${unread} novas notificações`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>
                       )}

@@ -22,6 +22,13 @@
       "when": 1796307408739,
       "tag": "0002_log_conversation_received",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796308074775,
+      "tag": "0003_notification_reads",
+      "breakpoints": true
     }
   ]
 }
