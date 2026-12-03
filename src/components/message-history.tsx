@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { Search, Mic, MessageSquare, ExternalLink } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { listConversations, searchMessageHistory, transcribeMessage } from "@/lib/inbox.functions";
+
+const ALL = "__all";
+
+export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
+  const listConvFn = useServerFn(listConversations);
+  const searchFn = useServerFn(searchMessageHistory);
+  const transcribeFn = useServerFn(transcribeMessage);
+  const qc = useQueryClient();
+  const [conv, setConv] = useState(ALL);
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const { data: convs = [] } = useQuery({
+    queryKey: ["history-convs"],
+    queryFn: () => listConvFn({ data: { status: "all", show_groups: true } }) as Promise<any[]>,
+  });
+  const key = ["msg-history", mode, conv, term];
+  const { data: rows = [], isLoading, error } = useQuery({
+    queryKey: key,
+    queryFn: () =>
+      searchFn({ data: { q: term, conversation_id: conv === ALL ? null : conv, only_audio: mode === "transcripts" } }),
+  });
+
+  const transcribe = async (id: string) => {
+    setBusyId(id);
+    const t = toast.loading("Transcrevendo áudio…");
+    try {
+      await transcribeFn({ data: { message_id: id } });
+      toast.success("Transcrição pronta", { id: t });
+      qc.invalidateQueries({ queryKey: ["msg-history"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao transcrever", { id: t });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const title = mode === "transcripts" ? "Transcrições" : "Mensagens";
+  return (
+    <div className="space-y-4 p-4 md:p-6">
+      <div>
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        <p className="text-sm text-muted-foreground">
+          {mode === "transcripts"
+            ? "Áudios transcritos por conversa, para revisitar o que foi dito."
+            : "Busque no texto e nos áudios transcritos sem abrir o chat."}
+        </p>
+      </div>
+      <Card>
+        <CardHeader className="pb-3">
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setTerm(q);
+            }}
+          >
+            <Select value={conv} onValueChange={setConv}>
+              <SelectTrigger className="h-9 w-64" aria-label="Conversa"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Todas as conversas</SelectItem>
+                {convs.map((c: any) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.contacts?.name ?? c.contacts?.phone ?? c.id.slice(0, 8)}
+                    {c.instances?.name ? ` · ${c.instances.name}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              className="h-9 w-72"
+              placeholder={mode === "transcripts" ? "Buscar no que foi dito…" : "Buscar no texto e nos áudios…"}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Buscar"
+            />
+            <Button type="submit" size="sm" className="h-9"><Search className="h-4 w-4" /> Buscar</Button>
+          </form>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
+          {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
+          {!isLoading && !error && rows.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">Nada encontrado para esses filtros.</p>
+          )}
+          {rows.map((r) => (
+            <div key={r.id} className="rounded-md border p-3">
+              <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {r.message_type === "audio" ? <Mic className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}
+                <span className="font-medium text-foreground">{r.conversation_name ?? "Sem nome"}</span>
+                {r.instance_name && <span>· {r.instance_name}</span>}
+                <Badge variant={r.from_me ? "secondary" : "outline"} className="text-[10px]">
+                  {r.from_me ? "enviada" : r.author ? `recebida · ${r.author}` : "recebida"}
+                </Badge>
+                <span className="ml-auto">{new Date(r.timestamp).toLocaleString("pt-BR")}</span>
+                <Link to="/conversations" title="Abrir no Atendimento" className="hover:text-foreground">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+              {r.text && <p className="whitespace-pre-wrap text-sm">{r.text}</p>}
+              {r.message_type === "audio" && (
+                <div className="mt-1 space-y-1">
+                  {r.media_url && <audio controls preload="none" src={r.media_url} className="h-8 w-full max-w-sm" />}
+                  {r.transcript ? (
+                    <p className="whitespace-pre-wrap border-l-2 pl-2 text-sm italic">{r.transcript}</p>
+                  ) : (
+                    <Button size="sm" variant="ghost" disabled={busyId === r.id} onClick={() => transcribe(r.id)}>
+                      {busyId === r.id ? "Transcrevendo…" : "Transcrever áudio"}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {!r.text && r.message_type !== "audio" && (
+                <p className="text-sm text-muted-foreground">[{r.message_type}]</p>
+              )}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

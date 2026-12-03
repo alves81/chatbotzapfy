@@ -1414,3 +1414,47 @@ export const transcribeMessage = createServerFn({ method: "POST" })
     await context.supabase.from("messages").update({ transcript: finalText }).eq("id", m.id);
     return { transcript: finalText };
   });
+
+/* ------------------------------------------------------------------ */
+/* Histórico de mensagens / transcrições (sem abrir o chat)            */
+/* ------------------------------------------------------------------ */
+
+export const searchMessageHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { q?: string; conversation_id?: string | null; only_audio?: boolean }) =>
+    z
+      .object({
+        q: z.string().max(200).optional(),
+        conversation_id: z.string().uuid().nullish(),
+        only_audio: z.boolean().optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    let q = context.supabase
+      .from("messages")
+      .select(
+        "id, conversation_id, from_me, message_type, content, caption, transcript, media_url, timestamp, participant_name, conversations(contacts(name, phone), instances(name))",
+      )
+      .order("timestamp", { ascending: false })
+      .limit(200);
+    if (data.conversation_id) q = q.eq("conversation_id", data.conversation_id);
+    if (data.only_audio) q = q.eq("message_type", "audio");
+    const term = (data.q ?? "").trim().replace(/[%_,()]/g, " ");
+    if (term) q = q.or(`content.ilike.%${term}%,caption.ilike.%${term}%,transcript.ilike.%${term}%`);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return ((rows ?? []) as any[]).map((r) => ({
+      id: r.id as string,
+      conversation_id: r.conversation_id as string,
+      conversation_name: (r.conversations?.contacts?.name ?? r.conversations?.contacts?.phone ?? null) as string | null,
+      instance_name: (r.conversations?.instances?.name ?? null) as string | null,
+      from_me: !!r.from_me,
+      message_type: String(r.message_type ?? "text"),
+      text: (r.content ?? r.caption ?? null) as string | null,
+      transcript: (r.transcript ?? null) as string | null,
+      media_url: (r.media_url ?? null) as string | null,
+      author: (r.participant_name ?? null) as string | null,
+      timestamp: r.timestamp as string,
+    }));
+  });

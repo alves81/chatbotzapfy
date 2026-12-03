@@ -17,8 +17,7 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
-  BarChart3,
-} from "lucide-react";
+  BarChart3, MessagesSquare, Mic } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -40,6 +39,8 @@ type Item = { title: string; url: string; icon: React.ComponentType<{ className?
 const operationItems: Item[] = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Atendimento", url: "/conversations", icon: Inbox },
+  { title: "Mensagens", url: "/messages", icon: MessagesSquare },
+  { title: "Transcrições", url: "/transcripts", icon: Mic },
   { title: "Funil de Vendas", url: "/pipeline", icon: KanbanSquare },
   { title: "Instâncias", url: "/instances", icon: Smartphone },
   { title: "Contatos", url: "/contacts", icon: Users },
