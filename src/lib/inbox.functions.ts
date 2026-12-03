@@ -224,7 +224,7 @@ async function signMediaUrl(storage_path: string, company_id: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.storage
     .from("media")
-    .createSignedUrl(storage_path, 60 * 60 * 24 * 7);
+    .createSignedUrl(storage_path, 60 * 60 * 24 * 365 * 5);
   if (error || !data?.signedUrl) throw new Error("Falha ao gerar URL do arquivo");
   return data.signedUrl;
 }
