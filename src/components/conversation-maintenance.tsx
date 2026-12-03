@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Merge, History, Undo2 } from "lucide-react";
+import { Loader2, Merge, History, Undo2, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -31,9 +31,25 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
   const [total, setTotal] = useState(0);
   const [done, setDone] = useState(0);
   const [summary, setSummary] = useState<MergeSummaryRow[] | null>(null);
+  const [preview, setPreview] = useState<any[] | null>(null);
+
+  const simulate = async () => {
+    setBusy(true);
+    setSummary(null);
+    setTotal(0);
+    try {
+      const scan: any = await scanFn({});
+      setPreview(scan?.groups ?? []);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha na simulação");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const run = async () => {
     setBusy(true);
+    setPreview(null);
     setSummary(null);
     setDone(0);
     setTotal(0);
@@ -79,6 +95,7 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
         onClick={() => {
           setOpen(true);
           setSummary(null);
+          setPreview(null);
         }}
       >
         <Merge className="h-4 w-4" /> Mesclar duplicatas
@@ -92,6 +109,40 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
               conversa mais antiga (mensagens, notas e negócios são preservados).
             </DialogDescription>
           </DialogHeader>
+
+          {preview && (
+            <div className="max-h-72 space-y-2 overflow-y-auto rounded-md border p-2 text-sm">
+              <p className="font-medium">
+                Simulação: {preview.length} grupo(s) ·{" "}
+                {preview.reduce((a, g) => a + g.duplicate_ids.length, 0)} conversa(s) seriam unificadas. Nada foi alterado.
+              </p>
+              {preview.length === 0 && (
+                <p className="text-center text-muted-foreground">Nenhuma duplicata encontrada.</p>
+              )}
+              {preview.map((g) => (
+                <div key={g.key} className="rounded border p-2">
+                  <p className="font-medium">
+                    {g.name ?? "Sem nome"}{" "}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {g.phone ?? ""} · {g.instance_name ?? "sem instância"}
+                    </span>
+                  </p>
+                  <ul className="mt-1 space-y-0.5 text-xs">
+                    {(g.conversations ?? []).map((c: any) => (
+                      <li key={c.id} className="flex justify-between gap-2">
+                        <span className={c.id === g.keep_id ? "font-semibold text-primary" : "text-muted-foreground"}>
+                          {c.id === g.keep_id ? "Mantida" : "Será unificada"} · {c.id.slice(0, 8)} · {c.status ?? "—"}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {c.messages} msg · criada {new Date(c.created_at).toLocaleDateString("pt-BR")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
 
           {(busy || total > 0) && (
             <div className="space-y-2" aria-live="polite">
@@ -130,9 +181,12 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
             <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               Fechar
             </Button>
-            <Button onClick={run} disabled={busy}>
+            <Button variant="secondary" onClick={simulate} disabled={busy}>
+              <Eye className="mr-2 h-4 w-4" /> Simular (dry-run)
+            </Button>
+            <Button onClick={run} disabled={busy || (preview !== null && preview.length === 0)}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {summary ? "Reprocessar novamente" : "Reprocessar agora"}
+              {summary ? "Reprocessar novamente" : preview ? "Confirmar mesclagem" : "Reprocessar agora"}
             </Button>
           </DialogFooter>
         </DialogContent>

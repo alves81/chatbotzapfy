@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { ConversationAuditCard } from "@/components/conversation-audit-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,12 @@ import {
 
 export const Route = createFileRoute("/_authenticated/audit")({
   component: AuditPage,
-  head: () => ({ meta: [{ title: "Auditoria • Zapfy" }] }),
+  head: () => ({
+    meta: [
+      { title: "Auditoria • Zapfy" },
+      { name: "description", content: "Eventos do webhook, renomeios e mesclagens de conversas." },
+    ],
+  }),
 });
 
 function AuditPage() {
@@ -135,6 +141,8 @@ function AuditPage() {
             </CardContent>
           </Card>
         </div>
+
+        <ConversationAuditCard />
 
         <Card>
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

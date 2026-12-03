@@ -1,0 +1,2 @@
+CREATE POLICY "Super admin reads all activity logs" ON public.activity_logs FOR SELECT TO authenticated USING (app_private.has_role((select auth.uid()), 'super_admin'::text));
+ALTER PUBLICATION supabase_realtime ADD TABLE public.webhook_events;

@@ -337,17 +337,48 @@ function Page() {
   }, [messages.length, selectedId]);
 
   const sendMut = useMutation({
-    mutationFn: (text: string) => sendFn({ data: { conversation_id: selectedId!, text } }),
+    mutationFn: async (text: string) => {
+      const toastId = toast.loading("Enviando mensagem…");
+      try {
+        const res: any = await sendFn({ data: { conversation_id: selectedId!, text } });
+        if (res?.retries) toast.success(`Enviada após ${res.retries} retentativa(s) automática(s)`, { id: toastId });
+        else toast.dismiss(toastId);
+        return res;
+      } catch (e) {
+        toast.dismiss(toastId);
+        throw e;
+      }
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     },
     onError: (e: any, text) => {
-      toast.error(e?.message ?? "Falha ao enviar");
+      toast.error(e?.message ?? "Falha ao enviar", { description: "O texto voltou para a caixa de digitação para você tentar de novo." });
       // Restore the draft so the user can retry.
       setDraft((d) => (d ? d : text));
     },
   });
+  // Live alert when the webhook fails to process an incoming event.
+  useEffect(() => {
+    const ch = supabase
+      .channel("webhook-failures")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "webhook_events" },
+        (payload: any) => {
+          const row = payload?.new;
+          if (row && row.success === false) {
+            toast.error("Falha ao processar mensagem recebida", {
+              description: `${row.instance_name ?? "Instância"}: ${row.error_message ?? "erro desconhecido"}`,
+            });
+          }
+        },
+      )
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, []);
+
   const submitDraft = () => {
     const text = draft.trim();
     if (!text || !selectedId) return;

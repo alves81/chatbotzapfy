@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { toWaNumber } from "@/lib/phone";
 import { translateEvolutionError } from "@/lib/evolution-errors";
 import { computeUndoTarget } from "@/lib/conversation-rename";
+import { withRetry } from "@/lib/retry";
 
 
 
@@ -161,22 +162,42 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
 
     // Insert immediately so the UI shows it; webhook dedupes by remote_message_id.
-    await context.supabase.from("messages").insert({
-      company_id: (conv as any).company_id,
-      conversation_id: data.conversation_id,
-      from_me: true,
-      message_type: "text",
-      content: data.text,
-      status: "sent",
-      remote_message_id: remoteId,
-      timestamp: new Date().toISOString(),
+    // Idempotent + retried: if the webhook already stored this remote id, we skip.
+    let retries = 0;
+    await withRetry(
+      async () => {
+        if (remoteId) {
+          const { data: ex } = await context.supabase
+            .from("messages")
+            .select("id")
+            .eq("conversation_id", data.conversation_id)
+            .eq("remote_message_id", remoteId)
+            .limit(1);
+          if ((ex ?? []).length) return;
+        }
+        const { error: insErr } = await context.supabase.from("messages").insert({
+          company_id: (conv as any).company_id,
+          conversation_id: data.conversation_id,
+          from_me: true,
+          message_type: "text",
+          content: data.text,
+          status: "sent",
+          remote_message_id: remoteId,
+          timestamp: new Date().toISOString(),
+        });
+        if (insErr) throw insErr;
+      },
+      { onRetry: (a) => { retries = a; } },
+    );
+    await withRetry(async () => {
+      const { error: upErr } = await context.supabase
+        .from("conversations")
+        .update({ last_message: data.text.slice(0, 200), last_message_at: new Date().toISOString() })
+        .eq("id", data.conversation_id);
+      if (upErr) throw upErr;
     });
-    await context.supabase
-      .from("conversations")
-      .update({ last_message: data.text.slice(0, 200), last_message_at: new Date().toISOString() })
-      .eq("id", data.conversation_id);
 
-    return { ok: true };
+    return { ok: true, retries };
   });
 
 async function loadConvForSend(supabase: any, conversation_id: string) {
@@ -1027,8 +1048,12 @@ export const renameConversation = createServerFn({ method: "POST" })
 /* Duplicatas: varredura e mesclagem sob demanda                       */
 /* ------------------------------------------------------------------ */
 
+type DupConv = { id: string; status: string | null; created_at: string; last_message_at: string | null; messages: number };
 type DupGroup = {
   key: string;
+  instance_name: string | null;
+  phone: string | null;
+  conversations: DupConv[];
   contact_id: string;
   instance_id: string | null;
   name: string | null;
@@ -1044,7 +1069,7 @@ export const scanDuplicateConversations = createServerFn({ method: "GET" })
 
     const { data, error } = await context.supabase
       .from("conversations")
-      .select("id, contact_id, instance_id, created_at, contacts(name, phone)")
+      .select("id, contact_id, instance_id, status, created_at, last_message_at, contacts(name, phone), instances(instance_name)")
       .eq("company_id", profile.company_id)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
@@ -1063,6 +1088,15 @@ export const scanDuplicateConversations = createServerFn({ method: "GET" })
       const [keep, ...rest] = rows;
       groups.push({
         key,
+        instance_name: keep.instances?.instance_name ?? null,
+        phone: keep.contacts?.phone ?? null,
+        conversations: rows.map((r: any) => ({
+          id: r.id as string,
+          status: r.status ?? null,
+          created_at: r.created_at as string,
+          last_message_at: r.last_message_at ?? null,
+          messages: 0,
+        })),
         contact_id: keep.contact_id,
         instance_id: keep.instance_id ?? null,
         name: keep.contacts?.name ?? keep.contacts?.phone ?? null,
@@ -1070,6 +1104,20 @@ export const scanDuplicateConversations = createServerFn({ method: "GET" })
         duplicate_ids: rest.map((r: any) => r.id as string),
       });
     }
+    // Dry-run detail: message counts per conversation (head counts, bounded).
+    const allIds = groups.flatMap((g) => g.conversations.map((c) => c.id)).slice(0, 300);
+    await Promise.all(
+      allIds.map(async (id) => {
+        const { count } = await context.supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("conversation_id", id);
+        for (const g of groups) {
+          const c = g.conversations.find((x) => x.id === id);
+          if (c) c.messages = count ?? 0;
+        }
+      }),
+    );
     return { groups, total_duplicates: groups.reduce((a, g) => a + g.duplicate_ids.length, 0) };
   });
 
@@ -1249,4 +1297,80 @@ export const undoLastRename = createServerFn({ method: "POST" })
     });
 
     return { ok: true, name: target.from as string };
+  });
+
+/* ------------------------------------------------------------------ */
+/* Auditoria de renomeios e mesclagens                                 */
+/* ------------------------------------------------------------------ */
+
+const AUDIT_ACTIONS = ["rename_conversation", "undo_rename_conversation", "merge_conversations"];
+
+export const listConversationAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: {
+    company_id?: string | null;
+    instance_id?: string | null;
+    conversation_id?: string | null;
+    action?: string | null;
+  }) =>
+    z
+      .object({
+        company_id: z.string().uuid().nullish(),
+        instance_id: z.string().uuid().nullish(),
+        conversation_id: z.string().uuid().nullish(),
+        action: z.enum(["rename_conversation", "undo_rename_conversation", "merge_conversations"]).nullish(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    if (!["admin", "super_admin"].includes(profile.role)) throw new Error("Sem permissão");
+    const companyId =
+      profile.role === "super_admin" ? data.company_id ?? null : profile.company_id;
+
+    let q = context.supabase
+      .from("activity_logs")
+      .select("id, company_id, user_id, action, entity_id, details, created_at, users(name, email), companies(name)")
+      .in("action", data.action ? [data.action] : AUDIT_ACTIONS)
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (companyId) q = q.eq("company_id", companyId);
+    if (data.conversation_id) q = q.eq("entity_id", data.conversation_id);
+    if (data.instance_id) {
+      let cq = context.supabase.from("conversations").select("id").eq("instance_id", data.instance_id).limit(1000);
+      if (companyId) cq = cq.eq("company_id", companyId);
+      const { data: convs } = await cq;
+      const ids = ((convs ?? []) as any[]).map((c) => c.id as string);
+      if (ids.length === 0) return [];
+      q = q.in("entity_id", ids);
+    }
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    const list = (rows ?? []) as any[];
+
+    const convIds = [...new Set(list.map((r) => r.entity_id).filter(Boolean))] as string[];
+    const convMap = new Map<string, { name: string | null; instance: string | null }>();
+    if (convIds.length) {
+      const { data: convs } = await context.supabase
+        .from("conversations")
+        .select("id, contacts(name, phone), instances(instance_name)")
+        .in("id", convIds.slice(0, 300));
+      for (const c of (convs ?? []) as any[]) {
+        convMap.set(c.id, {
+          name: c.contacts?.name ?? c.contacts?.phone ?? null,
+          instance: c.instances?.instance_name ?? null,
+        });
+      }
+    }
+    return list.map((r) => ({
+      id: r.id as string,
+      company_name: (r.companies?.name ?? null) as string | null,
+      user_name: (r.users?.name ?? r.users?.email ?? null) as string | null,
+      action: r.action as string,
+      conversation_id: (r.entity_id ?? null) as string | null,
+      conversation_name: convMap.get(r.entity_id)?.name ?? null,
+      instance_name: convMap.get(r.entity_id)?.instance ?? null,
+      details: (r.details ?? {}) as Record<string, any>,
+      created_at: r.created_at as string,
+    }));
   });

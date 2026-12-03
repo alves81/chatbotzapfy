@@ -276,6 +276,28 @@ async function ensureConversation(
   // New conversations arrive as PENDING (waiting for an agent to pick up).
   // Groups keep status='open' since group handling is manual/toggle-based.
   const initialStatus = opts?.is_group ? "open" : "pending";
+  // Retry with backoff on transient/concurrency failures; every attempt
+  // re-selects first so the operation stays idempotent.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) {
+      await new Promise((r) => setTimeout(r, 150 * 2 ** (attempt - 1) + Math.random() * 100));
+      const found = await findConversation(company_id, instance_id, contact_id);
+      if (found) return found.id as string;
+    }
+    const id = await tryCreateConversation(company_id, instance_id, contact_id, initialStatus, opts);
+    if (id) return id;
+  }
+  console.error("ensureConversation: gave up after retries");
+  return null;
+}
+
+async function tryCreateConversation(
+  company_id: string,
+  instance_id: string,
+  contact_id: string,
+  initialStatus: string,
+  opts?: { is_group?: boolean; remote_jid?: string | null },
+): Promise<string | null> {
   const { data: created, error } = await supabase
     .from("conversations")
     .insert({
