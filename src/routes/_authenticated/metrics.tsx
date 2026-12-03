@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_authenticated/metrics")({
 });
 
 const COLS = [
+  ["received", "Entraram no Atendimento"],
   ["created", "Novas conversas"],
   ["opened", "Assumidas/abertas"],
   ["closed", "Fechadas"],

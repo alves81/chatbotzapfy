@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth, type AppRole } from "./auth-provider";
 import { Button } from "./ui/button";
+import { useCompanyAlerts, useCompanyAlertsListener } from "./company-alerts";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }>; roles?: AppRole[] };
 
@@ -71,6 +72,8 @@ export function AppSidebar() {
 
   const isActive = (url: string) => (url === "/" ? pathname === "/" : pathname.startsWith(url));
   const allowed = (item: Item) => !item.roles || hasAnyRole(item.roles);
+  useCompanyAlertsListener(hasAnyRole(["super_admin", "admin", "supervisor"]));
+  const { unread } = useCompanyAlerts();
 
   return (
     <Sidebar collapsible="icon">
@@ -99,6 +102,9 @@ export function AppSidebar() {
                     <Link to={item.url} className="flex items-center gap-2">
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
+                      {item.url === "/company-overview" && unread > 0 && (
+                        <span aria-label={`${unread} novas notificações`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>
+                      )}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

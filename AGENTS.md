@@ -3,3 +3,5 @@
 - Conversation open/close/transfer/forward actions write activity_logs (conversation_opened/closed/transferred, messages_forwarded) via logConvEvent in src/lib/inbox.functions.ts — /metrics counts these rows.
 - Cross-company views (src/lib/company-insights.functions.ts) use the admin client only after checking role; non-super_admin is limited to own company.
 - /conversations accepts ?c=<conversationId>&m=<messageId> to open a chat and focus a message; bubbles are wrapped in id="msg-<id>".
+- Conversation entries are logged as activity_logs "conversation_received" by DB trigger app_private.log_conversation_received (insert + closed→pending) — covers webhook and manual paths.
+- Company alerts: realtime listener mounted once in app-sidebar (src/components/company-alerts.tsx module store); pages only read the store.

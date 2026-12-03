@@ -136,7 +136,8 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
             <p className="py-6 text-center text-sm text-muted-foreground">Nada encontrado para esses filtros.</p>
           )}
           {rows.map((r) => (
-            <div key={r.id} className="rounded-md border p-3">
+            <div key={r.id} className={`rounded-md border p-3 ${isTx && conv !== r.conversation_id ? "cursor-pointer hover:bg-muted/50" : ""}`}
+              onClick={(e) => { if (isTx && !(e.target as HTMLElement).closest("button,a,audio")) setConv(r.conversation_id); }}>
               <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {r.message_type === "audio" ? <Mic className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}
                 <span className="font-medium text-foreground">{r.conversation_name ?? "Sem nome"}</span>
@@ -152,7 +153,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
               {r.text && <p className="whitespace-pre-wrap text-sm">{r.text}</p>}
               {r.message_type === "audio" && (
                 <div className="mt-1 space-y-1">
-                  {r.media_url && <audio controls preload="none" src={r.media_url} className="h-8 w-full max-w-sm" />}
+                  {r.media_url && <audio onPlay={() => isTx && setConv(r.conversation_id)} controls preload="none" src={r.media_url} className="h-8 w-full max-w-sm" />}
                   {r.transcript ? (
                     <p className="whitespace-pre-wrap border-l-2 pl-2 text-sm italic">{r.transcript}</p>
                   ) : (

@@ -85,7 +85,8 @@ export const getConversationMetrics = createServerFn({ method: "POST" })
         return count ?? 0;
       };
       const act = (a: string) => cnt("activity_logs", (q) => q.eq("action", a).gte("created_at", since));
-      const [created, opened, closed, transferred, inbound, outbound, fwd] = await Promise.all([
+      const [received, created, opened, closed, transferred, inbound, outbound, fwd] = await Promise.all([
+        act("conversation_received"),
         cnt("conversations", (q) => q.gte("created_at", since)),
         act("conversation_opened"), act("conversation_closed"), act("conversation_transferred"),
         cnt("messages", (q) => q.eq("from_me", false).gte("timestamp", since)),
@@ -93,7 +94,7 @@ export const getConversationMetrics = createServerFn({ method: "POST" })
         admin.from("activity_logs").select("details").eq("company_id", c.id).eq("action", "messages_forwarded").gte("created_at", since).limit(5000),
       ]);
       const forwarded = ((fwd.data ?? []) as any[]).reduce((s, r) => s + Number(r.details?.messages ?? 0), 0);
-      return { company_id: c.id, company: c.name, created, opened, closed, transferred, forwarded, inbound, outbound };
+      return { company_id: c.id, company: c.name, received, created, opened, closed, transferred, forwarded, inbound, outbound };
     }));
     return { rows, since };
   });

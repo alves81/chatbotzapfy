@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell } from "lucide-react";
+import { markAlertsRead, useCompanyAlerts } from "@/components/company-alerts";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Users, Inbox, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -28,6 +30,11 @@ function Page() {
     enabled: !!cid,
   });
   const k = data?.kpis;
+  const qc = useQueryClient();
+  const { alerts, unread } = useCompanyAlerts();
+  const mine = alerts.filter((a) => a.company_id === cid);
+  useEffect(() => { markAlertsRead(); }, [unread]);
+  useEffect(() => { if (mine.length) qc.invalidateQueries({ queryKey: ["company-overview", cid] }); }, [mine.length, cid, qc]);
   return (
     <AppShell>
       <div className="space-y-4 p-4 md:p-6">
@@ -44,6 +51,19 @@ function Page() {
           </Select>
         </div>
         {(listErr || error) && <p className="text-sm text-destructive">{((listErr || error) as Error).message}</p>}
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><Bell className="h-4 w-4" />Notificações desta empresa</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            {mine.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma conversa nova ou fechada desde que você abriu o app.</p>}
+            {mine.slice(0, 8).map((a) => (
+              <div key={a.id} className="flex items-center gap-2 text-sm">
+                <Badge variant={a.kind === "new" ? "default" : "secondary"} className="text-[10px]">{a.kind === "new" ? "Nova conversa" : "Fechada"}</Badge>
+                <span className="text-xs text-muted-foreground">{new Date(a.at).toLocaleTimeString("pt-BR")}</span>
+                {cid === list?.own && <Link to="/conversations" search={{ c: a.conversation_id }} className="ml-auto text-xs text-primary hover:underline">Abrir</Link>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
         {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
         {k && (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
