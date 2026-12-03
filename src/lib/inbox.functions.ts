@@ -19,6 +19,15 @@ async function getProfile(supabase: any, userId: string) {
   return data as { company_id: string; role: string };
 }
 
+async function logConvEvent(supabase: any, companyId: string, userId: string, action: string, entityId: string | null, details: Record<string, unknown> = {}) {
+  // Metrics read these rows; never let a logging failure break the user action.
+  try {
+    await supabase.from("activity_logs").insert({
+      company_id: companyId, user_id: userId, action, entity_type: "conversation", entity_id: entityId, details,
+    });
+  } catch {}
+}
+
 export const listConversations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -384,11 +393,14 @@ export const setConversationStatus = createServerFn({ method: "POST" })
       .parse(input)
   )
   .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
     const { error } = await context.supabase
       .from("conversations")
       .update({ status: data.status })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (data.status !== "pending")
+      await logConvEvent(context.supabase, profile.company_id, String(context.userId), data.status === "closed" ? "conversation_closed" : "conversation_opened", data.id);
     return { ok: true };
   });
 
@@ -570,7 +582,8 @@ export const transferConversation = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (uErr) throw new Error(uErr.message);
 
-    await context.supabase.from("internal_notes").insert({
+await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_transferred", data.id, { to_user: data.target_user_id ?? null, to_queue: data.target_queue_id ?? null });
+        await context.supabase.from("internal_notes").insert({
       company_id: profile.company_id,
       conversation_id: data.id,
       user_id: context.userId,
@@ -735,6 +748,8 @@ export const claimConversation = createServerFn({ method: "POST" })
       .update({ assigned_user_id: String(context.userId), status: "open" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    const profile = await getProfile(context.supabase, String(context.userId));
+    await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_opened", data.id);
     return { ok: true };
   });
 
@@ -916,6 +931,7 @@ export const forwardMessages = createServerFn({ method: "POST" })
     }
 
     if (sent === 0) throw new Error("Nada foi encaminhado. Verifique os contatos selecionados.");
+    await logConvEvent(context.supabase, profile.company_id, String(context.userId), "messages_forwarded", null, { messages: sent, recipients: data.contact_ids.length });
     return { forwarded: sent, recipients: data.contact_ids.length };
   });
 
@@ -935,6 +951,7 @@ export const closeConversations = createServerFn({ method: "POST" })
       .in("id", data.conversation_ids)
       .select("id");
     if (error) throw new Error(error.message);
+    for (const r of rows ?? []) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_closed", (r as any).id);
     return { closed: (rows ?? []).length };
   });
 

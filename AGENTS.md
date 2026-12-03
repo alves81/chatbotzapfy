@@ -1,2 +1,5 @@
 - Chat media signed URLs use MEDIA_SIGNED_URL_TTL_SECONDS (src/lib/media.ts), kept equal to the webhook's SIGNED_URL_TTL — stored links must outlive the message history.
 - Audio transcription uses @lovable.dev/ai-gateway (openai/gpt-transcribe) in src/lib/transcribe.server.ts, saved to messages.transcript so search covers it.
+- Conversation open/close/transfer/forward actions write activity_logs (conversation_opened/closed/transferred, messages_forwarded) via logConvEvent in src/lib/inbox.functions.ts — /metrics counts these rows.
+- Cross-company views (src/lib/company-insights.functions.ts) use the admin client only after checking role; non-super_admin is limited to own company.
+- /conversations accepts ?c=<conversationId>&m=<messageId> to open a chat and focus a message; bubbles are wrapped in id="msg-<id>".

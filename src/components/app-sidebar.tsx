@@ -17,7 +17,7 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
-  BarChart3, MessagesSquare, Mic } from "lucide-react";
+  BarChart3, MessagesSquare, Mic, Building2, Activity } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -50,6 +50,8 @@ const operationItems: Item[] = [
   { title: "Chatbots", url: "/chatbots", icon: Bot, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Automações", url: "/automations", icon: Zap, roles: ["super_admin", "admin", "supervisor"] },
   { title: "Relatórios", url: "/reports", icon: BarChart3, roles: ["super_admin", "admin", "supervisor"] },
+  { title: "Métricas", url: "/metrics", icon: Activity, roles: ["super_admin", "admin", "supervisor"] },
+  { title: "Visão por empresa", url: "/company-overview", icon: Building2, roles: ["super_admin", "admin", "supervisor"] },
   { title: "IA", url: "/ai", icon: Sparkles, roles: ["super_admin", "admin", "supervisor"] },
 ];
 

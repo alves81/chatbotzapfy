@@ -34,6 +34,22 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
       searchFn({ data: { q: term, conversation_id: conv === ALL ? null : conv, only_audio: mode === "transcripts" } }),
   });
 
+  const isTx = mode === "transcripts";
+  const { data: allRows = [] } = useQuery({
+    queryKey: ["msg-history", mode, "list", term],
+    queryFn: () => searchFn({ data: { q: term, conversation_id: null, only_audio: true } }),
+    enabled: isTx,
+  });
+  const convList = (() => {
+    const map = new Map<string, { id: string; name: string; instance: string | null; count: number; last: string; snippet: string | null }>();
+    for (const r of allRows) {
+      const e = map.get(r.conversation_id);
+      if (e) e.count++;
+      else map.set(r.conversation_id, { id: r.conversation_id, name: r.conversation_name ?? "Sem nome", instance: r.instance_name, count: 1, last: r.timestamp, snippet: r.transcript });
+    }
+    return [...map.values()];
+  })();
+
   const transcribe = async (id: string) => {
     setBusyId(id);
     const t = toast.loading("Transcrevendo áudio…");
@@ -59,6 +75,29 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
             : "Busque no texto e nos áudios transcritos sem abrir o chat."}
         </p>
       </div>
+      <div className={isTx ? "grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]" : ""}>
+      {isTx && (
+        <Card className="lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
+          <CardHeader className="pb-2"><CardTitle className="text-base">Conversas com áudio</CardTitle></CardHeader>
+          <CardContent className="space-y-1 p-2">
+            <button type="button" onClick={() => setConv(ALL)} className={`w-full rounded-md px-3 py-2 text-left text-sm ${conv === ALL ? "bg-accent font-medium" : "hover:bg-muted"}`}>
+              Todas as conversas
+            </button>
+            {convList.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">Nenhum áudio encontrado.</p>}
+            {convList.map((c) => (
+              <button key={c.id} type="button" onClick={() => setConv(c.id)} aria-pressed={conv === c.id}
+                className={`w-full rounded-md px-3 py-2 text-left ${conv === c.id ? "bg-accent" : "hover:bg-muted"}`}>
+                <div className="flex items-center gap-2 text-sm">
+                  <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                  <Badge variant="secondary" className="shrink-0 text-[10px]">{c.count}</Badge>
+                </div>
+                <p className="truncate text-xs text-muted-foreground">{c.snippet ?? "Sem transcrição"}</p>
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader className="pb-3">
           <form
@@ -68,7 +107,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
               setTerm(q);
             }}
           >
-            <Select value={conv} onValueChange={setConv}>
+            {!isTx && <Select value={conv} onValueChange={setConv}>
               <SelectTrigger className="h-9 w-64" aria-label="Conversa"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>Todas as conversas</SelectItem>
@@ -79,7 +118,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select>}
             <Input
               className="h-9 w-72"
               placeholder={mode === "transcripts" ? "Buscar no que foi dito…" : "Buscar no texto e nos áudios…"}
@@ -106,7 +145,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
                   {r.from_me ? "enviada" : r.author ? `recebida · ${r.author}` : "recebida"}
                 </Badge>
                 <span className="ml-auto">{new Date(r.timestamp).toLocaleString("pt-BR")}</span>
-                <Link to="/conversations" title="Abrir no Atendimento" className="hover:text-foreground">
+                <Link to="/conversations" search={{ c: r.conversation_id, m: r.id }} title="Abrir no Atendimento" aria-label="Abrir no Atendimento" className="hover:text-foreground">
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -130,6 +169,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
           ))}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

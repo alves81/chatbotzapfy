@@ -101,7 +101,13 @@ import {
 } from "@/lib/inbox.functions";
 
 
-export const Route = createFileRoute("/_authenticated/conversations")({ component: Page });
+export const Route = createFileRoute("/_authenticated/conversations")({
+  validateSearch: (search: Record<string, unknown>): { c?: string; m?: string } => ({
+    ...(typeof search["c"] === "string" ? { c: search["c"] } : {}),
+    ...(typeof search["m"] === "string" ? { m: search["m"] } : {}),
+  }),
+  component: Page,
+});
 
 type ConvRow = {
   id: string;
@@ -194,7 +200,9 @@ function Page() {
   useEffect(() => {
     if (typeof window !== "undefined") window.localStorage.setItem(GROUPS_KEY, showGroups ? "1" : "0");
   }, [showGroups]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const deepLink = Route.useSearch();
+  const [selectedId, setSelectedId] = useState<string | null>(deepLink.c ?? null);
+  useEffect(() => { if (deepLink.c) setSelectedId(deepLink.c); }, [deepLink.c]);
 
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
@@ -346,9 +354,22 @@ function Page() {
     if (selectedId) markReadFn({ data: { id: selectedId } }).then(() => qc.invalidateQueries({ queryKey: ["inbox-convs"] }));
   }, [selectedId, markReadFn, qc]);
 
+  const focusedRef = useRef<string | null>(null);
   useEffect(() => {
+    const target = deepLink.m && selectedId === deepLink.c ? deepLink.m : null;
+    if (target && focusedRef.current !== target) {
+      const el = document.getElementById(`msg-${target}`);
+      if (el) {
+        focusedRef.current = target;
+        el.scrollIntoView({ block: "center" });
+        el.classList.add("ring-2", "ring-primary", "rounded-lg");
+        setTimeout(() => el.classList.remove("ring-2", "ring-primary", "rounded-lg"), 2500);
+        return;
+      }
+    }
+    if (target && focusedRef.current === target) return;
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages.length, selectedId]);
+  }, [messages.length, selectedId, deepLink.m, deepLink.c]);
 
   const sendMut = useMutation({
     mutationFn: async (text: string) => {
@@ -1206,8 +1227,8 @@ function Page() {
                     isOutbound(prev.from_me) === isOutbound(m.from_me) &&
                     (prev.participant_jid ?? null) === (m.participant_jid ?? null);
                   return (
+                    <div key={m.id} id={`msg-${m.id}`}>
                     <MessageBubble
-                      key={m.id}
                       m={m}
                       isGroup={!!(conv as any)?.is_group}
                       grouped={sameSender}
@@ -1225,6 +1246,7 @@ function Page() {
                       selected={selectedMsgIds.has(m.id)}
                       onToggleSelect={() => toggleMsgSelected(m.id)}
                     />
+                    </div>
                   );
                 })}
                 {messages.length === 0 && (

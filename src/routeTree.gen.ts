@@ -19,11 +19,13 @@ import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
 import { Route as AuthenticatedChatbotsRouteImport } from './routes/_authenticated/chatbots'
+import { Route as AuthenticatedCompanyOverviewRouteImport } from './routes/_authenticated/company-overview'
 import { Route as AuthenticatedContactsRouteImport } from './routes/_authenticated/contacts'
 import { Route as AuthenticatedConversationsRouteImport } from './routes/_authenticated/conversations'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedInstancesRouteImport } from './routes/_authenticated/instances'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
+import { Route as AuthenticatedMetricsRouteImport } from './routes/_authenticated/metrics'
 import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticated/pipeline'
 import { Route as AuthenticatedQueuesRouteImport } from './routes/_authenticated/queues'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
@@ -85,6 +87,12 @@ const AuthenticatedChatbotsRoute = AuthenticatedChatbotsRouteImport.update({
   path: '/chatbots',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCompanyOverviewRoute =
+  AuthenticatedCompanyOverviewRouteImport.update({
+    id: '/company-overview',
+    path: '/company-overview',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedContactsRoute = AuthenticatedContactsRouteImport.update({
   id: '/contacts',
   path: '/contacts',
@@ -109,6 +117,11 @@ const AuthenticatedInstancesRoute = AuthenticatedInstancesRouteImport.update({
 const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMetricsRoute = AuthenticatedMetricsRouteImport.update({
+  id: '/metrics',
+  path: '/metrics',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPipelineRoute = AuthenticatedPipelineRouteImport.update({
@@ -175,11 +188,13 @@ export interface FileRoutesByFullPath {
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
   '/chatbots': typeof AuthenticatedChatbotsRoute
+  '/company-overview': typeof AuthenticatedCompanyOverviewRoute
   '/contacts': typeof AuthenticatedContactsRoute
   '/conversations': typeof AuthenticatedConversationsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/instances': typeof AuthenticatedInstancesRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/metrics': typeof AuthenticatedMetricsRoute
   '/pipeline': typeof AuthenticatedPipelineRoute
   '/queues': typeof AuthenticatedQueuesRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -201,11 +216,13 @@ export interface FileRoutesByTo {
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
   '/chatbots': typeof AuthenticatedChatbotsRoute
+  '/company-overview': typeof AuthenticatedCompanyOverviewRoute
   '/contacts': typeof AuthenticatedContactsRoute
   '/conversations': typeof AuthenticatedConversationsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/instances': typeof AuthenticatedInstancesRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/metrics': typeof AuthenticatedMetricsRoute
   '/pipeline': typeof AuthenticatedPipelineRoute
   '/queues': typeof AuthenticatedQueuesRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -229,11 +246,13 @@ export interface FileRoutesById {
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
   '/_authenticated/chatbots': typeof AuthenticatedChatbotsRoute
+  '/_authenticated/company-overview': typeof AuthenticatedCompanyOverviewRoute
   '/_authenticated/contacts': typeof AuthenticatedContactsRoute
   '/_authenticated/conversations': typeof AuthenticatedConversationsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/instances': typeof AuthenticatedInstancesRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
+  '/_authenticated/metrics': typeof AuthenticatedMetricsRoute
   '/_authenticated/pipeline': typeof AuthenticatedPipelineRoute
   '/_authenticated/queues': typeof AuthenticatedQueuesRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
@@ -257,11 +276,13 @@ export interface FileRouteTypes {
     | '/automations'
     | '/campaigns'
     | '/chatbots'
+    | '/company-overview'
     | '/contacts'
     | '/conversations'
     | '/dashboard'
     | '/instances'
     | '/messages'
+    | '/metrics'
     | '/pipeline'
     | '/queues'
     | '/reports'
@@ -283,11 +304,13 @@ export interface FileRouteTypes {
     | '/automations'
     | '/campaigns'
     | '/chatbots'
+    | '/company-overview'
     | '/contacts'
     | '/conversations'
     | '/dashboard'
     | '/instances'
     | '/messages'
+    | '/metrics'
     | '/pipeline'
     | '/queues'
     | '/reports'
@@ -310,11 +333,13 @@ export interface FileRouteTypes {
     | '/_authenticated/automations'
     | '/_authenticated/campaigns'
     | '/_authenticated/chatbots'
+    | '/_authenticated/company-overview'
     | '/_authenticated/contacts'
     | '/_authenticated/conversations'
     | '/_authenticated/dashboard'
     | '/_authenticated/instances'
     | '/_authenticated/messages'
+    | '/_authenticated/metrics'
     | '/_authenticated/pipeline'
     | '/_authenticated/queues'
     | '/_authenticated/reports'
@@ -409,6 +434,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatbotsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/company-overview': {
+      id: '/_authenticated/company-overview'
+      path: '/company-overview'
+      fullPath: '/company-overview'
+      preLoaderRoute: typeof AuthenticatedCompanyOverviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/contacts': {
       id: '/_authenticated/contacts'
       path: '/contacts'
@@ -442,6 +474,13 @@ declare module '@tanstack/react-router' {
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof AuthenticatedMessagesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/metrics': {
+      id: '/_authenticated/metrics'
+      path: '/metrics'
+      fullPath: '/metrics'
+      preLoaderRoute: typeof AuthenticatedMetricsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pipeline': {
@@ -523,11 +562,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRoute
   AuthenticatedChatbotsRoute: typeof AuthenticatedChatbotsRoute
+  AuthenticatedCompanyOverviewRoute: typeof AuthenticatedCompanyOverviewRoute
   AuthenticatedContactsRoute: typeof AuthenticatedContactsRoute
   AuthenticatedConversationsRoute: typeof AuthenticatedConversationsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedInstancesRoute: typeof AuthenticatedInstancesRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
+  AuthenticatedMetricsRoute: typeof AuthenticatedMetricsRoute
   AuthenticatedPipelineRoute: typeof AuthenticatedPipelineRoute
   AuthenticatedQueuesRoute: typeof AuthenticatedQueuesRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
@@ -544,11 +585,13 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRoute,
   AuthenticatedChatbotsRoute: AuthenticatedChatbotsRoute,
+  AuthenticatedCompanyOverviewRoute: AuthenticatedCompanyOverviewRoute,
   AuthenticatedContactsRoute: AuthenticatedContactsRoute,
   AuthenticatedConversationsRoute: AuthenticatedConversationsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedInstancesRoute: AuthenticatedInstancesRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
+  AuthenticatedMetricsRoute: AuthenticatedMetricsRoute,
   AuthenticatedPipelineRoute: AuthenticatedPipelineRoute,
   AuthenticatedQueuesRoute: AuthenticatedQueuesRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
