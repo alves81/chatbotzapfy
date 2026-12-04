@@ -880,6 +880,7 @@ export type Database = {
       }
       conversations: {
         Row: {
+          last_inbound_at: string | null
           assigned_user_id: string | null
           company_id: string
           contact_id: string
@@ -897,6 +898,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          last_inbound_at?: string | null
           assigned_user_id?: string | null
           company_id: string
           contact_id: string
@@ -913,6 +915,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          last_inbound_at?: string | null
           assigned_user_id?: string | null
           company_id?: string
           contact_id?: string
@@ -1153,6 +1156,11 @@ export type Database = {
       }
       instances: {
         Row: {
+          provider: string
+          meta_phone_number_id: string | null
+          meta_waba_id: string | null
+          meta_display_phone: string | null
+          meta_access_token: string | null
           assigned_user_id: string | null
           company_id: string
           created_at: string
@@ -1170,6 +1178,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          provider?: string
+          meta_phone_number_id?: string | null
+          meta_waba_id?: string | null
+          meta_display_phone?: string | null
+          meta_access_token?: string | null
           assigned_user_id?: string | null
           company_id: string
           created_at?: string
@@ -1186,6 +1199,11 @@ export type Database = {
           webhook_url?: string | null
         }
         Update: {
+          provider?: string
+          meta_phone_number_id?: string | null
+          meta_waba_id?: string | null
+          meta_display_phone?: string | null
+          meta_access_token?: string | null
           assigned_user_id?: string | null
           company_id?: string
           created_at?: string
@@ -1463,6 +1481,9 @@ export type Database = {
       }
       platform_settings: {
         Row: {
+          meta_app_secret: string | null
+          meta_verify_token: string | null
+          meta_graph_version: string
           created_at: string
           evolution_api_key: string | null
           evolution_url: string | null
@@ -1472,6 +1493,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          meta_app_secret?: string | null
+          meta_verify_token?: string | null
+          meta_graph_version?: string
           created_at?: string
           evolution_api_key?: string | null
           evolution_url?: string | null
@@ -1480,6 +1504,9 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          meta_app_secret?: string | null
+          meta_verify_token?: string | null
+          meta_graph_version?: string
           created_at?: string
           evolution_api_key?: string | null
           evolution_url?: string | null
@@ -1754,6 +1781,15 @@ export type Database = {
       }
       templates: {
         Row: {
+          source: string
+          meta_template_id: string | null
+          meta_name: string | null
+          meta_language: string | null
+          meta_status: string | null
+          meta_category: string | null
+          meta_waba_id: string | null
+          meta_components: Json | null
+          meta_variables: Json
           body: string
           category: string | null
           company_id: string
@@ -1766,6 +1802,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          source?: string
+          meta_template_id?: string | null
+          meta_name?: string | null
+          meta_language?: string | null
+          meta_status?: string | null
+          meta_category?: string | null
+          meta_waba_id?: string | null
+          meta_components?: Json | null
+          meta_variables?: Json
           body: string
           category?: string | null
           company_id: string
@@ -1777,6 +1822,15 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          source?: string
+          meta_template_id?: string | null
+          meta_name?: string | null
+          meta_language?: string | null
+          meta_status?: string | null
+          meta_category?: string | null
+          meta_waba_id?: string | null
+          meta_components?: Json | null
+          meta_variables?: Json
           body?: string
           category?: string | null
           company_id?: string

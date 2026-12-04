@@ -95,6 +95,13 @@ erDiagram
 | `automation_logs.result` | success, error | `"sent"` (webhook `runKeywordResponses`) | Insert falha silenciosamente |
 | `automation_logs.automation_id` | FK NOT NULL → `automations.id` | id de `keyword_responses` | Insert falha (FK) — o log de respostas automáticas nunca é gravado |
 
+**[ATUALIZADO 04/12/2026 — migration 0005, API oficial da Meta]**
+- `instances`: `provider` (`evolution` | `meta`, default `evolution`), `meta_phone_number_id` (único quando preenchido), `meta_waba_id`, `meta_display_phone`, `meta_access_token`. O token **não tem GRANT** para `authenticated`; só o servidor (service role) lê.
+- `platform_settings`: `meta_app_secret`, `meta_verify_token`, `meta_graph_version` (default `v21.0`).
+- `templates`: `source` (`local` | `meta`), `meta_template_id` (único por empresa), `meta_name`, `meta_language`, `meta_status`, `meta_category`, `meta_waba_id`, `meta_components` (jsonb da Meta), `meta_variables` (jsonb: lista do que preenche `{{1}}`, `{{2}}`…).
+- `conversations.last_inbound_at`: última mensagem recebida do cliente, usada pela janela de 24h. Preenchida retroativamente a partir de `messages`.
+- `messages.message_type` aceita também `template, reaction, interactive, unknown`.
+
 ## 4. Índices relevantes (além das chaves primárias)
 
 - `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone.
@@ -165,7 +172,7 @@ Os jobs chamam a URL do projeto publicado (`project--<id>.lovable.app`) com o se
 ## 10. Migrations
 
 - Histórico antigo: `supabase/migrations/*.sql` (31 arquivos, junho–julho 2026).
-- Atuais: `drizzle/migrations/0000..0004_*.sql` (0004 = correções P1–P5, 04/12/2026), aplicadas pela ferramenta do Lovable (Drizzle Kit, journal em `drizzle/migrations/meta/`). `drizzle/schema.ts` é um placeholder vazio — **não** há modelos ORM; o código usa `@supabase/supabase-js`.
+- Atuais: `drizzle/migrations/0000..0005_*.sql` (0004 = correções P1–P5; 0005 = API oficial da Meta, 04/12/2026), aplicadas pela ferramenta do Lovable (Drizzle Kit, journal em `drizzle/migrations/meta/`). `drizzle/schema.ts` é um placeholder vazio — **não** há modelos ORM; o código usa `@supabase/supabase-js`.
 - **[REVISÃO]** `drizzle.config.ts` lê `LOVABLE_DB_MIGRATION_URL`. Fora do Lovable, use outra connection string ou aplique os `.sql` na ordem: primeiro `supabase/migrations` (por data), depois `drizzle/migrations` 0000→0003.
 - **[REVISÃO]** Uma migration antiga executou `UPDATE public.conversations SET status='closed'` (todas as conversas da época foram fechadas na troca para pending/open/closed). Isso é histórico, mas não rode de novo num banco com dados.
 - **[REVISÃO]** Tabelas sem uso no código: `automations`, `ai_knowledge_docs` (nenhuma leitura ou escrita). `automation_logs` só recebe o insert que falha (ver seção 3). `conversations.queue_id` é gravado (transferência e chatbot), mas não há distribuição automática por fila.
