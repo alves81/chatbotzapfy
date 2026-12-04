@@ -84,7 +84,9 @@ erDiagram
 | automation_logs.result | success, error |
 | platform_settings.id | sempre `true` (tabela de linha única) |
 
-**[REVISÃO] CHECKs que divergem do que o código grava** (as constraints acima vêm das migrations e do catálogo; o código usa outros valores):
+**[ATUALIZADO 04/12/2026 — migration 0004]** As divergências abaixo foram corrigidas: `chatbot_blocks.type` aceita também `start, send_text, transfer`; `keyword_responses.match_type` aceita `exact, contains, starts_with, regex`; `automation_logs` ganhou `keyword_response_id` (FK `keyword_responses`, ON DELETE CASCADE), `automation_id` passou a ser opcional e o CHECK `automation_logs_origem_check` exige um dos dois. Histórico do problema:
+
+**[REVISÃO] CHECKs que divergiam do que o código grava** (as constraints acima vêm das migrations e do catálogo; o código usa outros valores):
 
 | Constraint | Banco aceita | Código grava | Efeito provável |
 |---|---|---|---|
@@ -121,6 +123,7 @@ Views: **nenhuma**.
 
 ## 6. Políticas RLS (resumo)
 
+- **[ATUALIZADO 04/12/2026 — migration 0004] Escrita por papel:** em `templates, campaigns, campaign_recipients, chatbot_flows, chatbot_blocks, chatbot_connections, chatbot_sessions, keyword_responses, ai_config` o `tenant_all` foi trocado por `tenant_select` (leitura: empresa toda) + `tenant_insert/update/delete_by_role` (super_admin, admin, supervisor). Em `queues` e `queue_users`, escrita só super_admin/admin. As demais tabelas continuam com `tenant_all`.
 - **Padrão `tenant_all`** (ALL, authenticated, por `company_id`): contacts, contact_tags, contact_custom_values, custom_fields, tags, templates, instances, campaigns, campaign_recipients, schedules, schedule_executions, activity_logs, queues, queue_users, conversations, messages, internal_notes, pipeline_stages, deals, deal_history, chatbot_*, keyword_responses, automations, automation_logs, ai_config, ai_knowledge_docs.
 - **companies**: SELECT própria empresa ou super_admin; UPDATE admin/super_admin da própria empresa ou super_admin; INSERT/DELETE negados pela API (feitos no servidor com cliente admin após checagem — `src/lib/company.functions.ts`).
 - **users**: SELECT próprio, mesma empresa ou super_admin; UPDATE próprio (sem trocar papel — trigger) ou admin (apenas usuários que ele criou, da própria empresa, papéis operator/supervisor) ou super_admin; INSERT/DELETE no mesmo critério.
@@ -136,7 +139,8 @@ Views: **nenhuma**.
 ## 7. Storage (buckets)
 
 Todos **privados**: `media`, `logos`, `knowledge`, `imports`.
-- **[REVISÃO]** Os buckets **não são criados por nenhuma migration** (só as políticas de `storage.objects` estão versionadas). Num Supabase novo é preciso criá-los manualmente.
+- **[ATUALIZADO]** Desde a migration 0004 os quatro buckets são criados por migration (`ON CONFLICT DO NOTHING`).
+- **[REVISÃO]** Antes disso os buckets **não eram criados por nenhuma migration** (só as políticas de `storage.objects` estão versionadas). Num Supabase novo é preciso criá-los manualmente.
 - Uso real no código: `media` (webhook, envio de mídia/áudio, transcrição) e `logos` (Configurações). `knowledge` e `imports` **não são usados** pelo código atual.
 - Caminho dos arquivos: `<company_id>/...` — a política de `storage.objects` só permite ler/gravar quando a primeira pasta é a empresa do usuário.
 - Mídias do chat são servidas por **URLs assinadas de 5 anos** (`MEDIA_SIGNED_URL_TTL_SECONDS` em `src/lib/media.ts`, igual ao `SIGNED_URL_TTL` do webhook). O link fica salvo em `messages.media_url`.
@@ -161,7 +165,7 @@ Os jobs chamam a URL do projeto publicado (`project--<id>.lovable.app`) com o se
 ## 10. Migrations
 
 - Histórico antigo: `supabase/migrations/*.sql` (31 arquivos, junho–julho 2026).
-- Atuais: `drizzle/migrations/0000..0003_*.sql`, aplicadas pela ferramenta do Lovable (Drizzle Kit, journal em `drizzle/migrations/meta/`). `drizzle/schema.ts` é um placeholder vazio — **não** há modelos ORM; o código usa `@supabase/supabase-js`.
+- Atuais: `drizzle/migrations/0000..0004_*.sql` (0004 = correções P1–P5, 04/12/2026), aplicadas pela ferramenta do Lovable (Drizzle Kit, journal em `drizzle/migrations/meta/`). `drizzle/schema.ts` é um placeholder vazio — **não** há modelos ORM; o código usa `@supabase/supabase-js`.
 - **[REVISÃO]** `drizzle.config.ts` lê `LOVABLE_DB_MIGRATION_URL`. Fora do Lovable, use outra connection string ou aplique os `.sql` na ordem: primeiro `supabase/migrations` (por data), depois `drizzle/migrations` 0000→0003.
 - **[REVISÃO]** Uma migration antiga executou `UPDATE public.conversations SET status='closed'` (todas as conversas da época foram fechadas na troca para pending/open/closed). Isso é histórico, mas não rode de novo num banco com dados.
 - **[REVISÃO]** Tabelas sem uso no código: `automations`, `ai_knowledge_docs` (nenhuma leitura ou escrita). `automation_logs` só recebe o insert que falha (ver seção 3). `conversations.queue_id` é gravado (transferência e chatbot), mas não há distribuição automática por fila.
@@ -216,12 +220,13 @@ Os jobs chamam a URL do projeto publicado (`project--<id>.lovable.app`) com o se
 |---|---|
 | `id` | uuid NOT NULL DEFAULT gen_random_uuid() |
 | `company_id` | uuid NOT NULL |
-| `automation_id` | uuid NOT NULL |
+| `automation_id` | uuid (opcional desde 0004) |
 | `contact_id` | uuid |
 | `executed_at` | timestamp with time zone NOT NULL DEFAULT now() |
 | `result` | text |
 | `details` | text |
 | `created_at` | timestamp with time zone NOT NULL DEFAULT now() |
+| `keyword_response_id` | uuid → `keyword_responses.id` ON DELETE CASCADE (desde 0004) |
 
 ### `automations`
 

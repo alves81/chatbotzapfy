@@ -1,17 +1,17 @@
 # Problemas, pendências e pontos críticos
 
-> Levantamento estático do código em 04/12/2026 (commit `39909ca`). **Nada aqui foi corrigido.** Cada item precisa de autorização antes de virar alteração funcional. "Confirmado no código" = lido no fonte. "PRECISA DE VALIDAÇÃO" = depende do banco ou do ambiente real.
+> Levantamento estático do código em 04/12/2026 (commit `39909ca`). **P1–P5 foram corrigidos em 04/12/2026** (commit `a80c536`, migration `drizzle/migrations/0004_corrige_chatbot_automacoes_rls.sql`), com autorização do usuário. Os demais itens continuam abertos e precisam de autorização. "Confirmado no código" = lido no fonte. "PRECISA DE VALIDAÇÃO" = depende do banco ou do ambiente real.
 
 ## 1. Problemas encontrados
 
 ### Alta prioridade
 | # | Problema | Evidência | Status |
 |---|---|---|---|
-| P1 | **Chatbot incompatível com o CHECK de `chatbot_blocks.type`.** O código grava `start`, `send_text`, `transfer`; o banco só aceita `message, media, menu, question, condition, delay, add_tag, remove_tag, transfer_queue, transfer_operator, move_funnel, ai_response, end`. `createFlow` ignora o erro do bloco `start`; `saveFlowGraph` deve falhar; o runtime não encontra o `start` → fluxos nunca disparam | `chatbots.functions.ts:61,98`; migration com o CHECK; `BANCO_DE_DADOS.md` §3 | PRECISA DE VALIDAÇÃO no banco real (se o CHECK foi removido à mão, o problema não existe) |
-| P2 | **Respostas por palavra-chave com `starts_with`/`regex` violam o CHECK** (`exact, contains`) | `automations.functions.ts:15` | Confirmado no código; PRECISA DE VALIDAÇÃO no banco |
-| P3 | **Log de respostas automáticas nunca é gravado**: `automation_logs.automation_id` tem FK para `automations` (recebe id de `keyword_responses`) e `result='sent'` viola o CHECK | `evolution-webhook/index.ts:776` | Confirmado no código |
-| P4 | **Autorização por papel só no menu.** Rotas de admin/supervisor (templates, campanhas, chatbots, automações, IA, filas, auditoria) não checam papel na página nem na maioria das server functions; RLS só isola por empresa. Um `operator` acessa pela URL | `app-sidebar.tsx`; `*.functions.ts` sem checagem | Confirmado no código |
-| P5 | **Cron e buckets não reproduzíveis**: job `consolidate-groups-hourly` e buckets de Storage não estão nas migrations; o cron de agendamentos tem a URL do Lovable fixa | migrations | Confirmado |
+| P1 | **Chatbot incompatível com o CHECK de `chatbot_blocks.type`.** O código grava `start`, `send_text`, `transfer`; o banco só aceita `message, media, menu, question, condition, delay, add_tag, remove_tag, transfer_queue, transfer_operator, move_funnel, ai_response, end`. `createFlow` ignora o erro do bloco `start`; `saveFlowGraph` deve falhar; o runtime não encontra o `start` → fluxos nunca disparam | `chatbots.functions.ts:61,98`; migration com o CHECK; `BANCO_DE_DADOS.md` §3 | **CORRIGIDO** — confirmado no banco do Zapin; o CHECK passou a aceitar também `start`, `send_text`, `transfer`; `createFlow` desfaz o fluxo se o bloco inicial falhar. Testado no banco |
+| P2 | **Respostas por palavra-chave com `starts_with`/`regex` violam o CHECK** (`exact, contains`) | `automations.functions.ts:15` | **CORRIGIDO** — CHECK aceita `exact, contains, starts_with, regex`. Testado no banco |
+| P3 | **Log de respostas automáticas nunca é gravado**: `automation_logs.automation_id` tem FK para `automations` (recebe id de `keyword_responses`) e `result='sent'` viola o CHECK | `evolution-webhook/index.ts:776` | **CORRIGIDO** — nova coluna `automation_logs.keyword_response_id`, `automation_id` opcional, webhook grava `result='success'` e loga erro. Testado no banco |
+| P4 | **Autorização por papel só no menu.** Rotas de admin/supervisor (templates, campanhas, chatbots, automações, IA, filas, auditoria) não checam papel na página nem na maioria das server functions; RLS só isola por empresa. Um `operator` acessa pela URL | `app-sidebar.tsx`; `*.functions.ts` sem checagem | **CORRIGIDO** — server functions dessas telas chamam `requireRole` (`src/lib/authz.ts`) e a RLS restringe a escrita (leitura segue liberada na empresa). Testado no banco: operator lê, mas não escreve; continua criando agendamento pelo chat. As páginas ainda abrem pela URL, mas as ações dão "Sem permissão" |
+| P5 | **Cron e buckets não reproduzíveis**: job `consolidate-groups-hourly` e buckets de Storage não estão nas migrations; o cron de agendamentos tem a URL do Lovable fixa | migrations | **CORRIGIDO em parte** — buckets agora na migration 0004. Os jobs de cron dependem da URL de cada ambiente e são criados por `deploy/install-zapin.sh` (o job antigo do Lovable continua na migration histórica e é reagendado pelo instalador) |
 
 ### Média prioridade
 | # | Problema |
@@ -56,7 +56,7 @@
 | Bloco 5 — `docs/testes-manuais.md` | **não existe** |
 | Consolidação de grupos (o plano dizia para pular) | **implementada** (cron + manutenção manual) |
 | Push com aba fechada (Web Push) | não implementado (AGENTS.md) |
-| Corrigir P1–P5 | pendente de autorização |
+| Corrigir P1–P5 | **feito** em 04/12/2026 (aplicado no servidor zapin; **não** aplicado no banco do Lovable) |
 
 ## 4. Ainda a investigar (precisa de acesso ao ambiente real)
 - Estado real dos CHECKs de `chatbot_blocks` e `keyword_responses` no banco (P1, P2) e se há fluxos/respostas gravados.
