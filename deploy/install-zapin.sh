@@ -39,7 +39,7 @@ trap 'echo -e "${R}[ERRO]${N} falhou na linha $LINENO: $BASH_COMMAND" >&2' ERR
 [[ $EUID -eq 0 ]] || err "Execute como root."
 [[ -f $APP_DIR/package.json ]] || err "Código não encontrado em $APP_DIR."
 [[ -f $SB_SRC/docker-compose.yml ]] || err "Modelo do Supabase não encontrado em $SB_SRC."
-command -v jq >/dev/null || apt-get install -y -q jq
+for p in jq unzip rsync; do command -v $p >/dev/null || apt-get install -y -q -o DPkg::Lock::Timeout=300 $p; done
 
 compose() { (cd "$SB_DIR" && docker compose "$@"); }
 
@@ -54,7 +54,6 @@ envset() {  # envset KEY valor  (no .env do Supabase do Zapin)
     echo "$line" >> "$file"
   fi
 }
-envget() { sed -n "s/^$1=//p" "$SB_DIR/.env" | head -1 | sed "s/^'//; s/'\$//; s/^\"//; s/\"\$//"; }
 
 psql_db() {  # psql_db <usuário> [args...]   — senha por variável herdada, nunca na linha de comando
   PGPASSWORD="$POSTGRES_PASSWORD" docker exec -i -e PGPASSWORD zapin-db \
@@ -158,9 +157,13 @@ EOF
   exp=$(docker ps --format '{{.Names}} {{.Ports}}' | grep '^zapin-' | grep -E '(0\.0\.0\.0:|\[::\]:|:::)[0-9]+->' || true)
   [[ -z $exp ]] || err "Portas do Zapin abertas para a internet:\n$exp"
 
-  POSTGRES_PASSWORD=$(envget POSTGRES_PASSWORD)
-  ANON_KEY=$(envget ANON_KEY)
-  SERVICE_ROLE_KEY=$(envget SERVICE_ROLE_KEY)
+  # Valores lidos como o Docker os interpreta (o .env tem aspas/escapes; ler com sed dá chave errada).
+  local cfg; cfg=$(compose config --format json)
+  POSTGRES_PASSWORD=$(jq -r '.services.db.environment.POSTGRES_PASSWORD' <<<"$cfg")
+  ANON_KEY=$(jq -r '.services["api-gw"].environment.ANON_KEY' <<<"$cfg")
+  SERVICE_ROLE_KEY=$(jq -r '.services["api-gw"].environment.SERVICE_ROLE_KEY' <<<"$cfg")
+  [[ ${#ANON_KEY} -gt 100 && ${#SERVICE_ROLE_KEY} -gt 100 && -n $POSTGRES_PASSWORD ]] || err "Não consegui ler as chaves do compose."
+  install -m 600 /dev/null "$CONF_DIR/anon.key"; printf '%s' "$ANON_KEY" > "$CONF_DIR/anon.key"   # chave pública, usada pelo build no PC
   wait_until "banco de dados" 300 psql_db supabase_admin -tAc 'select 1'
   wait_until "API (gateway + auth)" 600 curl -fsS -o /dev/null "http://127.0.0.1:$API_PORT/auth/v1/health" -H "apikey: $ANON_KEY"
   wait_until "tabelas do Storage" 300 bash -c "[[ \$(PGPASSWORD='$POSTGRES_PASSWORD' docker exec -i -e PGPASSWORD zapin-db psql -h 127.0.0.1 -U supabase_admin -d postgres -tAc \"select to_regclass('storage.buckets') is not null\") == t ]]"
@@ -244,23 +247,16 @@ deploy_functions() {
 
 # -----------------------------------------------------------------------------
 build_app() {
-  step "Build do app"
+  # O Bun não roda na CPU deste servidor (sem SSE4.2): o build é feito no PC
+  # (deploy/build-local.ps1) e só a pasta .output é enviada para $APP_DIR/.output.
+  step "App (build enviado do PC)"
   id zapin >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin zapin
-  if ! command -v bun >/dev/null; then
-    curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local/bun bash >/dev/null
-    ln -sf /usr/local/bun/bin/bun /usr/local/bin/bun
+  [[ -f $APP_DIR/.output/server/index.mjs ]] \
+    || err "Falta $APP_DIR/.output (gere com deploy/build-local.ps1 e envie antes de rodar este script)."
+  grep -q '"preset": "node-server"' "$APP_DIR/.output/nitro.json" || err "O build não é node-server (NITRO_PRESET)."
+  if ! grep -rqs "$DOMAIN" "$APP_DIR/.output/public/assets"; then
+    err "O build enviado não aponta para https://$DOMAIN (confira o .env usado no build)."
   fi
-  # .env do repositório aponta para o Lovable Cloud: no servidor ele é substituído.
-  cat > "$APP_DIR/.env" <<EOF
-VITE_SUPABASE_URL=https://$DOMAIN
-VITE_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY
-VITE_SUPABASE_PROJECT_ID=zapin
-SUPABASE_URL=https://$DOMAIN
-SUPABASE_PUBLISHABLE_KEY=$ANON_KEY
-SUPABASE_PROJECT_ID=zapin
-EOF
-  (cd "$APP_DIR" && bun install --frozen-lockfile && NITRO_PRESET=node-server bun run build)
-  [[ -f $APP_DIR/.output/server/index.mjs ]] || err "Build não gerou .output/server/index.mjs (preset node-server)."
   chown -R zapin:zapin "$APP_DIR"
 }
 
@@ -380,6 +376,7 @@ setup_web() {
     install -d /var/www/letsencrypt
     certbot certonly --webroot -w /var/www/letsencrypt -d "$DOMAIN" --cert-name zapin \
       --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
+      --deploy-hook "systemctl reload nginx" \
       || err "certbot falhou. Confira o DNS de $DOMAIN."
   fi
   write_nginx https

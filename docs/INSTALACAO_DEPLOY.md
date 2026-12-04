@@ -1,5 +1,36 @@
 # Instalação e deploy fora do Lovable
 
+## 0. Instalação em produção atual — https://zapin.superitelecom.com.br (04/12/2026)
+
+Servidor do NEXOP / OLT Manager (Ubuntu 24.04, 189.91.128.237, 4 vCPU, 3,8 GB RAM).
+
+| Peça | Onde |
+|---|---|
+| Supabase próprio (independente do NEXOP) | `/opt/supabase-zapin`, projeto docker `zapin`, containers `zapin-*`, API em `127.0.0.1:8002`. Só db, auth, rest, realtime, storage, imgproxy, functions e envoy (sem Studio, meta e pooler). ~600 MB de RAM |
+| App (nitro `node-server`) | `/opt/zapin/.output`, serviço systemd `zapin` (usuário `zapin`, `127.0.0.1:3100`, MemoryMax 600M) |
+| Segredos | `/etc/zapin/zapin.conf` (token do webhook, Evolution), `/etc/zapin/app.env` (variáveis do app), `/opt/supabase-zapin/.env` (chaves do Supabase). Tudo 0600 |
+| nginx | `/etc/nginx/sites-available/zapin`: `/(rest|auth|storage|functions|realtime)/v1/` → API; o resto → app. Certificado certbot `zapin` (renovação recarrega o nginx) |
+| Cron | `run-schedules-every-minute` e `consolidate-groups-hourly` → `https://zapin.superitelecom.com.br/api/public/hooks/*` (Vault `cron_run_schedules`) |
+| Webhook Evolution | `https://zapin.superitelecom.com.br/functions/v1/evolution-webhook` com header `apikey` = `EVOLUTION_WEBHOOK_TOKEN` (configurado automaticamente por "Reconfigurar webhook" na tela Instâncias) |
+| Super admin | criado pelo instalador; credenciais em `/root/zapin-admin.txt` (0600) |
+
+Decisões desta instalação:
+- **Banco novo e vazio**, sem dados do Lovable Cloud. A migração de dados é uma etapa separada.
+- **Cadastro público desligado** (`DISABLE_SIGNUP=true`): não há SMTP. Usuários e empresas são criados pelo super admin nas telas Usuários/Configurações. A aba "Criar conta" continua na tela, mas o cadastro é recusado.
+- **IA e transcrição desligadas** (sem `LOVABLE_API_KEY`).
+- O Bun não roda na CPU do servidor (sem SSE4.2): **o build é feito no PC**.
+
+Atualizar o app:
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1
+```
+```bash
+ssh root@189.91.128.237 'bash /opt/zapin/deploy/install-zapin.sh'   # idempotente: migrations novas, função, serviço, nginx
+```
+`install-zapin.sh` aplica migrations novas (`supabase/migrations` e `drizzle/migrations`, registradas em `supabase_migrations.schema_migrations`), publica a edge function e reinicia o app. Nunca rode o `install-nexop.sh` achando que atualiza o Zapin: são instalações separadas.
+
+Pendências desta instalação: backup do banco do Zapin (o backup do NEXOP não o cobre), SMTP (recuperação de senha), configurar a Evolution em Configurações, migrar os dados do Lovable (se for o caso).
+
 > Escrito em 04/12/2026. Os passos foram montados a partir do código. **Ainda não foram executados de ponta a ponta.** Itens marcados com ⚠ precisam ser validados no primeiro deploy.
 
 ## 1. Rodar localmente contra o Supabase atual (Lovable Cloud)
