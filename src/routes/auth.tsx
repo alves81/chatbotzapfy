@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FEATURES } from "@/lib/features";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/auth")({ component: AuthPage });
@@ -88,14 +89,16 @@ function AuthPage() {
         <Card className="border-border/60 shadow-xl">
           <CardHeader className="space-y-1">
             <CardTitle className="text-lg">Acessar plataforma</CardTitle>
-            <CardDescription>Entre com sua conta ou crie uma nova empresa.</CardDescription>
+            <CardDescription>{FEATURES.signup ? "Entre com sua conta ou crie uma nova empresa." : "Entre com sua conta."}</CardDescription>
           </CardHeader>
           <CardContent>
             <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")}>
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="login">Entrar</TabsTrigger>
-                <TabsTrigger value="signup">Criar conta</TabsTrigger>
-              </TabsList>
+              {FEATURES.signup && (
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="login">Entrar</TabsTrigger>
+                  <TabsTrigger value="signup">Criar conta</TabsTrigger>
+                </TabsList>
+              )}
 
               <TabsContent value="login" className="mt-4">
                 <form onSubmit={handleLogin} className="space-y-4">
@@ -119,7 +122,7 @@ function AuthPage() {
                 </form>
               </TabsContent>
 
-              <TabsContent value="signup" className="mt-4">
+              {FEATURES.signup && <TabsContent value="signup" className="mt-4">
                 <form onSubmit={handleSignup} className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
@@ -144,7 +147,7 @@ function AuthPage() {
                     Criar conta e empresa
                   </Button>
                 </form>
-              </TabsContent>
+              </TabsContent>}
             </Tabs>
           </CardContent>
         </Card>

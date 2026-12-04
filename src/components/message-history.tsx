@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listConversations, searchMessageHistory, transcribeMessage } from "@/lib/inbox.functions";
+import { FEATURES } from "@/lib/features";
 
 const ALL = "__all";
 
@@ -156,11 +157,11 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
                   {r.media_url && <audio onPlay={() => isTx && setConv(r.conversation_id)} controls preload="none" src={r.media_url} className="h-8 w-full max-w-sm" />}
                   {r.transcript ? (
                     <p className="whitespace-pre-wrap border-l-2 pl-2 text-sm italic">{r.transcript}</p>
-                  ) : (
+                  ) : FEATURES.transcription ? (
                     <Button size="sm" variant="ghost" disabled={busyId === r.id} onClick={() => transcribe(r.id)}>
                       {busyId === r.id ? "Transcrevendo…" : "Transcrever áudio"}
                     </Button>
-                  )}
+                  ) : null}
                 </div>
               )}
               {!r.text && r.message_type !== "audio" && (

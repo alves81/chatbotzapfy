@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { FEATURES } from "@/lib/features";
 import {
   Send,
   Search,
@@ -162,7 +163,7 @@ function Page() {
   const transcribeFn = useServerFn(transcribeMessage);
   // Transcribe a freshly sent audio in the background, with progress toast.
   const autoTranscribe = (messageId: string | null | undefined, convId: string) => {
-    if (!messageId) return;
+    if (!messageId || !FEATURES.transcription) return;
     const id = toast.loading("Transcrevendo áudio…");
     transcribeFn({ data: { message_id: messageId } })
       .then(() => {
@@ -1738,7 +1739,7 @@ function MessageBubble({
         {m.message_type === "audio" && m.media_url && (
           <div className="mb-1">
             <AudioPlayer src={m.media_url} mine={mine} />
-            <AudioTranscript messageId={m.id} transcript={m.transcript ?? null} />
+            {FEATURES.transcription && <AudioTranscript messageId={m.id} transcript={m.transcript ?? null} />}
           </div>
         )}
         {m.message_type === "video" && m.media_url && (

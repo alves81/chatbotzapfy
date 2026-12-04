@@ -1,4 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { FEATURES } from "@/lib/features";
 import {
   LayoutDashboard,
   Smartphone,
@@ -44,7 +45,7 @@ const operationItems: Item[] = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Atendimento", url: "/conversations", icon: Inbox },
   { title: "Mensagens", url: "/messages", icon: MessagesSquare },
-  { title: "Transcrições", url: "/transcripts", icon: Mic },
+  ...(FEATURES.transcription ? [{ title: "Transcrições", url: "/transcripts", icon: Mic }] : []),
   { title: "Funil de Vendas", url: "/pipeline", icon: KanbanSquare },
   { title: "Instâncias", url: "/instances", icon: Smartphone },
   { title: "Contatos", url: "/contacts", icon: Users },

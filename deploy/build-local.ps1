@@ -25,6 +25,8 @@ VITE_SUPABASE_PROJECT_ID=zapin
 SUPABASE_URL=https://$Domain
 SUPABASE_PUBLISHABLE_KEY=$anon
 SUPABASE_PROJECT_ID=zapin
+VITE_TRANSCRIPTION_ENABLED=false
+VITE_SIGNUP_ENABLED=false
 "@ | Set-Content -Encoding ascii .env
 
 npx --yes bun@1 install --frozen-lockfile
