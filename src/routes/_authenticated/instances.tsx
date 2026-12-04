@@ -17,6 +17,8 @@ import {
   Webhook,
   Copy,
   PlayCircle,
+  KeyRound,
+  ShieldCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useAuth } from "@/components/auth-provider";
 import {
   listInstances,
@@ -52,6 +56,9 @@ import {
   disconnectInstance,
   deleteInstance,
   configureWebhook,
+  createMetaInstance,
+  updateMetaCredentials,
+  getMetaWebhookInfo,
 } from "@/lib/instances.functions";
 import { getWebhookInfo, listWebhookEvents, testWebhook } from "@/lib/webhooks.functions";
 
@@ -66,7 +73,82 @@ type InstanceRow = {
   last_activity: string | null;
   webhook_last_event_at: string | null;
   created_at: string;
+  provider: "evolution" | "meta";
+  meta_phone_number_id: string | null;
+  meta_waba_id: string | null;
+  meta_display_phone: string | null;
 };
+
+type MetaForm = { name: string; phone_number_id: string; waba_id: string; access_token: string };
+const EMPTY_META: MetaForm = { name: "", phone_number_id: "", waba_id: "", access_token: "" };
+
+function ProviderBadge({ provider }: { provider: string }) {
+  return provider === "meta" ? (
+    <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+      <ShieldCheck className="mr-1 h-3 w-3" /> API oficial
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground">
+      <QrCode className="mr-1 h-3 w-3" /> QR (Evolution)
+    </Badge>
+  );
+}
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs">{label}</Label>
+      <div className="flex items-center gap-2">
+        <Input readOnly value={value} className="font-mono text-xs" />
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!value}
+          onClick={() => {
+            navigator.clipboard.writeText(value);
+            toast.success(`${label} copiado`);
+          }}
+        >
+          <Copy className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function MetaFields({ form, setForm, withName }: { form: MetaForm; setForm: (f: MetaForm) => void; withName: boolean }) {
+  const set = (k: keyof MetaForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  return (
+    <div className="space-y-3">
+      {withName && (
+        <div className="space-y-1">
+          <Label htmlFor="meta-name">Nome</Label>
+          <Input id="meta-name" value={form.name} onChange={set("name")} placeholder="Ex: Comercial oficial" maxLength={60} />
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="meta-pnid">Phone Number ID</Label>
+          <Input id="meta-pnid" value={form.phone_number_id} onChange={set("phone_number_id")} inputMode="numeric" placeholder="1234567890" />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="meta-waba">WhatsApp Business Account ID</Label>
+          <Input id="meta-waba" value={form.waba_id} onChange={set("waba_id")} inputMode="numeric" placeholder="1234567890" />
+        </div>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="meta-token">Token de acesso permanente (usuário do sistema)</Label>
+        <Input id="meta-token" type="password" autoComplete="off" value={form.access_token} onChange={set("access_token")} placeholder="EAAG..." />
+        <p className="text-[11px] text-muted-foreground">
+          Os IDs ficam em developers.facebook.com → seu app → WhatsApp → Configuração da API. O token é validado na Meta antes de salvar.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const metaFormValid = (f: MetaForm, withName: boolean) =>
+  (!withName || f.name.trim().length >= 2) && /^\d{5,}$/.test(f.phone_number_id.trim()) && /^\d{5,}$/.test(f.waba_id.trim()) && f.access_token.trim().length >= 20;
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string; icon: typeof CheckCircle2 }> = {
@@ -107,6 +189,9 @@ function InstancesPage() {
   const wInfoFn = useServerFn(getWebhookInfo);
   const wEventsFn = useServerFn(listWebhookEvents);
   const wTestFn = useServerFn(testWebhook);
+  const createMetaFn = useServerFn(createMetaInstance);
+  const updateMetaFn = useServerFn(updateMetaCredentials);
+  const metaInfoFn = useServerFn(getMetaWebhookInfo);
 
   const { data: instances = [], isLoading } = useQuery({
     queryKey: ["instances"],
@@ -126,8 +211,18 @@ function InstancesPage() {
   });
 
 
+  const { data: metaInfo } = useQuery({
+    queryKey: ["meta-webhook-info"],
+    queryFn: () => metaInfoFn(),
+    enabled: canManage,
+  });
+
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  const [provider, setProvider] = useState<"evolution" | "meta">("evolution");
+  const [metaForm, setMetaForm] = useState<MetaForm>(EMPTY_META);
+  const [credsInstance, setCredsInstance] = useState<InstanceRow | null>(null);
+  const [credsForm, setCredsForm] = useState<MetaForm>(EMPTY_META);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrInstance, setQrInstance] = useState<InstanceRow | null>(null);
   const [qrImage, setQrImage] = useState<string | null>(null);
@@ -144,6 +239,27 @@ function InstancesPage() {
         setQrInstance(res.instance as InstanceRow);
         setQrOpen(true);
       }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const createMeta = useMutation({
+    mutationFn: (f: MetaForm) => createMetaFn({ data: f }),
+    onSuccess: (res) => {
+      toast.success(res.verified_name ? `Instância criada: ${res.verified_name}` : "Instância da Meta criada");
+      setCreateOpen(false);
+      setMetaForm(EMPTY_META);
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const updateCreds = useMutation({
+    mutationFn: (f: MetaForm & { id: string }) => updateMetaFn({ data: f }),
+    onSuccess: () => {
+      toast.success("Credenciais da Meta atualizadas");
+      setCredsInstance(null);
+      void qc.invalidateQueries({ queryKey: ["instances"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -227,7 +343,7 @@ function InstancesPage() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Instâncias do WhatsApp</h2>
           <p className="text-sm text-muted-foreground">
-            Conecte números à plataforma via Evolution API.
+            Conecte números por QR Code (Evolution API) ou pela API oficial da Meta (WhatsApp Cloud API).
           </p>
         </div>
 
@@ -267,6 +383,7 @@ function InstancesPage() {
                       </CardDescription>
                     </div>
                     <div className="flex flex-col items-end gap-1">
+                      <ProviderBadge provider={inst.provider} />
                       <StatusBadge status={inst.status} />
                       <WebhookStatusBadge at={inst.webhook_last_event_at} />
                     </div>
@@ -274,8 +391,8 @@ function InstancesPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="text-xs text-muted-foreground">
-                    {inst.phone_number ? (
-                      <span className="font-medium text-foreground">{inst.phone_number}</span>
+                    {inst.meta_display_phone || inst.phone_number ? (
+                      <span className="font-medium text-foreground">{inst.meta_display_phone || inst.phone_number}</span>
                     ) : (
                       "Sem número conectado"
                     )}
@@ -295,8 +412,27 @@ function InstancesPage() {
                       const testBusy = testWh.isPending && testWh.variables === inst.id;
                       const disconnectBusy = disconnect.isPending && disconnect.variables === inst.id;
                       const removeBusy = remove.isPending && remove.variables === inst.id;
+                      const isMeta = inst.provider === "meta";
                       return (
                         <>
+                          {isMeta && canManage && (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => {
+                                setCredsInstance(inst);
+                                setCredsForm({
+                                  name: inst.name,
+                                  phone_number_id: inst.meta_phone_number_id ?? "",
+                                  waba_id: inst.meta_waba_id ?? "",
+                                  access_token: "",
+                                });
+                              }}
+                            >
+                              <KeyRound className="mr-1.5 h-3.5 w-3.5" /> Credenciais
+                            </Button>
+                          )}
+                          {!isMeta && (
                           <Button
                             size="sm"
                             variant="default"
@@ -310,6 +446,7 @@ function InstancesPage() {
                             )}
                             {inst.status === "connected" ? "Reconectar" : "QR Code"}
                           </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"
@@ -319,7 +456,7 @@ function InstancesPage() {
                           >
                             <RefreshCw className={`h-3.5 w-3.5 ${refreshBusy ? "animate-spin" : ""}`} />
                           </Button>
-                          {canManage && (
+                          {canManage && !isMeta && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -334,7 +471,7 @@ function InstancesPage() {
                               )}
                             </Button>
                           )}
-                          {canManage && (
+                          {canManage && !isMeta && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -350,7 +487,7 @@ function InstancesPage() {
                             </Button>
                           )}
 
-                          {inst.status === "connected" && canManage && (
+                          {inst.status === "connected" && canManage && !isMeta && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -383,7 +520,9 @@ function InstancesPage() {
                           <AlertDialogHeader>
                             <AlertDialogTitle>Remover instância?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              Isso desconecta o número e remove a instância da Evolution. Esta ação não pode ser desfeita.
+                              {inst.provider === "meta"
+                                ? "Remove a instância do Zapin. O número continua cadastrado na sua conta da Meta."
+                                : "Isso desconecta o número e remove a instância da Evolution. Esta ação não pode ser desfeita."}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
@@ -394,13 +533,19 @@ function InstancesPage() {
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         )}
 
         {/* Webhook URL + events */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Webhook className="h-4 w-4" /> Webhook da Evolution
+              <Webhook className="h-4 w-4" /> Webhook da Evolution (QR Code)
             </CardTitle>
             <CardDescription>URL única para todas as instâncias desta plataforma.</CardDescription>
           </CardHeader>
@@ -437,44 +582,112 @@ function InstancesPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
 
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+        {canManage && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4" /> Webhook da API oficial da Meta
+              </CardTitle>
+              <CardDescription>
+                Cole estes dados no app da Meta: WhatsApp → Configuração → Webhook, e assine o campo <b>messages</b>.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {metaInfo && !metaInfo.app_configured && (
+                <Alert>
+                  <AlertDescription>
+                    O app da Meta ainda não foi configurado pelo super administrador (Configurações → API oficial da Meta). Sem isso o webhook recusa os eventos.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <CopyField label="URL de callback" value={metaInfo?.url ?? ""} />
+              <CopyField label="Token de verificação" value={metaInfo?.verify_token ?? ""} />
+            </CardContent>
+          </Card>
         )}
       </div>
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Nova instância</DialogTitle>
             <DialogDescription>
-              Dê um nome de identificação. O número será vinculado ao escanear o QR Code.
+              {provider === "meta"
+                ? "Número da API oficial da Meta (WhatsApp Cloud API). Não usa QR Code."
+                : "Dê um nome de identificação. O número será vinculado ao escanear o QR Code."}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2 py-2">
-            <Label htmlFor="inst-name">Nome</Label>
-            <Input
-              id="inst-name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Ex: Comercial SP"
-              maxLength={60}
-            />
-          </div>
+          <Tabs value={provider} onValueChange={(v) => setProvider(v as "evolution" | "meta")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="evolution"><QrCode className="mr-1.5 h-3.5 w-3.5" /> QR Code (Evolution)</TabsTrigger>
+              <TabsTrigger value="meta"><ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> API oficial da Meta</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {provider === "evolution" ? (
+            <div className="space-y-2 py-2">
+              <Label htmlFor="inst-name">Nome</Label>
+              <Input
+                id="inst-name"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Ex: Comercial SP"
+                maxLength={60}
+              />
+            </div>
+          ) : (
+            <div className="space-y-3 py-2">
+              <MetaFields form={metaForm} setForm={setMetaForm} withName />
+              {metaInfo && !metaInfo.app_configured && (
+                <Alert>
+                  <AlertDescription className="text-xs">
+                    O app da Meta ainda não foi configurado (Configurações → API oficial da Meta). Você pode criar a instância, mas as mensagens recebidas só chegam depois disso.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancelar
             </Button>
+            {provider === "evolution" ? (
+              <Button
+                onClick={() => create.mutate(newName)}
+                disabled={create.isPending || newName.trim().length < 2}
+              >
+                {create.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Criar
+              </Button>
+            ) : (
+              <Button onClick={() => createMeta.mutate(metaForm)} disabled={createMeta.isPending || !metaFormValid(metaForm, true)}>
+                {createMeta.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Validar e criar
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Meta credentials dialog */}
+      <Dialog open={!!credsInstance} onOpenChange={(o) => !o && setCredsInstance(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Credenciais da Meta</DialogTitle>
+            <DialogDescription>
+              {credsInstance?.name}: informe o token novamente para salvar (por segurança ele não é exibido).
+            </DialogDescription>
+          </DialogHeader>
+          <MetaFields form={credsForm} setForm={setCredsForm} withName={false} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCredsInstance(null)}>Cancelar</Button>
             <Button
-              onClick={() => create.mutate(newName)}
-              disabled={create.isPending || newName.trim().length < 2}
+              onClick={() => credsInstance && updateCreds.mutate({ ...credsForm, id: credsInstance.id })}
+              disabled={updateCreds.isPending || !metaFormValid(credsForm, false)}
             >
-              {create.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Criar
+              {updateCreds.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Validar e salvar
             </Button>
           </DialogFooter>
         </DialogContent>

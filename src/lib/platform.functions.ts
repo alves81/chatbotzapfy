@@ -64,3 +64,47 @@ export const clearPlatformEvolution = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ---------- API oficial da Meta (app global da plataforma) ----------
+export const getMetaPlatformSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context as any);
+    const { data, error } = await context.supabase
+      .from("platform_settings")
+      .select("meta_app_secret, meta_verify_token, meta_graph_version")
+      .eq("id", true)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const { metaWebhookUrl } = await import("@/lib/whatsapp/meta.server");
+    return {
+      app_secret: (data as any)?.meta_app_secret ?? "",
+      verify_token: (data as any)?.meta_verify_token ?? "",
+      graph_version: (data as any)?.meta_graph_version ?? "v21.0",
+      webhook_url: metaWebhookUrl(),
+      configured: Boolean((data as any)?.meta_app_secret && (data as any)?.meta_verify_token),
+    };
+  });
+
+const metaSchema = z.object({
+  app_secret: z.string().trim().max(200),
+  verify_token: z.string().trim().max(200),
+  graph_version: z.string().trim().regex(/^v\d+\.\d+$/, "Versão no formato v21.0"),
+});
+
+export const updateMetaPlatformSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => metaSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context as any);
+    // Upsert: a linha singleton pode ainda não existir se a Evolution nunca foi configurada.
+    const { error } = await context.supabase.from("platform_settings").upsert({
+      id: true,
+      meta_app_secret: data.app_secret || null,
+      meta_verify_token: data.verify_token || null,
+      meta_graph_version: data.graph_version,
+      updated_by: String(context.userId),
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

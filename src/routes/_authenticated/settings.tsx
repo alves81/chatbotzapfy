@@ -16,7 +16,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyCompany, updateMyCompany } from "@/lib/company.functions";
 import { CompaniesCard } from "@/components/companies-card";
 
-import { getPlatformSettings, updatePlatformSettings, clearPlatformEvolution } from "@/lib/platform.functions";
+import {
+  getPlatformSettings,
+  updatePlatformSettings,
+  clearPlatformEvolution,
+  getMetaPlatformSettings,
+  updateMetaPlatformSettings,
+} from "@/lib/platform.functions";
 
 export const Route = createFileRoute("/_authenticated/settings")({ component: SettingsPage });
 
@@ -196,6 +202,8 @@ function SettingsPage() {
 
             <EvolutionCredentialsCard />
 
+            <MetaAppCard />
+
 
           </>
         )}
@@ -305,3 +313,99 @@ function EvolutionCredentialsCard() {
   );
 }
 
+
+function MetaAppCard() {
+  const { hasRole } = useAuth();
+  const qc = useQueryClient();
+  const getFn = useServerFn(getMetaPlatformSettings);
+  const updateFn = useServerFn(updateMetaPlatformSettings);
+  const isSuper = hasRole("super_admin");
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["meta-platform-settings"],
+    queryFn: () => getFn(),
+    enabled: isSuper,
+  });
+
+  const [secret, setSecret] = useState("");
+  const [verify, setVerify] = useState("");
+  const [version, setVersion] = useState("v21.0");
+  const [showSecret, setShowSecret] = useState(false);
+
+  useEffect(() => {
+    if (data) {
+      setSecret(data.app_secret);
+      setVerify(data.verify_token);
+      setVersion(data.graph_version);
+    }
+  }, [data]);
+
+  const save = useMutation({
+    mutationFn: () => updateFn({ data: { app_secret: secret.trim(), verify_token: verify.trim(), graph_version: version.trim() } }),
+    onSuccess: () => {
+      toast.success("Configuração da Meta salva");
+      void qc.invalidateQueries({ queryKey: ["meta-platform-settings"] });
+      void qc.invalidateQueries({ queryKey: ["meta-webhook-info"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (!isSuper) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>API oficial da Meta (WhatsApp Cloud API)</CardTitle>
+            <CardDescription>
+              App da Meta usado pelo webhook de todas as instâncias oficiais. Os números e tokens ficam em cada instância.
+            </CardDescription>
+          </div>
+          <Badge variant={data?.configured ? "default" : "outline"}>
+            {data?.configured ? "Configurada" : "Não configurada"}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {isLoading ? (
+          <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="meta_secret">Chave secreta do app (App Secret)</Label>
+              <div className="flex gap-2">
+                <Input id="meta_secret" type={showSecret ? "text" : "password"} autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="developers.facebook.com → app → Configurações → Básico" />
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowSecret((v) => !v)}>{showSecret ? "Ocultar" : "Mostrar"}</Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Usada para validar a assinatura (X-Hub-Signature-256) de cada evento recebido.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="meta_verify">Token de verificação do webhook</Label>
+              <div className="flex gap-2">
+                <Input id="meta_verify" value={verify} onChange={(e) => setVerify(e.target.value)} placeholder="texto livre, o mesmo informado na Meta" />
+                <Button type="button" variant="outline" size="sm" onClick={() => setVerify(crypto.randomUUID().replace(/-/g, ""))}>Gerar</Button>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="meta_version">Versão da Graph API</Label>
+                <Input id="meta_version" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="v21.0" />
+              </div>
+              <div className="space-y-2">
+                <Label>URL de callback</Label>
+                <Input readOnly value={data?.webhook_url ?? ""} className="font-mono text-xs" />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={() => save.mutate()} disabled={save.isPending || !/^v\d+\.\d+$/.test(version.trim())}>
+                {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Salvar
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
