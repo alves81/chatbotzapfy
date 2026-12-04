@@ -201,7 +201,16 @@ async function uploadMedia(opts: {
     console.error("createSignedUrl failed:", signErr?.message);
     return null;
   }
-  return signed.signedUrl;
+  return toPublicUrl(signed.signedUrl);
+}
+
+// No Supabase self-hosted o SUPABASE_URL da função é interno (http://api-gw:8000), inalcançável
+// pelo navegador. O link salvo em messages.media_url precisa usar o endereço público.
+function toPublicUrl(url: string): string {
+  const internal = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+  const pub = (Deno.env.get("SUPABASE_PUBLIC_URL") ?? "").replace(/\/$/, "");
+  if (!internal || !pub || internal === pub || !url.startsWith(internal + "/")) return url;
+  return pub + url.slice(internal.length);
 }
 
 async function ensureContact(

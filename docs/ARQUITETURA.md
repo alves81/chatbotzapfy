@@ -129,7 +129,7 @@ docs/                      documentação
 2. Localiza a instância por `instance_name` (desconhecida → grava `webhook_events` com `unknown_instance` e responde 200).
 3. `MESSAGES_UPSERT`: ignora `status@broadcast`; grupo = JID `@g.us` (o contato do grupo usa o JID como "telefone"; o nome vem de `groupMetadata.subject` ou de `group/findGroupInfos`).
 4. `ensureContact` (único por empresa+telefone) → `ensureConversation` (único por empresa+instância+contato; select→insert→reselect com retry). Conversa nova: `pending` (individual) ou `open` (grupo).
-5. Deduplica por `remote_message_id`. Mídia: base64 inline ou `getBase64FromMediaMessage` → bucket `media/<company_id>/…` → URL assinada de 5 anos.
+5. Deduplica por `remote_message_id`. Mídia: base64 inline ou `getBase64FromMediaMessage` → bucket `media/<company_id>/…` → URL assinada de 5 anos. No self-host a função troca o endereço interno (`SUPABASE_URL` = `http://api-gw:8000`) pelo público (`SUPABASE_PUBLIC_URL`) antes de gravar o link (`toPublicUrl`).
 6. Insere a mensagem (`received` / `sent` se fromMe) e atualiza `last_message`, `unread_count`. Entrada em conversa `closed` → volta para `pending` e perde o responsável (exceto grupos).
 7. Trigger `log_conversation_received` grava `activity_logs` (métricas/notificações).
 8. Inbound individual → **runChatbot**: retoma sessão ativa ou procura fluxo ativo (`any_message`, `keyword`, `first_message`); sem fluxo → **respostas por palavra-chave** → **IA** (se `ai_config.enabled` e `LOVABLE_API_KEY`).
