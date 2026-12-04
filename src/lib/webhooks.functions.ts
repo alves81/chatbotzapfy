@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireRole, ADMIN_ROLES } from "@/lib/authz";
 
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase
@@ -21,6 +22,7 @@ export const listWebhookEventsDetailed = createServerFn({ method: "POST" })
     limit: Math.min(Math.max(input.limit ?? 100, 1), 300),
   }))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), ADMIN_ROLES);
     let q = context.supabase
       .from("webhook_events")
       .select("id, instance_id, instance_name, event_type, success, error_message, payload, created_at")
@@ -66,6 +68,7 @@ export const listWebhookEventsDetailed = createServerFn({ method: "POST" })
 export const consolidateGroupConversations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), ADMIN_ROLES);
     await getProfile(context.supabase, String(context.userId));
     const { data: groups, error } = await context.supabase
       .from("conversations")
@@ -156,6 +159,7 @@ export const testWebhook = createServerFn({ method: "POST" })
     instance_id: z.string().uuid().parse(input.instance_id),
   }))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), ADMIN_ROLES);
     const { data: inst, error } = await context.supabase
       .from("instances")
       .select("id, instance_name")

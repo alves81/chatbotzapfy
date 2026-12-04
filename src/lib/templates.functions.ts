@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireRole, MANAGER_ROLES } from "@/lib/authz";
 
 const schema = {
   name: z.string().trim().min(1).max(120),
@@ -31,6 +32,7 @@ function clean<T extends Record<string, any>>(o: T): T {
 export const listTemplates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data, error } = await context.supabase
       .from("templates")
       .select("id, name, category, body, media_type, media_url, created_at, updated_at")
@@ -43,6 +45,7 @@ export const createTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => createSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const profile = await getProfile(context.supabase, String(context.userId));
     const payload = clean({ ...data, company_id: profile.company_id });
     const { data: row, error } = await context.supabase
@@ -58,6 +61,7 @@ export const updateTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => updateSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { id, ...rest } = data;
     const { error } = await context.supabase
       .from("templates")
@@ -71,6 +75,7 @@ export const deleteTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { error } = await context.supabase.from("templates").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -79,6 +84,7 @@ export const deleteTemplate = createServerFn({ method: "POST" })
 export const seedTemplateExamples = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const profile = await getProfile(context.supabase, String(context.userId));
     const samples = [
       {

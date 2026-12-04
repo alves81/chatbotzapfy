@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireRole, MANAGER_ROLES } from "@/lib/authz";
 
 async function getCompanyId(supabase: any, userId: string) {
   const { data } = await supabase.from("users").select("company_id").eq("id", userId).maybeSingle();
@@ -11,6 +12,7 @@ async function getCompanyId(supabase: any, userId: string) {
 export const getAiConfig = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase, userId } = context;
     const company_id = await getCompanyId(supabase, userId);
     const { data } = await supabase
@@ -53,6 +55,7 @@ export const updateAiConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => aiConfigSchema.parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase, userId } = context;
     const company_id = await getCompanyId(supabase, userId);
     const { error } = await supabase

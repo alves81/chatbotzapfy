@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireRole, MANAGER_ROLES } from "@/lib/authz";
 
 const campaignSchema = z
   .object({
@@ -44,6 +45,7 @@ function nextScheduleAt(start: Date, index: number, minMinutes: number, maxMinut
 export const listCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data, error } = await context.supabase
       .from("campaigns")
       .select(
@@ -59,6 +61,7 @@ export const getCampaign = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data: campaign, error } = await context.supabase
       .from("campaigns")
       .select("*")
@@ -79,6 +82,7 @@ export const getCampaign = createServerFn({ method: "GET" })
 export const listCampaignContactOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data, error } = await context.supabase
       .from("contacts")
       .select("id, name, phone")
@@ -92,6 +96,7 @@ export const createCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => campaignSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const profile = await getProfile(context.supabase, String(context.userId));
 
     let baseMessage = data.message?.trim() ?? "";
@@ -201,6 +206,7 @@ export const cancelCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { error } = await context.supabase
       .from("campaigns")
       .update({ status: "cancelled", completed_at: new Date().toISOString() })
@@ -225,6 +231,7 @@ export const deleteCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { error } = await context.supabase.from("campaigns").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

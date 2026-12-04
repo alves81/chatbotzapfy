@@ -29,6 +29,13 @@
       "when": 1796308074775,
       "tag": "0003_notification_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796386000000,
+      "tag": "0004_corrige_chatbot_automacoes_rls",
+      "breakpoints": true
     }
   ]
 }

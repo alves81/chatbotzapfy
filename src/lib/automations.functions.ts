@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireRole, MANAGER_ROLES } from "@/lib/authz";
 
 async function getCompanyId(supabase: any, userId: string) {
   const { data } = await supabase.from("users").select("company_id").eq("id", userId).maybeSingle();
@@ -22,6 +23,7 @@ const keywordSchema = z.object({
 export const listKeywordResponses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data, error } = await context.supabase
       .from("keyword_responses")
       .select("*, instances(id, name)")
@@ -34,6 +36,7 @@ export const createKeywordResponse = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => keywordSchema.parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const company_id = await getCompanyId(context.supabase, context.userId);
     const { data: row, error } = await context.supabase
       .from("keyword_responses")
@@ -48,6 +51,7 @@ export const updateKeywordResponse = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => z.object({ id: z.string().uuid() }).merge(keywordSchema.partial()).parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { id, ...patch } = data;
     const { error } = await context.supabase.from("keyword_responses").update(patch).eq("id", id);
     if (error) throw new Error(error.message);
@@ -58,6 +62,7 @@ export const deleteKeywordResponse = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => z.object({ id: z.string().uuid() }).parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { error } = await context.supabase.from("keyword_responses").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -66,6 +71,7 @@ export const deleteKeywordResponse = createServerFn({ method: "POST" })
 export const listInstancesLite = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data } = await context.supabase.from("instances").select("id, name");
     return data ?? [];
   });

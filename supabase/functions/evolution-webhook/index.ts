@@ -773,13 +773,14 @@ async function runKeywordResponses(ctx: {
     if (r.response_media_url) {
       await evoSendText(instance, conversation_id, remote_jid, String(r.response_media_url));
     }
-    await supabase.from("automation_logs").insert({
+    const { error: logErr } = await supabase.from("automation_logs").insert({
       company_id: instance.company_id,
-      automation_id: r.id,
+      keyword_response_id: r.id,
       contact_id,
-      result: "sent",
+      result: "success",
       details: `matched keyword "${r.keyword}" (${r.match_type})`,
     });
+    if (logErr) console.error("automation_logs insert failed:", logErr.message);
     return true;
   }
   return false;

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireRole, MANAGER_ROLES } from "@/lib/authz";
 
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase.from("users").select("company_id, role").eq("id", userId).maybeSingle();
@@ -11,6 +12,7 @@ async function getProfile(supabase: any, userId: string) {
 export const listFlows = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase, userId } = context;
     await getProfile(supabase, userId);
     const { data, error } = await supabase
@@ -25,6 +27,7 @@ export const getFlow = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => z.object({ id: z.string().uuid() }).parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase } = context;
     const [flow, blocks, conns] = await Promise.all([
       supabase.from("chatbot_flows").select("*").eq("id", data.id).maybeSingle(),
@@ -49,6 +52,7 @@ export const createFlow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => flowInputSchema.parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase, userId } = context;
     const prof = await getProfile(supabase, userId);
     const { data: flow, error } = await supabase
@@ -57,8 +61,8 @@ export const createFlow = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
-    // Seed a start block
-    await supabase.from("chatbot_blocks").insert({
+    // Seed a start block (sem ele o fluxo nunca dispara: desfaz o fluxo se falhar)
+    const { error: startErr } = await supabase.from("chatbot_blocks").insert({
       company_id: prof.company_id,
       flow_id: flow.id,
       type: "start",
@@ -66,6 +70,10 @@ export const createFlow = createServerFn({ method: "POST" })
       position_x: 100,
       position_y: 100,
     });
+    if (startErr) {
+      await supabase.from("chatbot_flows").delete().eq("id", flow.id);
+      throw new Error(startErr.message);
+    }
     return flow;
   });
 
@@ -73,6 +81,7 @@ export const updateFlow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => z.object({ id: z.string().uuid() }).merge(flowInputSchema.partial()).parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase } = context;
     const { id, ...patch } = data;
     const { error } = await supabase.from("chatbot_flows").update(patch).eq("id", id);
@@ -84,6 +93,7 @@ export const deleteFlow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((v) => z.object({ id: z.string().uuid() }).parse(v))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase } = context;
     await supabase.from("chatbot_connections").delete().eq("flow_id", data.id);
     await supabase.from("chatbot_blocks").delete().eq("flow_id", data.id);
@@ -118,6 +128,7 @@ export const saveFlowGraph = createServerFn({ method: "POST" })
       .parse(v),
   )
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { supabase, userId } = context;
     const prof = await getProfile(supabase, userId);
 
@@ -189,6 +200,7 @@ export const saveFlowGraph = createServerFn({ method: "POST" })
 export const listInstancesLite = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data } = await context.supabase.from("instances").select("id, name, instance_name");
     return data ?? [];
   });
@@ -196,6 +208,7 @@ export const listInstancesLite = createServerFn({ method: "GET" })
 export const listQueuesLite = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data } = await context.supabase.from("queues").select("id, name");
     return data ?? [];
   });

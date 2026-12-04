@@ -155,37 +155,47 @@ export type Database = {
       }
       automation_logs: {
         Row: {
-          automation_id: string
+          automation_id: string | null
           company_id: string
           contact_id: string | null
           created_at: string
           details: string | null
           executed_at: string
           id: string
+          keyword_response_id: string | null
           result: string | null
         }
         ComputedFields: never
         Insert: {
-          automation_id: string
+          automation_id?: string | null
           company_id: string
           contact_id?: string | null
           created_at?: string
           details?: string | null
           executed_at?: string
           id?: string
+          keyword_response_id?: string | null
           result?: string | null
         }
         Update: {
-          automation_id?: string
+          automation_id?: string | null
           company_id?: string
           contact_id?: string | null
           created_at?: string
           details?: string | null
           executed_at?: string
           id?: string
+          keyword_response_id?: string | null
           result?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "automation_logs_keyword_response_id_fkey"
+            columns: ["keyword_response_id"]
+            isOneToOne: false
+            referencedRelation: "keyword_responses"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "automation_logs_automation_id_fkey"
             columns: ["automation_id"]
