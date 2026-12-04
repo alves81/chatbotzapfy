@@ -721,7 +721,7 @@ export async function storeInbound(
   }
 }
 
-const STATUS_RANK: Record<string, number> = { pending: 0, sent: 1, delivered: 2, read: 3 };
+const STATUS_RANK: Record<string, number> = { pending: 0, received: 0, sent: 1, delivered: 2, read: 3 };
 
 /** Atualiza status da mensagem e do destinatário de campanha (sem regredir: lido não volta a entregue). */
 export async function updateMessageStatus(company_id: string, remoteId: string, status: string, errorMessage?: string | null) {

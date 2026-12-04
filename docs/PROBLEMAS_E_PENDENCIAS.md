@@ -23,7 +23,7 @@
 | P10 | `runChatbot` usa `maybeSingle()` em `chatbot_sessions` ativas: com 2 sessões ativas para o mesmo contato dá erro e o bot para (o próprio código evita esse padrão em `findConversation`) |
 | P11 | Cadastro público em `/auth` cria uma **empresa nova com o usuário como admin**. Qualquer pessoa com a URL cria um workspace. Pode ser intencional (SaaS), mas precisa de decisão |
 | P12 | `ai_config.default_model` tem default `gpt-4o-mini` no banco; o gateway espera nomes como `google/gemini-2.5-flash`. Linha criada sem modelo explícito pode falhar — PRECISA DE VALIDAÇÃO |
-| P13 | Credenciais Evolution por instância (`instances.evolution_url/apikey`) só são usadas pelo webhook; as server functions usam sempre a configuração global |
+| P13 | Credenciais Evolution por instância (`instances.evolution_url/apikey`) só são usadas pelo webhook; as server functions usam sempre a configuração global . **[04/12/2026]** Instâncias da Meta já têm credenciais próprias (`meta_*`); para a Evolution continua igual |
 | P14 | "Responder" no chat é só um prefixo de citação no texto, não uma resposta citada (`quoted`) da Evolution; não existe `reply_to_message_id` (diferente do `.lovable/plan.md` Bloco 3a) |
 
 ### Baixa prioridade / higiene

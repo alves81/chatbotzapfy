@@ -17,6 +17,8 @@ WhatsApp ⇄ Evolution API ──webhook──▶ Supabase Edge Function `evolut
    pg_cron ──POST /api/public/hooks/run-schedules (1/min) e consolidate-groups (1/h)──▶ App
 ```
 
+**[04/12/2026] Dois provedores por instância** (`instances.provider`): `evolution` (acima) ou `meta` (WhatsApp Cloud API: Graph API para enviar, Edge Function `meta-webhook` para receber). O app envia sempre por `src/lib/whatsapp/sender.server.ts` (`getSender`). Os dois webhooks usam as mesmas regras de entrada (`supabase/functions/_shared/inbound.ts`). Guia completo: `docs/META_CLOUD_API.md`.
+
 ## 2. Stack real
 
 | Camada | Tecnologia |
@@ -26,8 +28,8 @@ WhatsApp ⇄ Evolution API ──webhook──▶ Supabase Edge Function `evolut
 | UI | Tailwind CSS 4, shadcn/ui (Radix), lucide-react, sonner, recharts, `@xyflow/react` (editor de chatbot) |
 | Dados no cliente | `@tanstack/react-query` + server functions (`createServerFn`) |
 | Backend | Supabase (Postgres 15+, RLS, Auth, Storage, Realtime, pg_cron, pg_net, pg_trgm, Vault) |
-| Edge Function | `supabase/functions/evolution-webhook/index.ts` (Deno) |
-| WhatsApp | **Evolution API** (v1/v2, autohospedada pelo cliente) |
+| Edge Functions | `supabase/functions/evolution-webhook/index.ts` e `meta-webhook/index.ts` (Deno), código comum em `supabase/functions/_shared/` |
+| WhatsApp | **Evolution API** (v1/v2, autohospedada) e/ou **WhatsApp Cloud API** da Meta (por instância) |
 | IA | **Lovable AI Gateway** (`ai.gateway.lovable.dev`): chat (fallback do chatbot) e transcrição de áudio (`@lovable.dev/ai-gateway`, modelo `openai/gpt-transcribe`) |
 | Validação | zod |
 | Importação | papaparse (CSV), xlsx |
@@ -124,26 +126,26 @@ docs/                      documentação
 
 ## 7. Fluxos principais
 
-### 7.1 Mensagem recebida (`evolution-webhook`)
+### 7.1 Mensagem recebida (`evolution-webhook`; `meta-webhook` segue os passos 4–8 via `_shared/inbound.ts` → `storeInbound`)
 1. Valida o header `apikey` / `Authorization: Bearer` = `EVOLUTION_WEBHOOK_TOKEN` (sem o token → 401).
 2. Localiza a instância por `instance_name` (desconhecida → grava `webhook_events` com `unknown_instance` e responde 200).
 3. `MESSAGES_UPSERT`: ignora `status@broadcast`; grupo = JID `@g.us` (o contato do grupo usa o JID como "telefone"; o nome vem de `groupMetadata.subject` ou de `group/findGroupInfos`).
 4. `ensureContact` (único por empresa+telefone) → `ensureConversation` (único por empresa+instância+contato; select→insert→reselect com retry). Conversa nova: `pending` (individual) ou `open` (grupo).
 5. Deduplica por `remote_message_id`. Mídia: base64 inline ou `getBase64FromMediaMessage` → bucket `media/<company_id>/…` → URL assinada de 5 anos. No self-host a função troca o endereço interno (`SUPABASE_URL` = `http://api-gw:8000`) pelo público (`SUPABASE_PUBLIC_URL`) antes de gravar o link (`toPublicUrl`).
-6. Insere a mensagem (`received` / `sent` se fromMe) e atualiza `last_message`, `unread_count`. Entrada em conversa `closed` → volta para `pending` e perde o responsável (exceto grupos).
+6. Insere a mensagem (`received` / `sent` se fromMe) e atualiza `last_message`, `unread_count` e `last_inbound_at` (janela de 24h da Meta). Entrada em conversa `closed` → volta para `pending` e perde o responsável (exceto grupos).
 7. Trigger `log_conversation_received` grava `activity_logs` (métricas/notificações).
 8. Inbound individual → **runChatbot**: retoma sessão ativa ou procura fluxo ativo (`any_message`, `keyword`, `first_message`); sem fluxo → **respostas por palavra-chave** → **IA** (se `ai_config.enabled` e `LOVABLE_API_KEY`).
-9. `MESSAGES_UPDATE` → status (delivered/read); `CONNECTION_UPDATE` → status/telefone da instância; `QRCODE_UPDATED` → `connecting`.
+9. `MESSAGES_UPDATE` → status (delivered/read, sem regredir; também em `campaign_recipients` pelo `remote_message_id`); `CONNECTION_UPDATE` → status/telefone da instância; `QRCODE_UPDATED` → `connecting`.
 10. Sempre grava `webhook_events` e `instances.webhook_last_event_at`.
 
 ### 7.2 Mensagem enviada pelo atendente
-`sendInboxMessage` → `toWaNumber(phone)` → Evolution `sendText` → insere em `messages` com `remote_message_id` (com retry e checagem idempotente; o webhook depois deduplica). Mídia/áudio: upload no bucket `media` e `sendMedia`/`sendWhatsAppAudio`.
+`sendInboxMessage` → `toWaNumber(phone)` → `getSender(instância)` (Evolution `sendText` ou Meta `POST /{phone_number_id}/messages`; na Meta, fora da janela de 24h só `sendInboxTemplate`) → insere em `messages` com `remote_message_id` (com retry e checagem idempotente; o webhook depois deduplica). Mídia/áudio: upload no bucket `media` e `sendMedia`/`sendWhatsAppAudio`.
 
 ### 7.3 Ciclo da conversa
 `pending` (nova, sem responsável) → **Pegar atendimento** (`claimConversation`: `open` + `assigned_user_id`) ou **Transferir** → **Fechar** (`closed`) → nova mensagem do cliente → `pending`. Ações gravam `activity_logs` (`conversation_opened/closed/transferred`, `messages_forwarded`) por `logConvEvent`.
 
 ### 7.4 Agendamentos e campanhas
-Campanha → linhas em `campaign_recipients` + um `schedule` (`once`) por contato, com `next_run_at` escalonado. pg_cron (1/min) → `run-schedules` (até 50 por vez): envia, grava `schedule_executions`, marca `sent`/`error` ou calcula o próximo `next_run_at` (recorrentes); atualiza contadores/status da campanha.
+Campanha → linhas em `campaign_recipients` + um `schedule` (`once`) por contato, com `next_run_at` escalonado. pg_cron (1/min) → `run-schedules` (até 50 por vez): envia pelo provedor da instância (Meta: só template aprovado, `buildTemplateComponents`), grava `schedule_executions`, marca `sent`/`error` ou calcula o próximo `next_run_at` (recorrentes); atualiza contadores/status da campanha.
 
 ### 7.5 Chatbot
 Blocos suportados pelo editor e pelo runtime: `start`, `send_text`, `question` (salva a resposta em `config.save_var`), `condition` (por `condition_value` contido no texto), `delay` (até 30 s), `transfer` (define `queue_id`, status `open`), `end`. Variáveis em `chatbot_sessions.variables`. **Ver divergência com o CHECK do banco em `BANCO_DE_DADOS.md` §3.**
