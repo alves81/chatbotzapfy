@@ -118,6 +118,8 @@ export const createSchedule = createServerFn({ method: "POST" })
     if (!data.template_id && !data.message) {
       throw new Error("Selecione um modelo ou digite uma mensagem");
     }
+    const { assertTemplateFitsInstance } = await import("@/lib/whatsapp/templates.server");
+    await assertTemplateFitsInstance(context.supabase, data.instance_id, data.template_id);
     const next = computeNextRunAt(data);
     if (!next) throw new Error("Não foi possível calcular o próximo horário do agendamento");
 
@@ -152,6 +154,10 @@ export const updateSchedule = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { id, status, ...rest } = data;
     if (!rest.template_id && !rest.message) throw new Error("Selecione um modelo ou digite uma mensagem");
+    if (rest.instance_id) {
+      const { assertTemplateFitsInstance } = await import("@/lib/whatsapp/templates.server");
+      await assertTemplateFitsInstance(context.supabase, rest.instance_id, rest.template_id);
+    }
     const next = computeNextRunAt(rest);
     const { error } = await context.supabase
       .from("schedules")

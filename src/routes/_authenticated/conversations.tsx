@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { FEATURES } from "@/lib/features";
+import { canSendFreeform } from "@/lib/whatsapp/window";
+import { MetaTemplateSender } from "@/components/meta-template-sender";
 import {
   Send,
   Search,
@@ -1255,6 +1257,17 @@ function Page() {
                 )}
               </div>
               <div className="border-t p-3">
+                {(conv as any)?.instances?.provider === "meta" &&
+                  !canSendFreeform("meta", (conv as any)?.last_inbound_at) && (
+                    <MetaTemplateSender
+                      conversationId={selectedId!}
+                      instanceId={(conv as any).instance_id}
+                      onSent={() => {
+                        qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+                        qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+                      }}
+                    />
+                  )}
                 <input
                   ref={fileInputRef}
                   type="file"

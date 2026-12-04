@@ -31,6 +31,7 @@ import {
   listInstancesForInbox,
 } from "@/lib/inbox.functions";
 import { COUNTRIES, findCountryByDial } from "@/lib/phone";
+import { listApprovedMetaTemplates } from "@/lib/templates.functions";
 
 /* -------------------- Save/Edit Contact Modal -------------------- */
 
@@ -398,6 +399,7 @@ export function NewConversationModal({
   const listInstancesFn = useServerFn(listInstancesForInbox);
   const searchFn = useServerFn(searchContactsInbox);
   const startFn = useServerFn(startNewConversation);
+  const metaTplFn = useServerFn(listApprovedMetaTemplates);
 
   const { data: instances = [] } = useQuery({
     queryKey: ["inbox-instances"],
@@ -424,6 +426,18 @@ export function NewConversationModal({
   const [countryCode, setCountryCode] = useState<string>("BR");
   const [manualLocal, setManualLocal] = useState("");
   const [text, setText] = useState("");
+  const [templateId, setTemplateId] = useState("");
+  const isMeta = (instances as any[]).find((i) => i.id === instanceId)?.provider === "meta";
+
+  const { data: metaTemplates = [] } = useQuery({
+    queryKey: ["meta-approved-templates", instanceId],
+    queryFn: () => metaTplFn({ data: { instance_id: instanceId } }),
+    enabled: open && isMeta,
+  });
+
+  useEffect(() => {
+    setTemplateId("");
+  }, [instanceId]);
 
   useEffect(() => {
     if (open) {
@@ -455,8 +469,9 @@ export function NewConversationModal({
     return total >= 10 && total <= 15;
   }, [mode, manualDigits, country]);
 
+  const useTemplate = isMeta && !!templateId;
   const canSend =
-    !!instanceId && !!text.trim() &&
+    !!instanceId && (useTemplate || !!text.trim()) &&
     (mode === "search" ? !!selectedContact : validManual && !!manualDigits);
 
   const mut = useMutation({
@@ -464,7 +479,7 @@ export function NewConversationModal({
       startFn({
         data: {
           instance_id: instanceId,
-          text: text.trim(),
+          ...(useTemplate ? { template_id: templateId } : { text: text.trim() }),
           ...(mode === "search"
             ? { contact_id: selectedContact?.id ?? null }
             : { phone: `+${country.dial}${manualDigits}` }),
@@ -593,6 +608,32 @@ export function NewConversationModal({
             </div>
           )}
 
+          {isMeta && (
+            <div>
+              <Label className="text-xs">Template aprovado (API oficial da Meta)</Label>
+              <Select value={templateId || "__none"} onValueChange={(v) => setTemplateId(v === "__none" ? "" : v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Escolha um template" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">Sem template (só se o cliente escreveu nas últimas 24h)</SelectItem>
+                  {(metaTemplates as any[]).map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                A Meta só permite iniciar conversa com template aprovado. Texto livre vale apenas dentro da janela de 24h.
+              </p>
+              {useTemplate && (
+                <p className="mt-2 whitespace-pre-wrap rounded border bg-muted/40 p-2 text-xs">
+                  {(metaTemplates as any[]).find((t) => t.id === templateId)?.body}
+                </p>
+              )}
+            </div>
+          )}
+
+          {!useTemplate && (
           <div>
             <Label className="text-xs">Primeira mensagem</Label>
             <Textarea
@@ -602,6 +643,7 @@ export function NewConversationModal({
               placeholder="Escreva a mensagem…"
             />
           </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mut.isPending}>

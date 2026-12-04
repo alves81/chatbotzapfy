@@ -99,6 +99,9 @@ export const createCampaign = createServerFn({ method: "POST" })
     await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const profile = await getProfile(context.supabase, String(context.userId));
 
+    const { assertTemplateFitsInstance } = await import("@/lib/whatsapp/templates.server");
+    await assertTemplateFitsInstance(context.supabase, data.instance_id, data.template_id);
+
     let baseMessage = data.message?.trim() ?? "";
     if (data.template_id) {
       const { data: tpl, error: tplErr } = await context.supabase

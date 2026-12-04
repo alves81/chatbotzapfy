@@ -111,7 +111,7 @@ export const getConversation = createServerFn({ method: "GET" })
     const { data: row, error } = await context.supabase
       .from("conversations")
       .select(
-        "id, status, unread_count, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, contacts(id, name, phone, email, notes), instances(id, name, instance_name, status)"
+        "id, status, unread_count, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, last_inbound_at, contacts(id, name, phone, email, notes), instances(id, name, instance_name, status, provider)"
       )
       .eq("id", data.id)
       .maybeSingle();
@@ -466,7 +466,7 @@ export const listInstancesForInbox = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("instances")
-      .select("id, name, instance_name, status")
+      .select("id, name, instance_name, status, provider")
       .order("name");
     if (error) throw new Error(error.message);
     return data ?? [];
