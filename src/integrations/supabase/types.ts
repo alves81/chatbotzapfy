@@ -263,6 +263,7 @@ export type Database = {
       }
       campaign_recipients: {
         Row: {
+          remote_message_id: string | null
           campaign_id: string
           company_id: string
           contact_id: string | null
@@ -276,6 +277,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          remote_message_id?: string | null
           campaign_id: string
           company_id: string
           contact_id?: string | null
@@ -288,6 +290,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          remote_message_id?: string | null
           campaign_id?: string
           company_id?: string
           contact_id?: string | null

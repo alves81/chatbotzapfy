@@ -51,3 +51,10 @@ UPDATE public.conversations c SET last_inbound_at = m.ts
 ALTER TABLE public.messages DROP CONSTRAINT IF EXISTS messages_message_type_check;
 ALTER TABLE public.messages ADD CONSTRAINT messages_message_type_check CHECK (message_type IN
   ('text','image','audio','document','video','sticker','location','template','reaction','interactive','unknown'));
+
+-- Status de entrega/leitura das campanhas (webhook da Meta casa pelo id da mensagem)
+ALTER TABLE public.campaign_recipients ADD COLUMN IF NOT EXISTS remote_message_id text;
+CREATE INDEX IF NOT EXISTS campaign_recipients_remote_message_id_idx
+  ON public.campaign_recipients (remote_message_id) WHERE remote_message_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS messages_remote_message_id_idx
+  ON public.messages (remote_message_id) WHERE remote_message_id IS NOT NULL;

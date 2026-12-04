@@ -101,6 +101,7 @@ erDiagram
 - `templates`: `source` (`local` | `meta`), `meta_template_id` (único por empresa), `meta_name`, `meta_language`, `meta_status`, `meta_category`, `meta_waba_id`, `meta_components` (jsonb da Meta), `meta_variables` (jsonb: lista do que preenche `{{1}}`, `{{2}}`…).
 - `conversations.last_inbound_at`: última mensagem recebida do cliente, usada pela janela de 24h. Preenchida retroativamente a partir de `messages`.
 - `messages.message_type` aceita também `template, reaction, interactive, unknown`.
+- `campaign_recipients.remote_message_id`: id da mensagem enviada, usado para gravar entregue/lido vindos do webhook. Índices parciais novos em `campaign_recipients.remote_message_id` e `messages.remote_message_id`.
 
 ## 4. Índices relevantes (além das chaves primárias)
 

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 /**
  * Called by pg_cron every minute.
- * Fetches all pending schedules whose next_run_at <= now() and sends them via Evolution.
+ * Fetches all pending schedules whose next_run_at <= now() and sends them via the instance provider
+ * (Evolution: text; Meta Cloud API: approved template required).
  * After sending, sets status to "sent" (for "once") or recomputes next_run_at (for recurring).
  */
 export const Route = createFileRoute("/api/public/hooks/run-schedules")({
@@ -28,7 +29,9 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
           });
         }
 
-        const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
+        const { getEvolutionConfig } = await import("@/lib/evolution.server");
+        const { getSender } = await import("@/lib/whatsapp/sender.server");
+        const { sendApprovedTemplate } = await import("@/lib/whatsapp/templates.server");
         const { computeNextRunAt } = await import("@/lib/schedules.functions");
 
         const nowIso = new Date().toISOString();
@@ -49,9 +52,14 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
           return new Response(JSON.stringify({ processed: 0 }), { headers: { "Content-Type": "application/json" } });
         }
 
-        let cfg;
+        const instIds = [...new Set(due.map((d) => d.instance_id).filter(Boolean))] as string[];
+        const { data: instRows } = await supabaseAdmin
+          .from("instances")
+          .select("id, provider, instance_name, meta_phone_number_id, meta_access_token")
+          .in("id", instIds.length ? instIds : ["00000000-0000-0000-0000-000000000000"]);
+        const instById = new Map((instRows ?? []).map((r: any) => [r.id, r]));
         try {
-          cfg = await getEvolutionConfig();
+          if ((instRows ?? []).some((r: any) => r.provider !== "meta")) await getEvolutionConfig();
         } catch (e) {
           return new Response(
             JSON.stringify({ error: e instanceof Error ? e.message : "evolution not configured" }),
@@ -65,38 +73,44 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
         for (const s of due) {
           let sendError: string | null = null;
           let sentText = "";
+          let remoteId: string | null = null;
           try {
             // Resolve contact + instance + message body
-            const [contactRes, instRes, tplRes] = await Promise.all([
+            const [contactRes, tplRes] = await Promise.all([
               supabaseAdmin.from("contacts").select("phone, name").eq("id", s.contact_id!).maybeSingle(),
-              supabaseAdmin.from("instances").select("instance_name").eq("id", s.instance_id!).maybeSingle(),
               s.template_id
-                ? supabaseAdmin.from("templates").select("body").eq("id", s.template_id).maybeSingle()
+                ? supabaseAdmin.from("templates").select("body, source").eq("id", s.template_id).maybeSingle()
                 : Promise.resolve({ data: null, error: null } as any),
             ]);
             const contact = contactRes.data;
-            const inst = instRes.data;
-            const tpl = tplRes.data as { body: string } | null;
+            const inst = instById.get(s.instance_id!) as any;
+            const tpl = tplRes.data as { body: string; source: string } | null;
             if (!contact?.phone) throw new Error("Contato sem telefone");
-            if (!inst?.instance_name) throw new Error("Instância não encontrada");
-
-            let text = (tpl?.body ?? s.message ?? "").toString();
-            text = text
-              .replaceAll("{{nome}}", contact.name ?? "")
-              .replaceAll("{{name}}", contact.name ?? "")
-              .replaceAll("{{telefone}}", contact.phone ?? "")
-              .replaceAll("{{phone}}", contact.phone ?? "");
-            if (!text.trim()) throw new Error("Mensagem vazia");
-            sentText = text;
-
-            // Build WhatsApp number honoring stored country code / retro-compat.
+            if (!inst) throw new Error("Instância não encontrada");
+            const sender = await getSender(inst);
             const { toWaNumber } = await import("@/lib/phone");
             const number = toWaNumber(contact.phone);
-            const { translateEvolutionError } = await import("@/lib/evolution-errors");
-            try {
-              await evolution.sendText(cfg, inst.instance_name, number, text);
-            } catch (err) {
-              throw new Error(translateEvolutionError(err));
+
+            if (inst.provider === "meta" || tpl?.source === "meta") {
+              if (!s.template_id || tpl?.source !== "meta") {
+                throw new Error("Instância da API oficial da Meta só envia agendamentos com template aprovado da Meta.");
+              }
+              const r = await sendApprovedTemplate(supabaseAdmin, sender, number, s.template_id, {
+                nome: contact.name,
+                telefone: contact.phone,
+              });
+              sentText = r.body;
+              remoteId = r.remoteId;
+            } else {
+              let text = (tpl?.body ?? s.message ?? "").toString();
+              text = text
+                .replaceAll("{{nome}}", contact.name ?? "")
+                .replaceAll("{{name}}", contact.name ?? "")
+                .replaceAll("{{telefone}}", contact.phone ?? "")
+                .replaceAll("{{phone}}", contact.phone ?? "");
+              if (!text.trim()) throw new Error("Mensagem vazia");
+              sentText = text;
+              ({ remoteId } = await sender.sendText(number, text));
             }
             ok++;
           } catch (e) {
@@ -148,6 +162,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
                 error_message: sendError,
                 sent_at: sendError ? null : new Date().toISOString(),
                 ...(sentText ? { resolved_message: sentText } : {}),
+                ...(remoteId ? { remote_message_id: remoteId } : {}),
               })
               .eq("campaign_id", schedule.campaign_id)
               .eq("contact_id", schedule.contact_id);

@@ -2,10 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { toWaNumber } from "@/lib/phone";
-import { translateEvolutionError } from "@/lib/evolution-errors";
 import { computeUndoTarget } from "@/lib/conversation-rename";
 import { withRetry } from "@/lib/retry";
 import { MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
+import { canSendFreeform, WINDOW_CLOSED_MSG } from "@/lib/whatsapp/window";
 
 
 
@@ -157,30 +157,8 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
       .parse(input)
   )
   .handler(async ({ data, context }) => {
-    const { data: conv, error } = await context.supabase
-      .from("conversations")
-      .select(
-        "id, company_id, contact_id, instance_id, contacts(phone, name), instances(instance_name)"
-      )
-      .eq("id", data.conversation_id)
-      .maybeSingle();
-    if (error || !conv) throw new Error("Conversa não encontrada");
-    const phone = (conv as any).contacts?.phone;
-    const instanceName = (conv as any).instances?.instance_name;
-    if (!phone) throw new Error("Contato sem telefone");
-    if (!instanceName) throw new Error("Instância indisponível");
-
-    const number = toWaNumber(String(phone));
-
-    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = await getEvolutionConfig();
-    let res: any = null;
-    try {
-      res = await evolution.sendText(cfg, instanceName, number, data.text);
-    } catch (e) {
-      throw new Error(translateEvolutionError(e));
-    }
-    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+    const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
+    const { remoteId } = await sender.sendText(number, data.text);
 
     // Insert immediately so the UI shows it; webhook dedupes by remote_message_id.
     // Idempotent + retried: if the webhook already stored this remote id, we skip.
@@ -221,21 +199,57 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     return { ok: true, retries };
   });
 
-async function loadConvForSend(supabase: any, conversation_id: string) {
+export const sendInboxTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversation_id: string; template_id: string }) =>
+    z.object({ conversation_id: z.string().uuid(), template_id: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id, { template: true });
+    const { sendApprovedTemplate } = await import("@/lib/whatsapp/templates.server");
+    const c = (conv as any).contacts ?? {};
+    const { remoteId, body } = await sendApprovedTemplate(context.supabase, sender, number, data.template_id, {
+      nome: c.name ?? null,
+      telefone: c.phone ?? null,
+    });
+    const now = new Date().toISOString();
+    await context.supabase.from("messages").insert({
+      company_id: (conv as any).company_id,
+      conversation_id: data.conversation_id,
+      from_me: true,
+      message_type: "template",
+      content: body,
+      status: "sent",
+      remote_message_id: remoteId,
+      timestamp: now,
+    });
+    await context.supabase
+      .from("conversations")
+      .update({ last_message: body.slice(0, 200), last_message_at: now })
+      .eq("id", data.conversation_id);
+    return { ok: true };
+  });
+
+/** Carrega a conversa (RLS), o remetente do provedor e aplica a janela de 24h da Meta. */
+async function loadConvForSend(supabase: any, conversation_id: string, opts: { template?: boolean } = {}) {
   const { data: conv, error } = await supabase
     .from("conversations")
     .select(
-      "id, company_id, contact_id, instance_id, contacts(phone, name), instances(instance_name)"
+      "id, company_id, contact_id, instance_id, last_inbound_at, contacts(phone, name), instances(id, provider)"
     )
     .eq("id", conversation_id)
     .maybeSingle();
   if (error || !conv) throw new Error("Conversa não encontrada");
   const phone = (conv as any).contacts?.phone;
-  const instanceName = (conv as any).instances?.instance_name;
   if (!phone) throw new Error("Contato sem telefone");
-  if (!instanceName) throw new Error("Instância indisponível");
+  if (!(conv as any).instances?.id) throw new Error("Instância indisponível");
+  if (!opts.template && !canSendFreeform((conv as any).instances?.provider, (conv as any).last_inbound_at)) {
+    throw new Error(WINDOW_CLOSED_MSG);
+  }
+  const { getSender } = await import("@/lib/whatsapp/sender.server");
+  const sender = await getSender(String((conv as any).instance_id));
   const number = toWaNumber(String(phone));
-  return { conv, number, instanceName };
+  return { conv, number, sender };
 }
 
 async function signMediaUrl(storage_path: string, company_id: string) {
@@ -273,27 +287,15 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
         .parse(input)
   )
   .handler(async ({ data, context }) => {
-    const { conv, number, instanceName } = await loadConvForSend(
-      context.supabase,
-      data.conversation_id
-    );
+    const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
     const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
-    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = await getEvolutionConfig();
-    let res: any = null;
-    try {
-      res = await evolution.sendMedia(cfg, instanceName, {
-        number,
-        mediatype: data.mediatype,
-        media: signedUrl,
-        ...(data.caption ? { caption: data.caption } : {}),
-        ...(data.file_name ? { fileName: data.file_name } : {}),
-        ...(data.mime_type ? { mimetype: data.mime_type } : {}),
-      });
-    } catch (e) {
-      throw new Error(translateEvolutionError(e));
-    }
-    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+    const { remoteId } = await sender.sendMedia(number, {
+      mediatype: data.mediatype,
+      url: signedUrl,
+      caption: data.caption,
+      fileName: data.file_name,
+      mimeType: data.mime_type,
+    });
     await context.supabase.from("messages").insert({
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
@@ -328,20 +330,9 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
       .parse(input)
   )
   .handler(async ({ data, context }) => {
-    const { conv, number, instanceName } = await loadConvForSend(
-      context.supabase,
-      data.conversation_id
-    );
+    const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
     const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
-    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = await getEvolutionConfig();
-    let res: any = null;
-    try {
-      res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, signedUrl);
-    } catch (e) {
-      throw new Error(translateEvolutionError(e));
-    }
-    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+    const { remoteId } = await sender.sendAudio(number, signedUrl);
     const { data: inserted } = await context.supabase
       .from("messages")
       .insert({
@@ -601,7 +592,8 @@ export const startNewConversation = createServerFn({ method: "POST" })
       contact_id?: string | null;
       phone?: string | null;
       name?: string | null;
-      text: string;
+      text?: string;
+      template_id?: string | null;
     }) =>
       z
         .object({
@@ -609,12 +601,14 @@ export const startNewConversation = createServerFn({ method: "POST" })
           contact_id: z.string().uuid().nullable().optional(),
           phone: z.string().max(30).nullable().optional(),
           name: z.string().max(120).nullable().optional(),
-          text: z.string().trim().min(1).max(4000),
+          text: z.string().trim().max(4000).optional().default(""),
+          template_id: z.string().uuid().nullable().optional(),
         })
         .refine(
           (v) => !!v.contact_id || !!(v.phone && v.phone.trim()),
           "Informe contato ou telefone",
         )
+        .refine((v) => !!v.text || !!v.template_id, "Escreva a mensagem ou escolha um template")
         .parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -622,12 +616,13 @@ export const startNewConversation = createServerFn({ method: "POST" })
 
     const { data: instance, error: iErr } = await context.supabase
       .from("instances")
-      .select("id, instance_name, status")
+      .select("id, provider, status")
       .eq("id", data.instance_id)
       .maybeSingle();
     if (iErr || !instance) throw new Error("Instância não encontrada");
-    const instanceName = (instance as any).instance_name;
-    if (!instanceName) throw new Error("Instância indisponível");
+    const provider = (instance as any).provider as string;
+    const { getSender } = await import("@/lib/whatsapp/sender.server");
+    const sender = await getSender(data.instance_id);
 
     let contactId: string;
     let storedPhone: string; // as saved on the contact (may start with +)
@@ -650,20 +645,8 @@ export const startNewConversation = createServerFn({ method: "POST" })
 
       // Validate the number exists on WhatsApp BEFORE creating any DB rows.
       const waNumber = toWaNumber(storedPhone);
-      const { evolution: ev0, getEvolutionConfig: cfg0 } = await import("@/lib/evolution.server");
-      try {
-        const cfg = await cfg0();
-        const res = await ev0.checkNumbers(cfg, instanceName, [waNumber]);
-        const entry = Array.isArray(res) ? res.find((r) => (r?.number ?? "").replace(/\D/g, "") === waNumber || (r?.jid ?? "").startsWith(waNumber)) ?? res[0] : null;
-        if (entry && entry.exists === false) {
-          throw new Error("Este número não possui WhatsApp. Verifique o número e o código do país.");
-        }
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        // If it's our friendly message from above, rethrow as-is.
-        if (msg.startsWith("Este número não possui WhatsApp")) throw e;
-        // Otherwise pass through the translator (logs stay server-side).
-        throw new Error(translateEvolutionError(e));
+      if ((await sender.checkNumber(waNumber)) === false) {
+        throw new Error("Este número não possui WhatsApp. Verifique o número e o código do país.");
       }
 
       const { data: existing } = await context.supabase
@@ -689,6 +672,19 @@ export const startNewConversation = createServerFn({ method: "POST" })
       }
     }
 
+    // Meta: texto livre só dentro da janela de 24h; fora dela, só template aprovado.
+    if (!data.template_id && provider === "meta") {
+      const { data: prev } = await context.supabase
+        .from("conversations")
+        .select("last_inbound_at")
+        .eq("company_id", profile.company_id)
+        .eq("contact_id", contactId)
+        .eq("instance_id", data.instance_id)
+        .order("last_inbound_at", { ascending: false, nullsFirst: false })
+        .limit(1);
+      if (!canSendFreeform(provider, (prev ?? [])[0]?.last_inbound_at)) throw new Error(WINDOW_CLOSED_MSG);
+    }
+
     const { ensureConversation } = await import("@/lib/conversation-dedupe");
     const { id: conversationId } = await ensureConversation(
       context.supabase,
@@ -708,22 +704,27 @@ export const startNewConversation = createServerFn({ method: "POST" })
 
     const number = toWaNumber(storedPhone);
 
-    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = await getEvolutionConfig();
-    let res: any = null;
-    try {
-      res = await evolution.sendText(cfg, instanceName, number, data.text);
-    } catch (e) {
-      throw new Error(translateEvolutionError(e));
+    let remoteId: string | null;
+    let content = data.text;
+    if (data.template_id) {
+      const { sendApprovedTemplate } = await import("@/lib/whatsapp/templates.server");
+      const { data: ct } = await context.supabase.from("contacts").select("name, phone").eq("id", contactId).maybeSingle();
+      const r = await sendApprovedTemplate(context.supabase, sender, number, data.template_id, {
+        nome: (ct as any)?.name ?? null,
+        telefone: (ct as any)?.phone ?? storedPhone,
+      });
+      remoteId = r.remoteId;
+      content = r.body;
+    } else {
+      ({ remoteId } = await sender.sendText(number, data.text));
     }
-    const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
 
     await context.supabase.from("messages").insert({
       company_id: profile.company_id,
       conversation_id: conversationId,
       from_me: true,
-      message_type: "text",
-      content: data.text,
+      message_type: data.template_id ? "template" : "text",
+      content,
       status: "sent",
       remote_message_id: remoteId,
       timestamp: new Date().toISOString(),
@@ -731,7 +732,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
     await context.supabase
       .from("conversations")
       .update({
-        last_message: data.text.slice(0, 200),
+        last_message: content.slice(0, 200),
         last_message_at: new Date().toISOString(),
       })
       .eq("id", conversationId);
@@ -825,11 +826,11 @@ export const forwardMessages = createServerFn({ method: "POST" })
 
     const { data: instance } = await context.supabase
       .from("instances")
-      .select("id, instance_name")
+      .select("id, provider")
       .eq("id", data.instance_id)
       .maybeSingle();
-    const instanceName = (instance as any)?.instance_name;
-    if (!instanceName) throw new Error("Instância indisponível");
+    if (!instance) throw new Error("Instância indisponível");
+    const provider = (instance as any).provider as string;
 
     const { data: msgRows, error: mErr } = await context.supabase
       .from("messages")
@@ -841,10 +842,11 @@ export const forwardMessages = createServerFn({ method: "POST" })
     const msgs = (msgRows ?? []) as any[];
     if (msgs.length === 0) throw new Error("Nenhuma mensagem encontrada para encaminhar");
 
-    const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
-    const cfg = await getEvolutionConfig();
+    const { getSender } = await import("@/lib/whatsapp/sender.server");
+    const sender = await getSender(data.instance_id);
 
     let sent = 0;
+    let blocked = 0;
     for (const contactId of data.contact_ids) {
       const { data: contact } = await context.supabase
         .from("contacts")
@@ -859,11 +861,15 @@ export const forwardMessages = createServerFn({ method: "POST" })
       // Reuse (or create) the conversation for this contact + instance.
       const { data: existingConv } = await context.supabase
         .from("conversations")
-        .select("id")
+        .select("id, last_inbound_at")
         .eq("company_id", profile.company_id)
         .eq("contact_id", contactId)
         .eq("instance_id", data.instance_id)
         .maybeSingle();
+      if (!canSendFreeform(provider, (existingConv as any)?.last_inbound_at)) {
+        blocked++;
+        continue;
+      }
       let conversationId: string;
       if (existingConv) {
         conversationId = (existingConv as any).id;
@@ -888,20 +894,18 @@ export const forwardMessages = createServerFn({ method: "POST" })
         const type = String(m.message_type ?? "text");
         const plan = planForward(m);
         if (!plan) continue;
-        let res: any = null;
-        try {
-          if (plan.kind === "audio") {
-            res = await evolution.sendWhatsAppAudio(cfg, instanceName, number, plan.url);
-          } else if (plan.kind === "media") {
-            const { kind: _k, ...payload } = plan;
-            res = await evolution.sendMedia(cfg, instanceName, { number, ...payload });
-          } else {
-            res = await evolution.sendText(cfg, instanceName, number, plan.text);
-          }
-        } catch (e) {
-          throw new Error(translateEvolutionError(e));
-        }
-        const remoteId: string | null = res?.key?.id ?? res?.messageId ?? null;
+        const { remoteId } =
+          plan.kind === "audio"
+            ? await sender.sendAudio(number, plan.url)
+            : plan.kind === "media"
+              ? await sender.sendMedia(number, {
+                  mediatype: plan.mediatype,
+                  url: plan.media,
+                  caption: plan.caption,
+                  fileName: plan.fileName,
+                  mimeType: plan.mimetype,
+                })
+              : await sender.sendText(number, plan.text);
         const isMedia = ["image", "video", "document", "audio"].includes(type) && !!m.media_url;
         lastPreview = isMedia
           ? (m.caption ? String(m.caption).slice(0, 200) : `[${type}]`)
@@ -930,9 +934,11 @@ export const forwardMessages = createServerFn({ method: "POST" })
         .eq("id", conversationId);
     }
 
-    if (sent === 0) throw new Error("Nada foi encaminhado. Verifique os contatos selecionados.");
+    if (sent === 0) {
+      throw new Error(blocked ? WINDOW_CLOSED_MSG : "Nada foi encaminhado. Verifique os contatos selecionados.");
+    }
     await logConvEvent(context.supabase, profile.company_id, String(context.userId), "messages_forwarded", null, { messages: sent, recipients: data.contact_ids.length });
-    return { forwarded: sent, recipients: data.contact_ids.length };
+    return { forwarded: sent, recipients: data.contact_ids.length, blocked };
   });
 
 export const closeConversations = createServerFn({ method: "POST" })
