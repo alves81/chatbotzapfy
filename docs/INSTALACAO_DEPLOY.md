@@ -14,6 +14,8 @@ Servidor do NEXOP / OLT Manager (Ubuntu 24.04, 189.91.128.237, 4 vCPU, 3,8 GB RA
 | Webhook Evolution | `https://zapin.superitelecom.com.br/functions/v1/evolution-webhook` com header `apikey` = `EVOLUTION_WEBHOOK_TOKEN` (configurado automaticamente por "Reconfigurar webhook" na tela Instâncias) |
 | Super admin | criado pelo instalador; credenciais em `/root/zapin-admin.txt` (0600) |
 
+| Evolution API v2.3.8 (só interna) | container `zapin-evolution` (`/opt/evolution`, `deploy/install-evolution.sh`), rede `zapin_default` com alias `evolution` e `127.0.0.1:8080`; `/etc/hosts` mapeia `evolution` → 127.0.0.1, então `http://evolution:8080` vale no app e na edge function. Banco `evolution` no Postgres do Zapin, sem Redis, limite de 512 MB. Chave em `/etc/zapin/evolution.conf`, já gravada em `platform_settings` |
+
 Decisões desta instalação:
 - **Banco novo e vazio**, sem dados do Lovable Cloud. A migração de dados é uma etapa separada.
 - **Cadastro público desligado** (`DISABLE_SIGNUP=true`): não há SMTP. Usuários e empresas são criados pelo super admin nas telas Usuários/Configurações. A aba "Criar conta" continua na tela, mas o cadastro é recusado.
