@@ -1,26 +1,27 @@
-# CHATBOT ZAPFY
+# Chatbot Zapfy
 
-Implement exactly the screenshot and nothing else
+Plataforma multiempresa de atendimento por WhatsApp (via Evolution API): inbox compartilhado, chatbot visual, respostas automáticas, IA, campanhas, agendamentos, contatos/CRM, funil de vendas, métricas e auditoria.
 
-This project was built with [Lovable](https://lovable.dev).
+Criado no [Lovable](https://lovable.dev) (app publicado: https://chatbotzapfy.lovable.app). **Desde 04/12/2026 o desenvolvimento continua no Claude Code.** Regras de trabalho em [`CLAUDE.md`](CLAUDE.md).
 
-**Live app**: https://chatbotzapfy.lovable.app
+> Atenção: o repositório ainda está ligado ao projeto Lovable. Um push na `main` sincroniza com o Lovable e pode publicar.
 
-## Build with Lovable
+## Documentação
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b452035d-dd02-49e9-855e-30c1a88182fc).
+| Documento | Conteúdo |
+|---|---|
+| [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | stack, estrutura, rotas, módulos, fluxos, configuração |
+| [docs/BANCO_DE_DADOS.md](docs/BANCO_DE_DADOS.md) | tabelas, RLS, funções, storage, cron, migrations |
+| [docs/INSTALACAO_DEPLOY.md](docs/INSTALACAO_DEPLOY.md) | rodar localmente e migrar para fora do Lovable |
+| [docs/PROBLEMAS_E_PENDENCIAS.md](docs/PROBLEMAS_E_PENDENCIAS.md) | bugs conhecidos, pontos críticos, pendências |
+| [AGENTS.md](AGENTS.md) | notas técnicas curtas deixadas pelo Lovable |
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Desenvolvimento
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install        # ou npm install
+bun run dev
+npx vitest run     # testes unitários
 ```
+
+Variáveis de servidor necessárias: veja `docs/INSTALACAO_DEPLOY.md`.

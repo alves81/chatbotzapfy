@@ -3,6 +3,8 @@
 Banco PostgreSQL gerenciado pelo Lovable Cloud (Supabase por baixo). Todos os dados de aplicação ficam no schema `public`. Funções de segurança ficam em `app_private` (não expostas pela API).
 
 > Levantamento feito por consulta direta ao catálogo do banco em 03/12/2026. Nenhum dado pessoal foi copiado para esta documentação.
+>
+> **Revisado em 04/12/2026 (Claude Code)** comparando com `supabase/migrations/`, `drizzle/migrations/`, `src/integrations/supabase/types.ts` e o código. As 34 tabelas e todas as colunas conferem com `types.ts`. Correções e divergências estão marcadas com **[REVISÃO]**. Ver também `docs/PROBLEMAS_E_PENDENCIAS.md`.
 
 ## 1. Modelo multiempresa (multi-tenant)
 
@@ -82,6 +84,15 @@ erDiagram
 | automation_logs.result | success, error |
 | platform_settings.id | sempre `true` (tabela de linha única) |
 
+**[REVISÃO] CHECKs que divergem do que o código grava** (as constraints acima vêm das migrations e do catálogo; o código usa outros valores):
+
+| Constraint | Banco aceita | Código grava | Efeito provável |
+|---|---|---|---|
+| `chatbot_blocks.type` | message, media, menu, … , end | `start`, `send_text`, `question`, `condition`, `delay`, `transfer`, `end` (`src/lib/chatbots.functions.ts`, editor `chatbots.tsx`, runtime no webhook) | Insert de `start`/`send_text`/`transfer` viola o CHECK → `createFlow` não cria o bloco inicial (erro ignorado) e `saveFlowGraph` falha. **PRECISA DE VALIDAÇÃO no banco real** |
+| `keyword_responses.match_type` | exact, contains | também `starts_with`, `regex` (`automations.functions.ts`) | Criar resposta com esses tipos falha |
+| `automation_logs.result` | success, error | `"sent"` (webhook `runKeywordResponses`) | Insert falha silenciosamente |
+| `automation_logs.automation_id` | FK NOT NULL → `automations.id` | id de `keyword_responses` | Insert falha (FK) — o log de respostas automáticas nunca é gravado |
+
 ## 4. Índices relevantes (além das chaves primárias)
 
 - `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone.
@@ -99,13 +110,13 @@ Views: **nenhuma**.
 
 | Função | Tipo | Finalidade |
 |---|---|---|
-| `app_private.get_company_id(uuid)` | SECURITY DEFINER | Empresa do usuário; usada em todas as políticas RLS |
+| `app_private.get_company_id(uuid)` | SECURITY DEFINER | Empresa do usuário; usada em todas as políticas RLS. **[REVISÃO]** criadas em `public` e movidas para `app_private` por migration posterior (`ALTER FUNCTION … SET SCHEMA`) |
 | `app_private.get_role(uuid)` | SECURITY DEFINER | Papel do usuário |
 | `app_private.has_role(uuid, text)` / `has_any_role(uuid, text[])` | SECURITY DEFINER | Checagem de papel nas políticas |
 | `public.handle_new_user()` | trigger em `auth.users` (`on_auth_user_created`) | Cria `public.users` e uma empresa própria ("<nome>'s Workspace") como `admin` para cada novo cadastro. Ignora `role`/`company_id` vindos do metadata do cliente (proteção contra escalonamento). Usuários criados pela tela Usuários são depois reatribuídos pelo servidor. |
 | `public.prevent_user_self_privilege_escalation()` | trigger em `users` | Impede que o usuário altere o próprio papel/empresa |
 | `public.set_updated_at()` | trigger | Atualiza `updated_at` |
-| `public.verify_cron_secret(text)` | SECURITY DEFINER | Valida o segredo enviado pelo pg_cron às rotas `/api/public/hooks/*` |
+| `public.verify_cron_secret(text)` | SECURITY DEFINER | Valida o segredo enviado pelo pg_cron às rotas `/api/public/hooks/*`. **[REVISÃO]** compara com o segredo do **Supabase Vault** `cron_run_schedules` (não há variável de ambiente `CRON_SECRET`). Execução revogada de anon/authenticated; chamada pelo servidor com service role |
 | `app_private.log_conversation_received()` | trigger `trg_conversation_received` em `conversations` (AFTER INSERT OR UPDATE OF status) | Grava `activity_logs.action = 'conversation_received'` quando a conversa entra ou quando passa de `closed` para `pending` |
 
 ## 6. Políticas RLS (resumo)
@@ -117,17 +128,22 @@ Views: **nenhuma**.
 - **webhook_events**: SELECT própria empresa ou super_admin; escrita só pelo servidor/Edge Function.
 - **platform_settings**: somente super_admin.
 - **notification_reads**: cada usuário lê/insere/apaga apenas as próprias linhas.
-- **GRANTs de coluna**: `instances.evolution_apikey` e `ai_config.openai_api_key` não são legíveis pelo papel `authenticated` (proteção de chaves) — PRECISA DE VALIDAÇÃO da lista exata de colunas liberadas, ver migrations de segurança em `supabase/migrations/`.
+- **GRANTs de coluna** **[REVISÃO — validado nas migrations]**:
+  - `instances` (authenticated): SELECT `id, company_id, name, instance_name, status, phone_number, assigned_user_id, last_activity, created_at, updated_at, webhook_url, webhook_last_event_at`; INSERT `id, company_id, name, instance_name, status, phone_number, assigned_user_id, webhook_url`; UPDATE `name, instance_name, status, phone_number, assigned_user_id, last_activity, webhook_url, webhook_last_event_at, updated_at`; DELETE liberado. **`evolution_url` e `evolution_apikey` ficam ocultas** (só service role).
+  - `ai_config` (authenticated, migration mais recente): SELECT `id, company_id, enabled, agent_name, default_model, system_prompt, temperature, max_tokens, history_limit, created_at, updated_at`; INSERT/UPDATE nas colunas editáveis; **DELETE revogado**; `openai_api_key` oculta. `service_role` tem ALL.
+- **[REVISÃO]** As políticas RLS restringem por empresa, **não por papel**, na maioria das tabelas. Telas como Modelos, Campanhas, Chatbots, Automações, IA, Filas e Auditoria são escondidas só no menu (`app-sidebar.tsx`); um `operator` que acesse a URL direto consegue usar as server functions dessas telas dentro da própria empresa.
 
 ## 7. Storage (buckets)
 
 Todos **privados**: `media`, `logos`, `knowledge`, `imports`.
+- **[REVISÃO]** Os buckets **não são criados por nenhuma migration** (só as políticas de `storage.objects` estão versionadas). Num Supabase novo é preciso criá-los manualmente.
+- Uso real no código: `media` (webhook, envio de mídia/áudio, transcrição) e `logos` (Configurações). `knowledge` e `imports` **não são usados** pelo código atual.
 - Caminho dos arquivos: `<company_id>/...` — a política de `storage.objects` só permite ler/gravar quando a primeira pasta é a empresa do usuário.
 - Mídias do chat são servidas por **URLs assinadas de 5 anos** (`MEDIA_SIGNED_URL_TTL_SECONDS` em `src/lib/media.ts`, igual ao `SIGNED_URL_TTL` do webhook). O link fica salvo em `messages.media_url`.
 
 ## 8. Realtime
 
-Publicação `supabase_realtime` inclui: `conversations`, `messages`, `webhook_events`. `messages` usa `REPLICA IDENTITY FULL`.
+Publicação `supabase_realtime` inclui: `conversations`, `messages`, `webhook_events`. **[REVISÃO]** `messages` **e** `conversations` usam `REPLICA IDENTITY FULL`.
 
 ## 9. Rotinas agendadas (pg_cron + pg_net)
 
@@ -136,12 +152,19 @@ Publicação `supabase_realtime` inclui: `conversations`, `messages`, `webhook_e
 | `run-schedules-every-minute` | `* * * * *` | POST em `/api/public/hooks/run-schedules` (envia agendamentos e campanhas vencidos) |
 | `consolidate-groups-hourly` | `17 * * * *` | POST em `/api/public/hooks/consolidate-groups` |
 
-Os jobs chamam a URL do projeto publicado (`project--<id>.lovable.app`) com o segredo `CRON_SECRET`. **Fora do Lovable essa URL precisa ser trocada** (ver `INSTALACAO_DEPLOY.md`).
+Os jobs chamam a URL do projeto publicado (`project--<id>.lovable.app`) com o segredo do Vault `cron_run_schedules` (header `Authorization: Bearer`). **Fora do Lovable essa URL precisa ser trocada** (ver `docs/INSTALACAO_DEPLOY.md`).
+
+**[REVISÃO]**
+- Só o job `run-schedules-every-minute` está nas migrations (com a URL fixa `https://project--b452035d-dd02-49e9-855e-30c1a88182fc.lovable.app`). O job `consolidate-groups-hourly` existe no banco mas **não está versionado** e precisa ser recriado à mão num ambiente novo.
+- `run-schedules` processa no máximo 50 agendamentos por execução. Das regras de campanha, só `delay_min/delay_max` são aplicadas (escalonando `next_run_at` na criação). `daily_limit`, `allowed_start_time/end_time`, `pause_every/pause_duration` são gravados mas **não são aplicados** pelo executor.
 
 ## 10. Migrations
 
 - Histórico antigo: `supabase/migrations/*.sql` (31 arquivos, junho–julho 2026).
 - Atuais: `drizzle/migrations/0000..0003_*.sql`, aplicadas pela ferramenta do Lovable (Drizzle Kit, journal em `drizzle/migrations/meta/`). `drizzle/schema.ts` é um placeholder vazio — **não** há modelos ORM; o código usa `@supabase/supabase-js`.
+- **[REVISÃO]** `drizzle.config.ts` lê `LOVABLE_DB_MIGRATION_URL`. Fora do Lovable, use outra connection string ou aplique os `.sql` na ordem: primeiro `supabase/migrations` (por data), depois `drizzle/migrations` 0000→0003.
+- **[REVISÃO]** Uma migration antiga executou `UPDATE public.conversations SET status='closed'` (todas as conversas da época foram fechadas na troca para pending/open/closed). Isso é histórico, mas não rode de novo num banco com dados.
+- **[REVISÃO]** Tabelas sem uso no código: `automations`, `ai_knowledge_docs` (nenhuma leitura ou escrita). `automation_logs` só recebe o insert que falha (ver seção 3). `conversations.queue_id` é gravado (transferência e chatbot), mas não há distribuição automática por fila.
 - Regra: mudanças devem ser aditivas (nunca DROP/RENAME sem autorização). Toda tabela nova precisa de `GRANT` + RLS + políticas.
 
 ## 11. Tabelas e colunas (inventário completo)

@@ -1,0 +1,168 @@
+# Arquitetura — Chatbot Zapfy
+
+> Escrito em 04/12/2026 pelo Claude Code a partir da leitura do código-fonte (commit `39909ca`). Descreve o que **existe**, não o que foi planejado.
+
+## 1. Visão geral
+
+Sistema **multiempresa de atendimento por WhatsApp** (inbox compartilhado, chatbot, campanhas, agendamentos, CRM leve). A estrela-guia (`.lovable/north-star/north-star.md`) é: *todo cliente que manda mensagem recebe uma resposta*.
+
+```
+WhatsApp ⇄ Evolution API ──webhook──▶ Supabase Edge Function `evolution-webhook` (Deno)
+                 ▲                              │ grava contacts/conversations/messages/webhook_events
+                 │ REST (sendText/sendMedia…)   │ roda chatbot → respostas por palavra-chave → IA (fallback)
+                 │                              ▼
+   App TanStack Start (SSR + server functions) ⇄ Supabase (Postgres + RLS, Auth, Storage, Realtime, pg_cron)
+                 ▲                              │
+   Navegador (React 19) ◀──── Realtime ─────────┘
+   pg_cron ──POST /api/public/hooks/run-schedules (1/min) e consolidate-groups (1/h)──▶ App
+```
+
+## 2. Stack real
+
+| Camada | Tecnologia |
+|---|---|
+| Framework | **TanStack Start** 1.168 (React 19, Vite 8, roteamento por arquivos `src/routes`) — **não** é Next.js nem SPA Vite puro |
+| Build/config | `@lovable.dev/vite-tanstack-config` (já inclui tanstackStart, react, tailwind, tsconfig-paths, **nitro com alvo Cloudflare** no build, alias `@`) |
+| UI | Tailwind CSS 4, shadcn/ui (Radix), lucide-react, sonner, recharts, `@xyflow/react` (editor de chatbot) |
+| Dados no cliente | `@tanstack/react-query` + server functions (`createServerFn`) |
+| Backend | Supabase (Postgres 15+, RLS, Auth, Storage, Realtime, pg_cron, pg_net, pg_trgm, Vault) |
+| Edge Function | `supabase/functions/evolution-webhook/index.ts` (Deno) |
+| WhatsApp | **Evolution API** (v1/v2, autohospedada pelo cliente) |
+| IA | **Lovable AI Gateway** (`ai.gateway.lovable.dev`): chat (fallback do chatbot) e transcrição de áudio (`@lovable.dev/ai-gateway`, modelo `openai/gpt-transcribe`) |
+| Validação | zod |
+| Importação | papaparse (CSV), xlsx |
+| Testes | vitest (5 arquivos `src/lib/*.test.ts`; **não há script `test` no package.json**) |
+| Gerenciador | bun (`bun.lock`, `bunfig.toml`); npm também funciona |
+| ORM | nenhum. `drizzle/schema.ts` é vazio; drizzle-kit serve só para migrations |
+
+## 3. Estrutura de pastas
+
+```
+src/
+  routes/                  rotas (arquivo = URL); routeTree.gen.ts é gerado (não editar)
+    __root.tsx             shell HTML, providers (Theme, Auth, QueryClient)
+    index.tsx, auth.tsx, forgot-password.tsx, reset-password.tsx   públicas
+    _authenticated/        layout que exige sessão (redireciona p/ /auth)
+    api/public/hooks/      endpoints HTTP chamados pelo pg_cron
+  lib/*.functions.ts       server functions por módulo (middleware requireSupabaseAuth)
+  lib/*.server.ts          código só de servidor (Evolution, transcrição, config)
+  lib/*.ts                 utilitários puros (phone, media, retry, dedupe, rename) + testes
+  components/              componentes de domínio; components/ui = shadcn
+  integrations/supabase/   clients (browser, server/admin), middleware de auth, types gerados
+supabase/functions/evolution-webhook/   Edge Function
+supabase/migrations/       31 migrations históricas (jun–jul/2026)
+drizzle/migrations/        4 migrations recentes (0000–0003)
+docs/                      documentação
+.lovable/                  plano e estrela-guia gerados pelo Lovable
+```
+
+## 4. Autenticação e autorização
+
+- Supabase Auth (e-mail/senha). Cadastro público em `/auth` (`signUp`) → trigger `handle_new_user` cria `public.users` **e uma empresa nova** com o usuário como `admin`.
+- Recuperação: `/forgot-password` → e-mail → `/reset-password`.
+- `auth-provider.tsx` carrega sessão e perfil (`users.role`, `company_id`); `hasAnyRole()` é usado no menu.
+- Server functions: `requireSupabaseAuth` (`integrations/supabase/auth-middleware.ts`) valida o Bearer e cria um cliente Supabase **com o JWT do usuário** (RLS vale). `auth-attacher.ts` anexa o token nas chamadas.
+- `supabaseAdmin` (`client.server.ts`, service role) é usado só depois de checar o papel no código: usuários, empresas, visões entre empresas, cron, transcrição.
+- Papéis: `super_admin` > `admin` > `supervisor` > `operator`. Admin só gerencia usuários `operator/supervisor` que **ele mesmo criou** (`users.created_by`).
+- **Atenção:** o controle por papel das telas é feito **no menu**. RLS isola por empresa, não por papel (ver `PROBLEMAS_E_PENDENCIAS.md`).
+
+## 5. Rotas (telas)
+
+| URL | Menu / papéis (menu) | Módulo de servidor | Função |
+|---|---|---|---|
+| `/` | — | — | redireciona conforme a sessão |
+| `/auth`, `/forgot-password`, `/reset-password` | público | Supabase Auth | login, cadastro, recuperação |
+| `/dashboard` | todos | dashboard | KPIs (instâncias, contatos, conversas, campanhas, agendamentos) e atividade recente |
+| `/conversations` | Atendimento — todos | inbox | inbox: abas Pendente/Aberto/Fechado, chat, envio de texto/mídia/áudio, notas internas, transferir, pegar, fechar/reabrir, responder (citação em texto), encaminhar, agendar, renomear (com histórico/desfazer), selecionar e apagar mensagens (super_admin), transcrever áudio, nova conversa, salvar contato, mesclar duplicatas. Aceita `?c=<conversationId>&m=<messageId>` |
+| `/messages` | todos | inbox (`searchMessageHistory`) | busca no histórico de mensagens |
+| `/transcripts` | todos | inbox | busca em transcrições de áudio |
+| `/pipeline` | Funil — todos | pipeline, schedules | kanban de negócios (etapas, deals, histórico de movimentos) |
+| `/instances` | todos (ações de admin) | instances, webhooks | criar instância na Evolution, QR Code, status, desconectar, excluir, reconfigurar e testar webhook |
+| `/contacts` | todos | contacts, tags, custom-fields | CRUD, tags, campos personalizados, importação CSV/XLSX, telefone internacional |
+| `/templates` | super_admin, admin, supervisor | templates | modelos de mensagem (com exemplos "seed") |
+| `/schedules` | idem | schedules | agendamentos once/daily/weekly/monthly + histórico de execuções |
+| `/campaigns` | idem | campaigns | campanhas para todos / tag / manual; geram 1 `schedule` por destinatário |
+| `/chatbots` | idem | chatbots | editor visual de fluxos (xyflow) |
+| `/automations` | idem | automations | **respostas por palavra-chave** (`keyword_responses`), não a tabela `automations` |
+| `/reports` | idem | reports | relatórios de campanhas, contatos e operadores (exportação) |
+| `/metrics` | idem | company-insights | métricas de conversa a partir de `activity_logs` |
+| `/notifications` | todos | team-insights | central de notificações (recebida/fechada/encaminhada/transferida) com leitura por usuário |
+| `/assignments` | super_admin, admin, supervisor | inbox, team-insights | "Responsáveis": atribuir/trocar atendente |
+| `/attendants` | idem | team-insights | estatísticas por atendente (Gantt com badges) |
+| `/company-overview` | idem | company-insights | visão por empresa (super_admin vê todas) + contatos inativos + alertas |
+| `/ai` | idem | ai | configuração do agente de IA (habilitar, nome, modelo, prompt, temperatura, tokens, histórico) |
+| `/queues` | super_admin, admin | queues | filas e membros |
+| `/users` | super_admin, admin | users | convidar, editar, resetar senha, excluir, vincular instâncias |
+| `/audit` | super_admin, admin | webhooks | auditoria de `webhook_events` legível + auditoria de conversas |
+| `/settings` | super_admin, admin | company, platform | dados da empresa, logo (bucket `logos`), empresas (super_admin), Evolution global (super_admin) |
+| `POST /api/public/hooks/run-schedules` | pg_cron | — | executa agendamentos vencidos |
+| `POST /api/public/hooks/consolidate-groups` | pg_cron | — | mescla conversas de grupo duplicadas |
+
+## 6. Módulos de servidor (`src/lib`)
+
+| Arquivo | Principais funções |
+|---|---|
+| `inbox.functions.ts` (1477 linhas) | listConversations, conversationStatusCounts, getConversation, getMessages, markConversationRead, sendInboxMessage/Media/Audio, assignConversation, setConversationStatus, claimConversation, transferConversation, startNewConversation, forwardMessages, deleteMessages, closeConversations, deleteConversations, renameConversation, listRenameHistory, undoLastRename, scanDuplicateConversations, mergeDuplicateGroup, listConversationAudit, transcribeMessage, searchMessageHistory, notas, listas auxiliares |
+| `evolution.server.ts` | cliente da Evolution: createInstance, connect, connectionState, logout, delete, sendText, sendMedia, sendWhatsAppAudio, whatsappNumbers, setWebhook. Credenciais: `platform_settings` → fallback `EVOLUTION_API_URL/KEY` |
+| `evolution-errors.ts` | traduz erros da Evolution para pt-BR |
+| `instances.functions.ts` | CRUD de instâncias, QR, status, configureWebhook (URL = `SUPABASE_URL/functions/v1/evolution-webhook` + token) |
+| `webhooks.functions.ts` | listagem/auditoria de webhook_events, testWebhook, consolidateGroupConversations |
+| `contacts.functions.ts` | CRUD, normalizePhone, bulkImportContacts |
+| `phone.ts` | países/DDI, `toWaNumber`, regra do 9º dígito brasileiro (`isLegacyBrazilian`) |
+| `campaigns.functions.ts` | cria campanha + destinatários + schedules escalonados (delay aleatório entre min/max) |
+| `schedules.functions.ts` | CRUD e `computeNextRunAt` (usado também pelo cron) |
+| `chatbots.functions.ts` | fluxos, salvar grafo (blocos e conexões) |
+| `automations.functions.ts` | respostas por palavra-chave |
+| `ai.functions.ts` | get/update `ai_config` |
+| `pipeline.functions.ts`, `queues.functions.ts`, `tags.functions.ts`, `custom-fields.functions.ts`, `templates.functions.ts` | CRUDs |
+| `users.functions.ts`, `company.functions.ts`, `platform.functions.ts` | administração (service role após checagem de papel) |
+| `company-insights.functions.ts`, `team-insights.functions.ts`, `dashboard.functions.ts`, `reports.functions.ts` | leituras agregadas |
+| `transcribe.server.ts` | baixa o áudio do bucket `media` e transcreve pelo AI Gateway |
+| `media.ts` | `MEDIA_SIGNED_URL_TTL_SECONDS` (5 anos) e `planForward` |
+| `conversation-dedupe.ts`, `retry.ts`, `conversation-rename.ts` | lógica pura testada |
+| `api/example.functions.ts`, `config.server.ts` | sobras do template (sem uso funcional) |
+
+## 7. Fluxos principais
+
+### 7.1 Mensagem recebida (`evolution-webhook`)
+1. Valida o header `apikey` / `Authorization: Bearer` = `EVOLUTION_WEBHOOK_TOKEN` (sem o token → 401).
+2. Localiza a instância por `instance_name` (desconhecida → grava `webhook_events` com `unknown_instance` e responde 200).
+3. `MESSAGES_UPSERT`: ignora `status@broadcast`; grupo = JID `@g.us` (o contato do grupo usa o JID como "telefone"; o nome vem de `groupMetadata.subject` ou de `group/findGroupInfos`).
+4. `ensureContact` (único por empresa+telefone) → `ensureConversation` (único por empresa+instância+contato; select→insert→reselect com retry). Conversa nova: `pending` (individual) ou `open` (grupo).
+5. Deduplica por `remote_message_id`. Mídia: base64 inline ou `getBase64FromMediaMessage` → bucket `media/<company_id>/…` → URL assinada de 5 anos.
+6. Insere a mensagem (`received` / `sent` se fromMe) e atualiza `last_message`, `unread_count`. Entrada em conversa `closed` → volta para `pending` e perde o responsável (exceto grupos).
+7. Trigger `log_conversation_received` grava `activity_logs` (métricas/notificações).
+8. Inbound individual → **runChatbot**: retoma sessão ativa ou procura fluxo ativo (`any_message`, `keyword`, `first_message`); sem fluxo → **respostas por palavra-chave** → **IA** (se `ai_config.enabled` e `LOVABLE_API_KEY`).
+9. `MESSAGES_UPDATE` → status (delivered/read); `CONNECTION_UPDATE` → status/telefone da instância; `QRCODE_UPDATED` → `connecting`.
+10. Sempre grava `webhook_events` e `instances.webhook_last_event_at`.
+
+### 7.2 Mensagem enviada pelo atendente
+`sendInboxMessage` → `toWaNumber(phone)` → Evolution `sendText` → insere em `messages` com `remote_message_id` (com retry e checagem idempotente; o webhook depois deduplica). Mídia/áudio: upload no bucket `media` e `sendMedia`/`sendWhatsAppAudio`.
+
+### 7.3 Ciclo da conversa
+`pending` (nova, sem responsável) → **Pegar atendimento** (`claimConversation`: `open` + `assigned_user_id`) ou **Transferir** → **Fechar** (`closed`) → nova mensagem do cliente → `pending`. Ações gravam `activity_logs` (`conversation_opened/closed/transferred`, `messages_forwarded`) por `logConvEvent`.
+
+### 7.4 Agendamentos e campanhas
+Campanha → linhas em `campaign_recipients` + um `schedule` (`once`) por contato, com `next_run_at` escalonado. pg_cron (1/min) → `run-schedules` (até 50 por vez): envia, grava `schedule_executions`, marca `sent`/`error` ou calcula o próximo `next_run_at` (recorrentes); atualiza contadores/status da campanha.
+
+### 7.5 Chatbot
+Blocos suportados pelo editor e pelo runtime: `start`, `send_text`, `question` (salva a resposta em `config.save_var`), `condition` (por `condition_value` contido no texto), `delay` (até 30 s), `transfer` (define `queue_id`, status `open`), `end`. Variáveis em `chatbot_sessions.variables`. **Ver divergência com o CHECK do banco em `BANCO_DE_DADOS.md` §3.**
+
+### 7.6 Realtime no cliente
+- `conversations.tsx`: canal `inbox-<company_id>` (conversations/messages) e `webhook-failures` (webhook_events).
+- `company-alerts.tsx`: canal único `company-alerts`, montado uma vez na sidebar; as páginas só leem o store.
+
+## 8. Dependências externas e configuração
+
+| Item | Onde | Obrigatório |
+|---|---|---|
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (+ `VITE_*`) | `.env` (versionado, chave pública) | sim |
+| `SUPABASE_SERVICE_ROLE_KEY` | servidor da app e Edge Function | sim (não está no `.env`; o Lovable injeta) |
+| `EVOLUTION_WEBHOOK_TOKEN` | servidor da app **e** Edge Function (mesmo valor) | sim |
+| `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` | fallback se `platform_settings` estiver vazio | opcional |
+| `LOVABLE_API_KEY` | Edge Function (IA). A transcrição usa `@lovable.dev/ai-gateway` no servidor; a variável que a lib lê **PRECISA DE VALIDAÇÃO** (node_modules não instalado na análise) | só para IA/transcrição |
+| Segredo Vault `cron_run_schedules` + jobs pg_cron | banco | sim, para agendamentos |
+| Buckets `media`, `logos` (+ `knowledge`, `imports`) | Storage | sim |
+| Evolution API acessível e apontando o webhook | externo | sim |
+
+Detalhes para rodar fora do Lovable: `docs/INSTALACAO_DEPLOY.md`.

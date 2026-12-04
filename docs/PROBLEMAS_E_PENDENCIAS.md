@@ -1,0 +1,68 @@
+# Problemas, pendências e pontos críticos
+
+> Levantamento estático do código em 04/12/2026 (commit `39909ca`). **Nada aqui foi corrigido.** Cada item precisa de autorização antes de virar alteração funcional. "Confirmado no código" = lido no fonte. "PRECISA DE VALIDAÇÃO" = depende do banco ou do ambiente real.
+
+## 1. Problemas encontrados
+
+### Alta prioridade
+| # | Problema | Evidência | Status |
+|---|---|---|---|
+| P1 | **Chatbot incompatível com o CHECK de `chatbot_blocks.type`.** O código grava `start`, `send_text`, `transfer`; o banco só aceita `message, media, menu, question, condition, delay, add_tag, remove_tag, transfer_queue, transfer_operator, move_funnel, ai_response, end`. `createFlow` ignora o erro do bloco `start`; `saveFlowGraph` deve falhar; o runtime não encontra o `start` → fluxos nunca disparam | `chatbots.functions.ts:61,98`; migration com o CHECK; `BANCO_DE_DADOS.md` §3 | PRECISA DE VALIDAÇÃO no banco real (se o CHECK foi removido à mão, o problema não existe) |
+| P2 | **Respostas por palavra-chave com `starts_with`/`regex` violam o CHECK** (`exact, contains`) | `automations.functions.ts:15` | Confirmado no código; PRECISA DE VALIDAÇÃO no banco |
+| P3 | **Log de respostas automáticas nunca é gravado**: `automation_logs.automation_id` tem FK para `automations` (recebe id de `keyword_responses`) e `result='sent'` viola o CHECK | `evolution-webhook/index.ts:776` | Confirmado no código |
+| P4 | **Autorização por papel só no menu.** Rotas de admin/supervisor (templates, campanhas, chatbots, automações, IA, filas, auditoria) não checam papel na página nem na maioria das server functions; RLS só isola por empresa. Um `operator` acessa pela URL | `app-sidebar.tsx`; `*.functions.ts` sem checagem | Confirmado no código |
+| P5 | **Cron e buckets não reproduzíveis**: job `consolidate-groups-hourly` e buckets de Storage não estão nas migrations; o cron de agendamentos tem a URL do Lovable fixa | migrations | Confirmado |
+
+### Média prioridade
+| # | Problema |
+|---|---|
+| P6 | Limites de campanha (`daily_limit`, janela de horário, pausa a cada N) são gravados mas **não aplicados** pelo `run-schedules`; só o delay aleatório é aplicado |
+| P7 | Gatilhos de chatbot `new_contact` e `out_of_hours` existem no CHECK/UI, mas o runtime não os trata |
+| P8 | Bloco `delay` do chatbot faz `setTimeout` de até 30 s **dentro da requisição do webhook**, que fica presa enquanto isso |
+| P9 | `keyword_responses.response_media_url` é enviado como **texto** (link), não como mídia |
+| P10 | `runChatbot` usa `maybeSingle()` em `chatbot_sessions` ativas: com 2 sessões ativas para o mesmo contato dá erro e o bot para (o próprio código evita esse padrão em `findConversation`) |
+| P11 | Cadastro público em `/auth` cria uma **empresa nova com o usuário como admin**. Qualquer pessoa com a URL cria um workspace. Pode ser intencional (SaaS), mas precisa de decisão |
+| P12 | `ai_config.default_model` tem default `gpt-4o-mini` no banco; o gateway espera nomes como `google/gemini-2.5-flash`. Linha criada sem modelo explícito pode falhar — PRECISA DE VALIDAÇÃO |
+| P13 | Credenciais Evolution por instância (`instances.evolution_url/apikey`) só são usadas pelo webhook; as server functions usam sempre a configuração global |
+| P14 | "Responder" no chat é só um prefixo de citação no texto, não uma resposta citada (`quoted`) da Evolution; não existe `reply_to_message_id` (diferente do `.lovable/plan.md` Bloco 3a) |
+
+### Baixa prioridade / higiene
+- `README.md` original tinha texto residual ("Implement exactly the screenshot and nothing else").
+- `src/lib/api/example.functions.ts` e `src/lib/config.server.ts` são sobras do template.
+- Tabelas `automations` e `ai_knowledge_docs` e buckets `knowledge`/`imports` sem uso.
+- Sem script `test` nem CI; tipos (`tsc`) e testes não foram executados nesta análise.
+- `.env` está versionado. Hoje só tem chave pública, mas **nunca** coloque segredos nele (use `.env.local`).
+- `package.json` ainda se chama `tanstack_start_ts`.
+
+## 2. Pontos críticos para manutenção
+1. **`evolution-webhook/index.ts`** é o coração do recebimento: duplica lógica que também existe em `src/lib` (dedupe de conversa, mapa de status, cliente Evolution). Mudanças precisam ser feitas nos dois lados.
+2. **Unicidade de conversa** (`conversations_unique_contact_instance`) + select→insert→reselect. Não troque por `maybeSingle()`/upsert sem testes (`conversation-dedupe.test.ts`, `conversation-concurrency.test.ts`).
+3. **TTL das URLs de mídia** (`MEDIA_SIGNED_URL_TTL_SECONDS` = `SIGNED_URL_TTL` do webhook = 5 anos): manter iguais.
+4. **`activity_logs` alimenta métricas e notificações**: novas ações de conversa devem usar `logConvEvent`; não renomeie `action`s existentes.
+5. **Telefone** (`phone.ts`): regra do 9º dígito BR e DDI internacional; contatos são únicos por `(company_id, phone)`.
+6. **Column grants** em `instances`/`ai_config`: uma coluna nova nessas tabelas fica invisível para `authenticated` até receber `GRANT`.
+7. **`routeTree.gen.ts`** é gerado: não editar à mão.
+8. Leitura de `process.env` dentro dos handlers (alvo Workers).
+
+## 3. Pendências para finalizar (do `.lovable/plan.md` e do código)
+| Item | Situação real |
+|---|---|
+| Bloco 1 — dashboard com dados reais | implementado (`dashboard.functions.ts`) |
+| Bloco 1b/1c — casos de contatos específicos | sem evidência no código; investigar com dados |
+| Bloco 2 — Pendente/Aberto/Fechado | implementado (webhook, `claimConversation`, abas) |
+| Bloco 3a — responder com citação real | **parcial** (só texto, P14) |
+| Bloco 3b/3c — encaminhar, agendar pelo chat | implementado |
+| Bloco 4 — `/audit` | implementado |
+| Bloco 5 — `docs/testes-manuais.md` | **não existe** |
+| Consolidação de grupos (o plano dizia para pular) | **implementada** (cron + manutenção manual) |
+| Push com aba fechada (Web Push) | não implementado (AGENTS.md) |
+| Corrigir P1–P5 | pendente de autorização |
+
+## 4. Ainda a investigar (precisa de acesso ao ambiente real)
+- Estado real dos CHECKs de `chatbot_blocks` e `keyword_responses` no banco (P1, P2) e se há fluxos/respostas gravados.
+- `select * from cron.job` para obter o job `consolidate-groups-hourly` exato.
+- Lista real de buckets e políticas.
+- Segredos configurados no Lovable Cloud (EVOLUTION_WEBHOOK_TOKEN, LOVABLE_API_KEY, EVOLUTION_API_*).
+- Versão da Evolution API em uso.
+- Se a conta Lovable dá acesso direto ao painel/connection string do Supabase (necessário para sair do Lovable).
+- Rodar `npx vitest run` e `npx tsc --noEmit` depois de instalar as dependências.
