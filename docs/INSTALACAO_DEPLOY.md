@@ -18,8 +18,9 @@ Servidor do NEXOP / OLT Manager (Ubuntu 24.04, 189.91.128.237, 4 vCPU, 3,8 GB RA
 
 Decisões desta instalação:
 - **Banco novo e vazio**, sem dados do Lovable Cloud. A migração de dados é uma etapa separada.
-- **Cadastro público desligado** (`DISABLE_SIGNUP=true`): não há SMTP. Usuários e empresas são criados pelo super admin nas telas Usuários/Configurações. A aba "Criar conta" continua na tela, mas o cadastro é recusado.
-- **IA e transcrição desligadas** (sem `LOVABLE_API_KEY`).
+- **Cadastro público desligado** (`DISABLE_SIGNUP=true`): não há SMTP. Usuários e empresas são criados pelo super admin nas telas Usuários/Configurações. A aba "Criar conta" fica oculta no build (`VITE_SIGNUP_ENABLED=false`).
+- **IA e transcrição desligadas** (sem `LOVABLE_API_KEY`). O botão "Transcrever", a transcrição automática e o menu Transcrições ficam ocultos (`VITE_TRANSCRIPTION_ENABLED=false`).
+- As flags `VITE_*_ENABLED` ficam em `src/lib/features.ts` e são gravadas pelo `build-local.ps1`. Sem a variável, o recurso fica ligado (comportamento do Lovable).
 - O Bun não roda na CPU do servidor (sem SSE4.2): **o build é feito no PC**.
 
 Atualizar o app:
@@ -31,7 +32,27 @@ ssh root@189.91.128.237 'bash /opt/zapin/deploy/install-zapin.sh'   # idempotent
 ```
 `install-zapin.sh` aplica migrations novas (`supabase/migrations` e `drizzle/migrations`, registradas em `supabase_migrations.schema_migrations`), publica a edge function e reinicia o app. Nunca rode o `install-nexop.sh` achando que atualiza o Zapin: são instalações separadas.
 
-Pendências desta instalação: backup do banco do Zapin (o backup do NEXOP não o cobre), SMTP (recuperação de senha), configurar a Evolution em Configurações, migrar os dados do Lovable (se for o caso).
+### Backup
+`deploy/zapin-backup.sh` fica instalado em `/usr/local/sbin/zapin-backup` e roda pelo timer `zapin-backup.timer` (diário às 03:30, guarda 7 de cada tipo) em `/var/backups/zapin` (0700). Ele gera:
+- `zapin-db-AAAA-MM-DD.dump`: `pg_dump -Fc` do banco `postgres` (app, auth, storage, cron, vault);
+- `zapin-evolution-AAAA-MM-DD.dump`: banco `evolution` (sessões do WhatsApp);
+- `zapin-storage-AAAA-MM-DD.tar.gz`: arquivos dos buckets.
+
+Rodar na hora: `systemctl start zapin-backup` (log: `journalctl -u zapin-backup`). Os arquivos ficam no mesmo servidor, então copie-os para fora periodicamente.
+
+Restaurar (para o app antes):
+```bash
+systemctl stop zapin
+PG=$(cd /opt/supabase-zapin && docker compose config --format json | jq -r '.services.db.environment.POSTGRES_PASSWORD')
+docker cp /var/backups/zapin/zapin-db-AAAA-MM-DD.dump zapin-db:/tmp/r.dump
+docker exec -e PGPASSWORD="$PG" zapin-db pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists --no-owner /tmp/r.dump
+# Evolution: o mesmo com -d evolution e o arquivo zapin-evolution-*.dump (pare o container zapin-evolution antes)
+tar -xzf /var/backups/zapin/zapin-storage-AAAA-MM-DD.tar.gz -C /opt/supabase-zapin/volumes
+systemctl start zapin
+```
+O `pg_restore --clean` em schemas do Supabase gera avisos de permissão em objetos internos. Esses avisos são esperados. Confira o resultado nas telas.
+
+Pendências desta instalação: SMTP (recuperação de senha), configurar a Evolution em Configurações, migrar os dados do Lovable (se for o caso).
 
 > Escrito em 04/12/2026. Os passos foram montados a partir do código. **Ainda não foram executados de ponta a ponta.** Itens marcados com ⚠ precisam ser validados no primeiro deploy.
 

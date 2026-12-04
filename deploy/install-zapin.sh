@@ -403,6 +403,38 @@ create_admin() {
 }
 
 # -----------------------------------------------------------------------------
+install_backup() {
+  step "Backup diário (03:30, guarda 7)"
+  install -m 750 "$APP_DIR/deploy/zapin-backup.sh" /usr/local/sbin/zapin-backup
+  cat > /etc/systemd/system/zapin-backup.service <<'EOF'
+[Unit]
+Description=Backup diário do Zapin (banco, Evolution e arquivos)
+After=docker.service
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/zapin-backup
+EOF
+  cat > /etc/systemd/system/zapin-backup.timer <<'EOF'
+[Unit]
+Description=Backup diário do Zapin
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable -q --now zapin-backup.timer
+  log "Timer zapin-backup.timer ativo; arquivos em /var/backups/zapin."
+}
+
+# -----------------------------------------------------------------------------
 load_conf
 setup_supabase
 apply_migrations
@@ -412,5 +444,6 @@ build_app
 write_service
 setup_web
 create_admin
+install_backup
 step "Pronto: https://$DOMAIN"
 free -h | head -2
