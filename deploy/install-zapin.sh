@@ -232,8 +232,11 @@ SQL
 
 # -----------------------------------------------------------------------------
 deploy_functions() {
-  step "Edge Function evolution-webhook"
-  rsync -a --delete "$APP_DIR/supabase/functions/evolution-webhook/" "$SB_DIR/volumes/functions/evolution-webhook/"
+  step "Edge Functions evolution-webhook e meta-webhook"
+  local fn
+  for fn in _shared evolution-webhook meta-webhook; do
+    rsync -a --delete "$APP_DIR/supabase/functions/$fn/" "$SB_DIR/volumes/functions/$fn/"
+  done
   compose up -d --no-deps --force-recreate functions
   local code="" start=$SECONDS
   while (( SECONDS - start < 120 )); do
@@ -243,6 +246,9 @@ deploy_functions() {
   done
   [[ $code == 401 ]] && log "Webhook respondendo (401 sem token, como esperado)." \
     || warn "Webhook respondeu HTTP $code (esperado 401). Veja: cd $SB_DIR && docker compose logs functions --tail=50"
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$API_PORT/functions/v1/meta-webhook?hub.mode=subscribe" || true)
+  [[ $code == 403 ]] && log "Webhook da Meta respondendo (403 sem verify token, como esperado)." \
+    || warn "meta-webhook respondeu HTTP $code (esperado 403)."
 }
 
 # -----------------------------------------------------------------------------

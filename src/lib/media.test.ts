@@ -15,7 +15,7 @@ describe("prazo das mídias enviadas", () => {
     expect(src).not.toMatch(/createSignedUrl\([^)]*60 \* 60 \* 24 \* 7\)/);
   });
   it("prazo igual ao das mídias recebidas pelo webhook", () => {
-    const src = readFileSync("supabase/functions/evolution-webhook/index.ts", "utf8");
+    const src = readFileSync("supabase/functions/_shared/inbound.ts", "utf8");
     expect(src).toMatch(/SIGNED_URL_TTL = 60 \* 60 \* 24 \* 365 \* 5/);
   });
 });
