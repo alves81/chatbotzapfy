@@ -54,6 +54,11 @@ systemctl start zapin
 ```
 O `pg_restore --clean` em schemas do Supabase gera avisos de permissão em objetos internos. Esses avisos são esperados. Confira o resultado nas telas.
 
+### Vigia de travamento (event loop)
+`src/lib/loop-watchdog.server.ts` é ligado por `LOOP_WATCHDOG=1` no `/etc/zapin/app.env` (o `install-zapin.sh` grava esse valor). Uma worker thread confere a cada 1 s se o processo principal está respondendo. Se ele ficar parado mais de 15 s, a worker pausa o processo por um instante pelo inspector do Node, grava a pilha (função, arquivo:linha) e o retoma. Quando o processo volta a responder, grava um aviso. Se o travamento continuar, repete o registro a cada 60 s. Só observa: não muda requisições nem regras. Fora do Node (Lovable/Cloudflare) ou sem a variável, não faz nada.
+
+Ver os registros: `journalctl -u zapin | grep loop-watchdog`. Desligar: apague a linha do `app.env` e rode `systemctl restart zapin`. Teste: `src/lib/loop-watchdog.test.ts` trava o loop de propósito e confere a pilha e o aviso de retorno.
+
 Pendências desta instalação: SMTP (recuperação de senha), configurar a Evolution em Configurações, migrar os dados do Lovable (se for o caso).
 
 > Escrito em 04/12/2026. Os passos foram montados a partir do código. **Ainda não foram executados de ponta a ponta.** Itens marcados com ⚠ precisam ser validados no primeiro deploy.
