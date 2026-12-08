@@ -15,7 +15,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
+import { plural } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -119,12 +120,11 @@ function Page() {
   return (
     <AppShell title="Campanhas">
       <div className="flex h-[calc(100vh-8rem)] min-h-[620px] flex-col gap-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-xl font-semibold tracking-normal">Disparos em massa</h1>
-            <p className="text-sm text-muted-foreground">Segmente contatos, aplique modelos e acompanhe cada envio agendado.</p>
-          </div>
-          <div className="flex gap-2">
+        <PageHeader
+          title="Disparos em massa"
+          description="Segmente contatos, aplique modelos e acompanhe cada envio agendado."
+          actions={
+            <>
             <Button variant="outline" size="sm" onClick={() => void campaignsQuery.refetch()}>
               <RefreshCcw className="mr-2 h-4 w-4" /> Atualizar
             </Button>
@@ -141,8 +141,9 @@ function Page() {
                 onSubmit={(payload) => createMutation.mutate({ data: payload })}
               />
             </Dialog>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         <div className="grid flex-1 gap-4 overflow-hidden xl:grid-cols-[minmax(0,1.25fr)_420px]">
           <Card className="overflow-hidden">
@@ -269,24 +270,27 @@ function CampaignRow({ campaign, selected, onSelect, onCancel }: { campaign: Cam
       <TableCell><StatusBadge status={campaign.status} /></TableCell>
       <TableCell className="min-w-48">
         <div className="mb-1 flex justify-between text-xs text-muted-foreground">
-          <span>{campaign.sent_count ?? 0}/{campaign.total_recipients ?? 0}</span>
-          <span>{campaign.error_count ?? 0} erros</span>
+          <span className="tabular-nums">{campaign.sent_count ?? 0}/{campaign.total_recipients ?? 0} · {progress}%</span>
+          <span className={(campaign.error_count ?? 0) > 0 ? "text-destructive" : undefined}>
+            {plural(campaign.error_count ?? 0, "erro", "erros")}
+          </span>
         </div>
         <Progress value={progress} className="h-2" />
       </TableCell>
       <TableCell className="text-sm text-muted-foreground">{formatDate(campaign.scheduled_at)}</TableCell>
       <TableCell className="text-right">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!["draft", "scheduled", "running", "paused"].includes(campaign.status)}
-          onClick={(e) => {
-            e.stopPropagation();
-            onCancel();
-          }}
-        >
-          Cancelar
-        </Button>
+        {["draft", "scheduled", "running", "paused"].includes(campaign.status) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCancel();
+            }}
+          >
+            Cancelar
+          </Button>
+        )}
       </TableCell>
     </TableRow>
   );

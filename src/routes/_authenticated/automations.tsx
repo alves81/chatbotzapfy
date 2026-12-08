@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Zap } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -149,23 +149,15 @@ function Page() {
 
   return (
     <AppShell title="Automações">
-      <div className="mx-auto w-full max-w-6xl space-y-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary">
-              <Zap className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold">Respostas por palavra-chave</h1>
-              <p className="text-sm text-muted-foreground">
-                Dispara uma resposta automática quando a mensagem recebida casa com a palavra-chave.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+      <div className="space-y-6">
+        <PageHeader
+          title="Respostas por palavra-chave"
+          description="Dispara uma resposta automática quando a mensagem recebida contém a palavra-chave."
+          actions={
+            <>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
-                <Button onClick={openNew}>
+                <Button size="sm" onClick={openNew}>
                   <Plus className="mr-2 h-4 w-4" />
                   Nova automação
                 </Button>
@@ -271,8 +263,9 @@ function Page() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         <Card>
           <CardHeader>

@@ -22,7 +22,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Plus, Trash2, Save, ArrowLeft, MessageSquare, HelpCircle, GitBranch, Clock, Users, Play, Square, Pencil } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -119,15 +119,15 @@ function FlowList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-lg font-semibold">Fluxos de chatbot</h2>
-          <p className="text-sm text-muted-foreground">Automatize atendimentos com fluxos visuais.</p>
-        </div>
-        <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4 mr-1" /> Novo fluxo
-        </Button>
-      </div>
+      <PageHeader
+        title="Fluxos de chatbot"
+        description="Automatize atendimentos com fluxos visuais."
+        actions={
+          <Button size="sm" onClick={() => setOpen(true)}>
+            <Plus className="h-4 w-4 mr-1" /> Novo fluxo
+          </Button>
+        }
+      />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {flows.map((f: any) => (

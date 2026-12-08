@@ -20,7 +20,7 @@ import {
   KeyRound,
   ShieldCheck,
 } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -329,23 +329,19 @@ function InstancesPage() {
 
 
   return (
-    <AppShell
-      title="Instâncias"
-      actions={
-        canManage && (
-          <Button onClick={() => setCreateOpen(true)} size="sm">
-            <Plus className="mr-2 h-4 w-4" /> Nova instância
-          </Button>
-        )
-      }
-    >
+    <AppShell title="Instâncias">
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Instâncias do WhatsApp</h2>
-          <p className="text-sm text-muted-foreground">
-            Conecte números por QR Code (Evolution API) ou pela API oficial da Meta (WhatsApp Cloud API).
-          </p>
-        </div>
+        <PageHeader
+          title="Instâncias do WhatsApp"
+          description="Conecte números por QR Code (Evolution API) ou pela API oficial da Meta (WhatsApp Cloud API)."
+          actions={
+            canManage && (
+              <Button onClick={() => setCreateOpen(true)} size="sm">
+                <Plus className="mr-2 h-4 w-4" /> Nova instância
+              </Button>
+            )
+          }
+        />
 
         {isLoading ? (
           <div className="grid place-items-center py-20">

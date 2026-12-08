@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/transcripts")({
 
 function Page() {
   return (
-    <AppShell>
+    <AppShell title="Transcrições">
       <MessageHistory mode="transcripts" />
     </AppShell>
   );

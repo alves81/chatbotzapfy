@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck, Smartphone } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,18 +126,16 @@ function Page() {
 
   return (
     <AppShell title="Usuários">
-      <div className="space-y-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Gestão de usuários</h2>
-            <p className="text-sm text-muted-foreground">
-              {isSuper
-                ? "Você é super administrador — gerencia todos os usuários da plataforma."
-                : "Você gerencia apenas os operadores e supervisores criados por você."}
-            </p>
-          </div>
-          <Button onClick={() => setOpenInvite(true)}><Plus className="mr-2 h-4 w-4" /> Novo usuário</Button>
-        </div>
+      <div className="space-y-6">
+        <PageHeader
+          title="Gestão de usuários"
+          description={
+            isSuper
+              ? "Você é super administrador e gerencia todos os usuários da plataforma."
+              : "Você gerencia apenas os operadores e supervisores criados por você."
+          }
+          actions={<Button size="sm" onClick={() => setOpenInvite(true)}><Plus className="mr-2 h-4 w-4" /> Novo usuário</Button>}
+        />
 
         <Card>
           <CardContent className="space-y-4 pt-6">

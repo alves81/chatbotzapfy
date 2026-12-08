@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Smartphone, Users, MessageSquare, Send, Inbox, CheckCircle2, ArrowDownLeft, ArrowUpRight, Clock, Megaphone } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/components/auth-provider";
@@ -57,8 +57,10 @@ function Dashboard() {
     <AppShell title="Dashboard">
       <div className="space-y-6">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Olá, {profile?.name?.split(" ")[0]} 👋</h2>
-          <p className="text-sm text-muted-foreground">Visão geral da sua operação no WhatsApp.</p>
+          <PageHeader
+            title={`Olá, ${profile?.name?.split(" ")[0] ?? ""}`}
+            description="Visão geral da sua operação no WhatsApp."
+          />
           {stats.isError && (
             <p className="mt-2 text-xs text-destructive">
               Falha ao carregar estatísticas: {(stats.error as Error)?.message}
@@ -149,7 +151,7 @@ function Dashboard() {
                     variant={c.status === "pending" ? "default" : c.status === "closed" ? "outline" : "secondary"}
                     className="text-[10px]"
                   >
-                    {c.status === "pending" ? "Pend" : c.status === "closed" ? "Fech" : "Aberto"}
+                    {c.status === "pending" ? "Pendente" : c.status === "closed" ? "Fechada" : "Aberta"}
                   </Badge>
                   {c.unread_count > 0 && (
                     <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">

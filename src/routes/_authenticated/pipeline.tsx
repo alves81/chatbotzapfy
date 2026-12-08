@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Plus, Trash2, GripVertical } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -135,167 +135,171 @@ function Page() {
       : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
   return (
-    <AppShell
-      title="Funil de Vendas"
-      actions={
-        <Button size="sm" onClick={() => setStageOpen(true)}>
-          <Plus className="h-4 w-4" /> Nova etapa
-        </Button>
-      }
-    >
-      <div className="flex gap-3 overflow-x-auto pb-3">
-        {stages.map((s) => {
-          const items = deals.filter((d) => d.pipeline_stage_id === s.id);
-          const total = items.reduce((acc, d) => acc + (d.value ?? 0), 0);
-          return (
-            <div
-              key={s.id}
-              className="flex w-72 shrink-0 flex-col rounded-md border bg-card"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => onDrop(e, s.id)}
-            >
-              <div className="flex items-center justify-between border-b p-2" style={{ borderTopColor: s.color, borderTopWidth: 3 }}>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold" style={{ color: s.color }}>
-                    {s.name}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {items.length} · {fmt(total)}
-                  </p>
+    <AppShell title="Funil de Vendas">
+      <div className="space-y-6">
+        <PageHeader
+          title="Funil de vendas"
+          description="Acompanhe cada oportunidade da primeira conversa até a instalação."
+          actions={
+            <Button size="sm" onClick={() => setStageOpen(true)}>
+              <Plus className="h-4 w-4" /> Nova etapa
+            </Button>
+          }
+        />
+        <div className="flex gap-3 overflow-x-auto pb-3">
+          {stages.map((s) => {
+            const items = deals.filter((d) => d.pipeline_stage_id === s.id);
+            const total = items.reduce((acc, d) => acc + (d.value ?? 0), 0);
+            return (
+              <div
+                key={s.id}
+                className="flex w-72 shrink-0 flex-col rounded-md border bg-card"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => onDrop(e, s.id)}
+              >
+                <div className="flex items-center justify-between border-b p-2" style={{ borderTopColor: s.color, borderTopWidth: 3 }}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold" style={{ color: s.color }}>
+                      {s.name}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {items.length} · {fmt(total)}
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setDealOpen(s.id)}>
+                      <Plus className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-6 w-6"
+                      onClick={() => mDeleteStage.mutate(s.id)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-1">
-                  <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setDealOpen(s.id)}>
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-6 w-6"
-                    onClick={() => mDeleteStage.mutate(s.id)}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              </div>
-              <div className="flex-1 space-y-2 overflow-y-auto p-2">
-                {items.map((d) => (
-                  <div
-                    key={d.id}
-                    draggable
-                    onDragStart={(e) => onDragStart(e, d.id)}
-                    className="cursor-grab rounded border bg-background p-2 text-xs shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
-                  >
-                    <div className="flex items-start gap-1">
-                      <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{d.title}</p>
-                        {d.contacts && (
-                          <p className="truncate text-[10px] text-muted-foreground">
-                            {d.contacts.name} · {d.contacts.phone}
-                          </p>
-                        )}
-                        <div className="mt-1 flex items-center justify-between">
-                          <span className="text-[10px] font-semibold text-green-600">{fmt(d.value)}</span>
-                          <button
-                            onClick={() => mDeleteDeal.mutate(d.id)}
-                            className="text-[10px] text-muted-foreground hover:text-destructive"
-                          >
-                            remover
-                          </button>
+                <div className="flex-1 space-y-2 overflow-y-auto p-2">
+                  {items.map((d) => (
+                    <div
+                      key={d.id}
+                      draggable
+                      onDragStart={(e) => onDragStart(e, d.id)}
+                      className="cursor-grab rounded border bg-background p-2 text-xs shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
+                    >
+                      <div className="flex items-start gap-1">
+                        <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{d.title}</p>
+                          {d.contacts && (
+                            <p className="truncate text-[10px] text-muted-foreground">
+                              {d.contacts.name} · {d.contacts.phone}
+                            </p>
+                          )}
+                          <div className="mt-1 flex items-center justify-between">
+                            <span className="text-[10px] font-semibold text-green-600">{fmt(d.value)}</span>
+                            <button
+                              onClick={() => mDeleteDeal.mutate(d.id)}
+                              className="text-[10px] text-muted-foreground hover:text-destructive"
+                            >
+                              remover
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-                {items.length === 0 && (
-                  <p className="py-6 text-center text-[10px] text-muted-foreground">Arraste aqui</p>
-                )}
+                  ))}
+                  {items.length === 0 && (
+                    <p className="py-6 text-center text-[10px] text-muted-foreground">Arraste aqui</p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {stages.length === 0 && (
+            <p className="p-10 text-sm text-muted-foreground">Carregando funil…</p>
+          )}
+        </div>
+
+        <Dialog open={stageOpen} onOpenChange={setStageOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Nova etapa</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <div>
+                <Label>Nome</Label>
+                <Input value={stageName} onChange={(e) => setStageName(e.target.value)} />
+              </div>
+              <div>
+                <Label>Cor</Label>
+                <Input type="color" value={stageColor} onChange={(e) => setStageColor(e.target.value)} />
               </div>
             </div>
-          );
-        })}
-        {stages.length === 0 && (
-          <p className="p-10 text-sm text-muted-foreground">Carregando funil…</p>
-        )}
-      </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setStageOpen(false)}>Cancelar</Button>
+              <Button onClick={() => mCreateStage.mutate()} disabled={!stageName.trim()}>
+                Criar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-      <Dialog open={stageOpen} onOpenChange={setStageOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nova etapa</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div>
-              <Label>Nome</Label>
-              <Input value={stageName} onChange={(e) => setStageName(e.target.value)} />
-            </div>
-            <div>
-              <Label>Cor</Label>
-              <Input type="color" value={stageColor} onChange={(e) => setStageColor(e.target.value)} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setStageOpen(false)}>Cancelar</Button>
-            <Button onClick={() => mCreateStage.mutate()} disabled={!stageName.trim()}>
-              Criar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!dealOpen} onOpenChange={(o) => !o && setDealOpen(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Novo negócio</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div>
-              <Label>Título</Label>
-              <Input value={deal.title} onChange={(e) => setDeal({ ...deal, title: e.target.value })} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+        <Dialog open={!!dealOpen} onOpenChange={(o) => !o && setDealOpen(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Novo negócio</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3">
               <div>
-                <Label>Valor (R$)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={deal.value}
-                  onChange={(e) => setDeal({ ...deal, value: e.target.value })}
+                <Label>Título</Label>
+                <Input value={deal.title} onChange={(e) => setDeal({ ...deal, title: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label>Valor (R$)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={deal.value}
+                    onChange={(e) => setDeal({ ...deal, value: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>Contato</Label>
+                  <Select
+                    value={deal.contact_id || "__none"}
+                    onValueChange={(v) => setDeal({ ...deal, contact_id: v === "__none" ? "" : v })}
+                  >
+                    <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none">Sem contato</SelectItem>
+                      {contacts.map((c: any) => (
+                        <SelectItem key={c.id} value={c.id}>{c.name} — {c.phone}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div>
+                <Label>Observações</Label>
+                <Textarea
+                  rows={3}
+                  value={deal.notes}
+                  onChange={(e) => setDeal({ ...deal, notes: e.target.value })}
                 />
               </div>
-              <div>
-                <Label>Contato</Label>
-                <Select
-                  value={deal.contact_id || "__none"}
-                  onValueChange={(v) => setDeal({ ...deal, contact_id: v === "__none" ? "" : v })}
-                >
-                  <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">Sem contato</SelectItem>
-                    {contacts.map((c: any) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name} — {c.phone}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
-            <div>
-              <Label>Observações</Label>
-              <Textarea
-                rows={3}
-                value={deal.notes}
-                onChange={(e) => setDeal({ ...deal, notes: e.target.value })}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDealOpen(null)}>Cancelar</Button>
-            <Button onClick={() => mCreateDeal.mutate()} disabled={!deal.title.trim()}>
-              Criar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDealOpen(null)}>Cancelar</Button>
+              <Button onClick={() => mCreateDeal.mutate()} disabled={!deal.title.trim()}>
+                Criar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </AppShell>
   );
 }

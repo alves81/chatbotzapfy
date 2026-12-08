@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -37,12 +37,9 @@ function Page() {
   });
   const shown = convs.filter((c) => who === ALL || (who === NONE ? !c.assigned_user_id : c.assigned_user_id === who));
   return (
-    <AppShell>
-      <div className="space-y-4 p-4 md:p-6">
-        <div>
-          <h1 className="text-2xl font-semibold">Responsáveis pelas conversas</h1>
-          <p className="text-sm text-muted-foreground">Veja a carga de cada atendente e troque o responsável de cada conversa.</p>
-        </div>
+    <AppShell title="Responsáveis">
+      <div className="space-y-4">
+        <PageHeader title="Responsáveis pelas conversas" description="Veja a carga de cada atendente e troque o responsável de cada conversa." />
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-base">Atendentes</CardTitle></CardHeader>

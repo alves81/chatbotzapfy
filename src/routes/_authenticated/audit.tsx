@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { ConversationAuditCard } from "@/components/conversation-audit-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -88,16 +88,13 @@ function AuditPage() {
   const errCount = (events as any[]).filter((e) => !e.success).length;
 
   return (
-    <AppShell>
-      <div className="space-y-6 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Auditoria</h1>
-            <p className="text-sm text-muted-foreground">
-              Eventos recebidos do webhook e ferramentas de manutenção.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+    <AppShell title="Auditoria">
+      <div className="space-y-6">
+        <PageHeader
+          title="Auditoria"
+          description="Eventos recebidos do webhook e ferramentas de manutenção."
+          actions={
+            <>
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
               <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Atualizar
             </Button>
@@ -112,8 +109,9 @@ function AuditPage() {
               <Users2 className="h-4 w-4" />
               {consolidate.isPending ? "Consolidando…" : "Consolidar grupos duplicados"}
             </Button>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         <div className="grid gap-4 md:grid-cols-3">
           <Card>

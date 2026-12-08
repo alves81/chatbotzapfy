@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PageHeader } from "./app-shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
@@ -67,15 +68,15 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
 
   const title = mode === "transcripts" ? "Transcrições" : "Mensagens";
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {mode === "transcripts"
+    <div className="space-y-4">
+      <PageHeader
+        title={title}
+        description={
+          mode === "transcripts"
             ? "Áudios transcritos por conversa, para revisitar o que foi dito."
-            : "Busque no texto e nos áudios transcritos sem abrir o chat."}
-        </p>
-      </div>
+            : "Busque no texto e nos áudios transcritos sem abrir o chat."
+        }
+      />
       <div className={isTx ? "grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]" : ""}>
       {isTx && (
         <Card className="lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">

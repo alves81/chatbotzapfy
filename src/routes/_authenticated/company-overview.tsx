@@ -6,7 +6,7 @@ import { InactiveContactsCard } from "@/components/inactive-contacts-card";
 import { markAlertsRead, useCompanyAlerts } from "@/components/company-alerts";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Users, Inbox, ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -37,20 +37,20 @@ function Page() {
   useEffect(() => { markAlertsRead(); }, [unread]);
   useEffect(() => { if (mine.length) qc.invalidateQueries({ queryKey: ["company-overview", cid] }); }, [mine.length, cid, qc]);
   return (
-    <AppShell>
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Visão por empresa</h1>
-            <p className="text-sm text-muted-foreground">O que cada empresa está recebendo e respondendo.</p>
-          </div>
-          <Select value={cid ?? ""} onValueChange={setCid}>
-            <SelectTrigger className="h-9 w-64" aria-label="Empresa"><SelectValue placeholder="Empresa" /></SelectTrigger>
-            <SelectContent>
-              {(list?.companies ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+    <AppShell title="Visão por empresa">
+      <div className="space-y-4">
+        <PageHeader
+          title="Visão por empresa"
+          description="O que cada empresa está recebendo e respondendo."
+          actions={
+            <Select value={cid ?? ""} onValueChange={setCid}>
+              <SelectTrigger className="h-9 w-64" aria-label="Empresa"><SelectValue placeholder="Empresa" /></SelectTrigger>
+              <SelectContent>
+                {(list?.companies ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          }
+        />
         {(listErr || error) && <p className="text-sm text-destructive">{((listErr || error) as Error).message}</p>}
         <Card>
           <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><Bell className="h-4 w-4" />Notificações desta empresa</CardTitle></CardHeader>

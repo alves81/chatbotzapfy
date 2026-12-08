@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Plus, Trash2, UserPlus, X } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
+import { plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -85,112 +86,116 @@ function Page() {
   });
 
   return (
-    <AppShell
-      title="Filas de Atendimento"
-      actions={
-        <Button size="sm" onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" /> Nova fila
-        </Button>
-      }
-    >
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {queues.length === 0 && (
-          <Card className="md:col-span-2 lg:col-span-3">
-            <CardContent className="p-10 text-center text-sm text-muted-foreground">
-              Nenhuma fila criada. Filas agrupam conversas por setor/equipe (ex.: Vendas, Suporte).
-            </CardContent>
-          </Card>
-        )}
-        {queues.map((q) => {
-          const qMembers = members.filter((m) => m.queue_id === q.id);
-          return (
-            <Card key={q.id}>
-              <CardContent className="space-y-3 p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <Badge style={{ backgroundColor: q.color, color: "#fff" }}>{q.name}</Badge>
-                    <p className="mt-1 text-xs text-muted-foreground">{qMembers.length} membro(s)</p>
-                  </div>
-                  <Button size="icon" variant="ghost" onClick={() => mDelete.mutate(q.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="space-y-1">
-                  {qMembers.map((m) => (
-                    <div
-                      key={m.user_id}
-                      className="flex items-center justify-between rounded border px-2 py-1 text-xs"
-                    >
-                      <span>{m.users?.name ?? "?"} <span className="text-muted-foreground">· {m.users?.role}</span></span>
-                      <button
-                        onClick={() => mRm.mutate({ queue_id: q.id, user_id: m.user_id })}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <Button size="sm" variant="outline" className="w-full" onClick={() => setAddingTo(q.id)}>
-                  <UserPlus className="h-4 w-4" /> Adicionar membro
-                </Button>
+    <AppShell title="Filas">
+      <div className="space-y-6">
+        <PageHeader
+          title="Filas de atendimento"
+          description="Agrupe conversas por setor e defina quem atende cada fila."
+          actions={
+            <Button size="sm" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" /> Nova fila
+            </Button>
+          }
+        />
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {queues.length === 0 && (
+            <Card className="md:col-span-2 lg:col-span-3">
+              <CardContent className="p-10 text-center text-sm text-muted-foreground">
+                Nenhuma fila criada. Filas agrupam conversas por setor/equipe (ex.: Vendas, Suporte).
               </CardContent>
             </Card>
-          );
-        })}
+          )}
+          {queues.map((q) => {
+            const qMembers = members.filter((m) => m.queue_id === q.id);
+            return (
+              <Card key={q.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <Badge style={{ backgroundColor: q.color, color: "#fff" }}>{q.name}</Badge>
+                      <p className="mt-1 text-xs text-muted-foreground">{qMembers.length === 0 ? "Nenhum membro" : plural(qMembers.length, "membro", "membros")}</p>
+                    </div>
+                    <Button size="icon" variant="ghost" onClick={() => mDelete.mutate(q.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-1">
+                    {qMembers.map((m) => (
+                      <div
+                        key={m.user_id}
+                        className="flex items-center justify-between rounded border px-2 py-1 text-xs"
+                      >
+                        <span>{m.users?.name ?? "?"} <span className="text-muted-foreground">· {m.users?.role}</span></span>
+                        <button
+                          onClick={() => mRm.mutate({ queue_id: q.id, user_id: m.user_id })}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button size="sm" variant="outline" className="w-full" onClick={() => setAddingTo(q.id)}>
+                    <UserPlus className="h-4 w-4" /> Adicionar membro
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Nova fila</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <div>
+                <Label>Nome</Label>
+                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div>
+                <Label>Cor</Label>
+                <Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+              <Button onClick={() => mCreate.mutate()} disabled={!form.name.trim()}>
+                Criar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!addingTo} onOpenChange={(o) => !o && setAddingTo(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Adicionar membro</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3">
+              <Label>Usuário</Label>
+              <Select value={memberUser} onValueChange={setMemberUser}>
+                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  {users.map((u: any) => (
+                    <SelectItem key={u.id} value={u.id}>{u.name} — {u.role}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAddingTo(null)}>Cancelar</Button>
+              <Button
+                onClick={() => mAdd.mutate({ queue_id: addingTo!, user_id: memberUser })}
+                disabled={!memberUser}
+              >
+                Adicionar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nova fila</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div>
-              <Label>Nome</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div>
-              <Label>Cor</Label>
-              <Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button onClick={() => mCreate.mutate()} disabled={!form.name.trim()}>
-              Criar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!addingTo} onOpenChange={(o) => !o && setAddingTo(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Adicionar membro</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <Label>Usuário</Label>
-            <Select value={memberUser} onValueChange={setMemberUser}>
-              <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-              <SelectContent>
-                {users.map((u: any) => (
-                  <SelectItem key={u.id} value={u.id}>{u.name} — {u.role}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddingTo(null)}>Cancelar</Button>
-            <Button
-              onClick={() => mAdd.mutate({ queue_id: addingTo!, user_id: memberUser })}
-              disabled={!memberUser}
-            >
-              Adicionar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </AppShell>
   );
 }

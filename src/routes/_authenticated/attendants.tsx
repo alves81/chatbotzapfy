@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,23 +21,23 @@ function Page() {
   const { data, isLoading, error } = useQuery({ queryKey: ["attendants", days], queryFn: () => fn({ data: { days: Number(days) } }) });
   const rows = [...(data?.rows ?? [])].sort((a, b) => b.assumed - a.assumed || b.hours - a.hours);
   return (
-    <AppShell>
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Atendentes</h1>
-            <p className="text-sm text-muted-foreground">Carga horária, conversas assumidas e tempo de resposta.</p>
-          </div>
-          <Select value={days} onValueChange={setDays}>
-            <SelectTrigger className="h-9 w-44" aria-label="Período"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="1">Últimas 24 horas</SelectItem>
-              <SelectItem value="7">Últimos 7 dias</SelectItem>
-              <SelectItem value="30">Últimos 30 dias</SelectItem>
-              <SelectItem value="90">Últimos 90 dias</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+    <AppShell title="Atendentes">
+      <div className="space-y-4">
+        <PageHeader
+          title="Atendentes"
+          description="Carga horária, conversas assumidas e tempo de resposta."
+          actions={
+            <Select value={days} onValueChange={setDays}>
+              <SelectTrigger className="h-9 w-44" aria-label="Período"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">Últimas 24 horas</SelectItem>
+                <SelectItem value="7">Últimos 7 dias</SelectItem>
+                <SelectItem value="30">Últimos 30 dias</SelectItem>
+                <SelectItem value="90">Últimos 90 dias</SelectItem>
+              </SelectContent>
+            </Select>
+          }
+        />
         {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
         {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
         {data && (

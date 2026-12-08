@@ -20,7 +20,7 @@ import {
   X,
   Download,
 } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -83,6 +83,8 @@ import {
   detectCountry,
   findCountryByDial,
   isLegacyBrazilian,
+  contactDisplayName,
+  formatPhoneDisplay,
   stripDial,
 } from "@/lib/phone";
 
@@ -117,32 +119,30 @@ function ContactsPage() {
   return (
     <AppShell title="Contatos">
       <Tabs defaultValue="list" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">Contatos</h2>
-            <p className="text-sm text-muted-foreground">
-              Cadastre, segmente e importe contatos da sua empresa.
-            </p>
-          </div>
-          <TabsList>
-            <TabsTrigger value="list">
-              <Users className="mr-1.5 h-3.5 w-3.5" />
-              Lista
-            </TabsTrigger>
-            <TabsTrigger value="tags">
-              <TagIcon className="mr-1.5 h-3.5 w-3.5" />
-              Tags
-            </TabsTrigger>
-            <TabsTrigger value="fields">
-              <Sliders className="mr-1.5 h-3.5 w-3.5" />
-              Campos
-            </TabsTrigger>
-            <TabsTrigger value="import">
-              <Upload className="mr-1.5 h-3.5 w-3.5" />
-              Importar
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <PageHeader
+          title="Contatos"
+          description="Cadastre, segmente e importe contatos da sua empresa."
+          actions={
+            <TabsList>
+              <TabsTrigger value="list">
+                <Users className="mr-1.5 h-3.5 w-3.5" />
+                Lista
+              </TabsTrigger>
+              <TabsTrigger value="tags">
+                <TagIcon className="mr-1.5 h-3.5 w-3.5" />
+                Tags
+              </TabsTrigger>
+              <TabsTrigger value="fields">
+                <Sliders className="mr-1.5 h-3.5 w-3.5" />
+                Campos
+              </TabsTrigger>
+              <TabsTrigger value="import">
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                Importar
+              </TabsTrigger>
+            </TabsList>
+          }
+        />
 
         <TabsContent value="list" className="space-y-4">
           <ContactsList canManage={canManage} />
@@ -250,7 +250,7 @@ function ContactsList({ canManage }: { canManage: boolean }) {
             }}
           >
             <Plus className="mr-2 h-4 w-4" />
-            Novo
+            Novo contato
           </Button>
         )}
       </div>
@@ -279,8 +279,8 @@ function ContactsList({ canManage }: { canManage: boolean }) {
               <TableBody>
                 {(data?.rows ?? []).map((c: any) => (
                   <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell className="font-mono text-xs">{formatPhone(c.phone)}</TableCell>
+                    <TableCell className="font-medium">{contactDisplayName(c.name, c.phone)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-sm tabular-nums">{formatPhoneDisplay(c.phone)}</TableCell>
                     <TableCell className="text-muted-foreground">{c.email ?? "—"}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
@@ -1227,13 +1227,6 @@ function guessDelimiter(text: string): string {
   const counts = { ",": 0, ";": 0, "\t": 0, "|": 0 } as Record<string, number>;
   for (const ch of Object.keys(counts)) counts[ch] = (sample.match(new RegExp(`\\${ch}`, "g")) ?? []).length;
   return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
-}
-
-function formatPhone(p: string) {
-  if (!p) return "";
-  if (p.length === 13) return `+${p.slice(0, 2)} (${p.slice(2, 4)}) ${p.slice(4, 9)}-${p.slice(9)}`;
-  if (p.length === 12) return `+${p.slice(0, 2)} (${p.slice(2, 4)}) ${p.slice(4, 8)}-${p.slice(8)}`;
-  return p;
 }
 
 function downloadTemplate() {

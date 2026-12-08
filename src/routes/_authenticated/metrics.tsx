@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getConversationMetrics } from "@/lib/company-insights.functions";
@@ -34,23 +34,23 @@ function Page() {
   const totals = Object.fromEntries(COLS.map(([k]) => [k, rows.reduce((s, r) => s + r[k], 0)])) as Record<string, number>;
   const max = Math.max(1, ...rows.map((r) => Math.max(r.opened, r.closed)));
   return (
-    <AppShell>
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Métricas do time</h1>
-            <p className="text-sm text-muted-foreground">Abertura, fechamento e encaminhamento de conversas por empresa.</p>
-          </div>
-          <Select value={days} onValueChange={setDays}>
-            <SelectTrigger className="h-9 w-44" aria-label="Período"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="1">Últimas 24 horas</SelectItem>
-              <SelectItem value="7">Últimos 7 dias</SelectItem>
-              <SelectItem value="30">Últimos 30 dias</SelectItem>
-              <SelectItem value="90">Últimos 90 dias</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+    <AppShell title="Métricas">
+      <div className="space-y-4">
+        <PageHeader
+          title="Métricas do time"
+          description="Abertura, fechamento e encaminhamento de conversas por empresa."
+          actions={
+            <Select value={days} onValueChange={setDays}>
+              <SelectTrigger className="h-9 w-44" aria-label="Período"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">Últimas 24 horas</SelectItem>
+                <SelectItem value="7">Últimos 7 dias</SelectItem>
+                <SelectItem value="30">Últimos 30 dias</SelectItem>
+                <SelectItem value="90">Últimos 90 dias</SelectItem>
+              </SelectContent>
+            </Select>
+          }
+        />
         {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
         {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
         {data && (

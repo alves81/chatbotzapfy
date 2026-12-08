@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/messages")({
 
 function Page() {
   return (
-    <AppShell>
+    <AppShell title="Mensagens">
       <MessageHistory mode="messages" />
     </AppShell>
   );

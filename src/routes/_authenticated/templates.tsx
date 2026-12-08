@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Sparkles, FileText, RefreshCw, ShieldCheck } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -232,173 +232,177 @@ function Page() {
   });
 
   return (
-    <AppShell
-      title="Modelos"
-      actions={
-        <>
-          {metaInstances.length > 0 && (
-            <Button variant="outline" size="sm" onClick={() => syncMut.mutate()} disabled={syncMut.isPending}>
-              <RefreshCw className={`h-4 w-4 ${syncMut.isPending ? "animate-spin" : ""}`} /> Sincronizar da Meta
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => seedMut.mutate()} disabled={seedMut.isPending}>
-            <Sparkles className="h-4 w-4" /> Modelos de exemplo
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditing({ id: "", name: "", category: "", body: "", media_type: "text", media_url: "" } as any);
-              setOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" /> Novo modelo
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-4">
-        {isLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
-        {!isLoading && templates.length === 0 && (
-          <Card>
-            <CardContent className="p-10 text-center">
-              <FileText className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
-                Nenhum modelo ainda. Crie um novo ou clique em <b>Modelos de exemplo</b>.
-              </p>
-            </CardContent>
-          </Card>
-        )}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {templates.map((t: any) => (
-            <Card key={t.id}>
-              <CardContent className="space-y-2 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-medium leading-tight">{t.name}</h3>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {t.source === "meta" && (
-                        <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
-                          <ShieldCheck className="mr-1 h-3 w-3" /> Meta
-                        </Badge>
-                      )}
-                      {t.source === "meta" && (
-                        <Badge variant="outline" className={STATUS_LABEL[t.meta_status]?.cls ?? ""}>
-                          {STATUS_LABEL[t.meta_status]?.label ?? t.meta_status ?? "?"}
-                        </Badge>
-                      )}
-                      {t.category && <Badge variant="secondary">{t.category}</Badge>}
-                    </div>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => {
-                        if (t.source === "meta") return setMetaEditing(t);
-                        setEditing(t);
-                        setOpen(true);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button size="icon" variant="ghost" onClick={() => setConfirmDel(t.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-                <p className="line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground">{t.body}</p>
+    <AppShell title="Modelos">
+      <div className="space-y-6">
+        <PageHeader
+          title="Modelos de mensagem"
+          description="Textos prontos para campanhas, agendamentos e conversas fora da janela de 24h."
+          actions={
+            <>
+              {metaInstances.length > 0 && (
+                <Button variant="outline" size="sm" onClick={() => syncMut.mutate()} disabled={syncMut.isPending}>
+                  <RefreshCw className={`h-4 w-4 ${syncMut.isPending ? "animate-spin" : ""}`} /> Sincronizar da Meta
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => seedMut.mutate()} disabled={seedMut.isPending}>
+                <Sparkles className="h-4 w-4" /> Modelos de exemplo
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditing({ id: "", name: "", category: "", body: "", media_type: "text", media_url: "" } as any);
+                  setOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" /> Novo modelo
+              </Button>
+            </>
+          }
+        />
+        <div className="grid gap-4">
+          {isLoading && <p className="text-sm text-muted-foreground">Carregando...</p>}
+          {!isLoading && templates.length === 0 && (
+            <Card>
+              <CardContent className="p-10 text-center">
+                <FileText className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  Nenhum modelo ainda. Crie um novo ou clique em <b>Modelos de exemplo</b>.
+                </p>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      </div>
-
-      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : reset())}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing?.id ? "Editar modelo" : "Novo modelo"}</DialogTitle>
-          </DialogHeader>
-          {editing && (
-            <div className="space-y-3">
-              <div>
-                <Label>Nome</Label>
-                <Input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label>Categoria</Label>
-                  <Input
-                    value={editing.category ?? ""}
-                    onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <Label>Tipo</Label>
-                  <Select
-                    value={editing.media_type}
-                    onValueChange={(v) => setEditing({ ...editing, media_type: v as any })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="text">Texto</SelectItem>
-                      <SelectItem value="image">Imagem</SelectItem>
-                      <SelectItem value="document">Documento</SelectItem>
-                      <SelectItem value="audio">Áudio</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              {editing.media_type !== "text" && (
-                <div>
-                  <Label>URL da mídia</Label>
-                  <Input
-                    value={editing.media_url ?? ""}
-                    onChange={(e) => setEditing({ ...editing, media_url: e.target.value })}
-                    placeholder="https://..."
-                  />
-                </div>
-              )}
-              <div>
-                <Label>Mensagem</Label>
-                <Textarea
-                  rows={6}
-                  value={editing.body}
-                  onChange={(e) => setEditing({ ...editing, body: e.target.value })}
-                  placeholder="Use {{nome}} para inserir o nome do contato"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Variáveis disponíveis: <code>{"{{nome}}"}</code>
-                </p>
-              </div>
-            </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={reset}>Cancelar</Button>
-            <Button onClick={() => editing && saveMut.mutate(editing)} disabled={saveMut.isPending}>
-              Salvar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {templates.map((t: any) => (
+              <Card key={t.id}>
+                <CardContent className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-medium leading-tight">{t.name}</h3>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {t.source === "meta" && (
+                          <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                            <ShieldCheck className="mr-1 h-3 w-3" /> Meta
+                          </Badge>
+                        )}
+                        {t.source === "meta" && (
+                          <Badge variant="outline" className={STATUS_LABEL[t.meta_status]?.cls ?? ""}>
+                            {STATUS_LABEL[t.meta_status]?.label ?? t.meta_status ?? "?"}
+                          </Badge>
+                        )}
+                        {t.category && <Badge variant="secondary">{t.category}</Badge>}
+                      </div>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          if (t.source === "meta") return setMetaEditing(t);
+                          setEditing(t);
+                          setOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button size="icon" variant="ghost" onClick={() => setConfirmDel(t.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground">{t.body}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
 
-      <MetaTemplateDialog tpl={metaEditing} onClose={() => setMetaEditing(null)} />
+        <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : reset())}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editing?.id ? "Editar modelo" : "Novo modelo"}</DialogTitle>
+            </DialogHeader>
+            {editing && (
+              <div className="space-y-3">
+                <div>
+                  <Label>Nome</Label>
+                  <Input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label>Categoria</Label>
+                    <Input
+                      value={editing.category ?? ""}
+                      onChange={(e) => setEditing({ ...editing, category: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label>Tipo</Label>
+                    <Select
+                      value={editing.media_type}
+                      onValueChange={(v) => setEditing({ ...editing, media_type: v as any })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="text">Texto</SelectItem>
+                        <SelectItem value="image">Imagem</SelectItem>
+                        <SelectItem value="document">Documento</SelectItem>
+                        <SelectItem value="audio">Áudio</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                {editing.media_type !== "text" && (
+                  <div>
+                    <Label>URL da mídia</Label>
+                    <Input
+                      value={editing.media_url ?? ""}
+                      onChange={(e) => setEditing({ ...editing, media_url: e.target.value })}
+                      placeholder="https://..."
+                    />
+                  </div>
+                )}
+                <div>
+                  <Label>Mensagem</Label>
+                  <Textarea
+                    rows={6}
+                    value={editing.body}
+                    onChange={(e) => setEditing({ ...editing, body: e.target.value })}
+                    placeholder="Use {{nome}} para inserir o nome do contato"
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Variáveis disponíveis: <code>{"{{nome}}"}</code>
+                  </p>
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={reset}>Cancelar</Button>
+              <Button onClick={() => editing && saveMut.mutate(editing)} disabled={saveMut.isPending}>
+                Salvar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-      <AlertDialog open={!!confirmDel} onOpenChange={(o) => !o && setConfirmDel(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remover modelo?</AlertDialogTitle>
-            <AlertDialogDescription>Esta ação não pode ser desfeita.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => confirmDel && delMut.mutate(confirmDel)}>
-              Remover
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        <MetaTemplateDialog tpl={metaEditing} onClose={() => setMetaEditing(null)} />
+
+        <AlertDialog open={!!confirmDel} onOpenChange={(o) => !o && setConfirmDel(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remover modelo?</AlertDialogTitle>
+              <AlertDialogDescription>Esta ação não pode ser desfeita.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={() => confirmDel && delMut.mutate(confirmDel)}>
+                Remover
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </AppShell>
   );
 }

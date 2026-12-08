@@ -41,6 +41,7 @@ import {
 
 
 import { AppShell } from "@/components/app-shell";
+import { contactDisplayName, formatPhoneDisplay } from "@/lib/phone";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -806,18 +807,18 @@ function Page() {
               <Input className="pl-8" placeholder="Buscar nome, telefone…" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="open" className="text-xs">
-                  Abertos {counts ? <span className="ml-1 opacity-70">{counts.open}</span> : null}
+              <TabsList className="flex w-full">
+                <TabsTrigger value="open" className="flex-auto px-1.5 text-xs">
+                  Abertas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.open}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="text-xs">
-                  Pend. {counts ? <span className="ml-1 opacity-70">{counts.pending}</span> : null}
+                <TabsTrigger value="pending" className="flex-auto px-1.5 text-xs">
+                  Pendentes {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.pending}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="closed" className="text-xs">
-                  Fech. {counts ? <span className="ml-1 opacity-70">{counts.closed}</span> : null}
+                <TabsTrigger value="closed" className="flex-auto px-1.5 text-xs">
+                  Fechadas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.closed}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="all" className="text-xs">
-                  Todos {counts ? <span className="ml-1 opacity-70">{counts.all}</span> : null}
+                <TabsTrigger value="all" className="flex-auto px-1.5 text-xs">
+                  Todas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.all}</span> : null}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -938,7 +939,7 @@ function Page() {
             )}
             {sortedConvs.map((c) => {
               const active = c.id === selectedId;
-              const name = c.contacts?.name ?? c.contacts?.phone ?? "?";
+              const name = contactDisplayName(c.contacts?.name, c.contacts?.phone) || "?";
               const waiting = isWaiting(c);
               const checked = selectedConvIds.has(c.id);
               const toggleConv = () =>
@@ -1066,14 +1067,14 @@ function Page() {
                       </Badge>
                     )}
                     <span className="truncate">
-                      {(conv as any)?.contacts?.name ?? (conv as any)?.contacts?.phone ?? "…"}
+                      {contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "…"}
                     </span>
                   </p>
                   <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
                     <span className="truncate">
                       {(conv as any)?.is_group
                         ? ((conv as any)?.remote_jid ?? "")
-                        : (conv as any)?.contacts?.phone}
+                        : formatPhoneDisplay((conv as any)?.contacts?.phone)}
                     </span>
                     <span className="shrink-0">·</span>
                     <Badge
@@ -1453,8 +1454,8 @@ function Page() {
             <>
               <div>
                 <p className="text-[10px] font-medium uppercase text-muted-foreground">Contato</p>
-                <p className="text-sm font-semibold">{(conv as any)?.contacts?.name ?? "—"}</p>
-                <p className="text-xs text-muted-foreground">{(conv as any)?.contacts?.phone}</p>
+                <p className="text-sm font-semibold">{contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "—"}</p>
+                <p className="text-xs tabular-nums text-muted-foreground">{formatPhoneDisplay((conv as any)?.contacts?.phone)}</p>
                 {(conv as any)?.contacts?.email && (
                   <p className="text-xs text-muted-foreground">{(conv as any).contacts.email}</p>
                 )}

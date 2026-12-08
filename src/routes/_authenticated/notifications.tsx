@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bell, CheckCheck } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,19 +35,19 @@ function Page() {
   const rows = data?.rows ?? [];
   const unreadIds = rows.filter((r) => !r.read).map((r) => r.id);
   return (
-    <AppShell>
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">Notificações</h1>
-            <p className="text-sm text-muted-foreground">Conversas novas, fechadas, encaminhadas e transferidas.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => enableBrowserAlerts()}><Bell className="h-4 w-4" /> Ativar alertas do navegador</Button>
-            <Button size="sm" variant="outline" onClick={() => setOnlyUnread((v) => !v)} aria-pressed={onlyUnread}>{onlyUnread ? "Mostrar todas" : "Só não lidas"}</Button>
-            <Button size="sm" disabled={!unreadIds.length || mark.isPending} onClick={() => mark.mutate(unreadIds)}><CheckCheck className="h-4 w-4" /> Marcar todas como lidas</Button>
-          </div>
-        </div>
+    <AppShell title="Notificações">
+      <div className="space-y-4">
+        <PageHeader
+          title="Notificações"
+          description="Conversas novas, fechadas, encaminhadas e transferidas."
+          actions={
+            <>
+              <Button size="sm" variant="outline" onClick={() => enableBrowserAlerts()}><Bell className="h-4 w-4" /> Ativar alertas do navegador</Button>
+              <Button size="sm" variant="outline" onClick={() => setOnlyUnread((v) => !v)} aria-pressed={onlyUnread}>{onlyUnread ? "Mostrar todas" : "Só não lidas"}</Button>
+              <Button size="sm" disabled={!unreadIds.length || mark.isPending} onClick={() => mark.mutate(unreadIds)}><CheckCheck className="h-4 w-4" /> Marcar todas como lidas</Button>
+            </>
+          }
+        />
         {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
         {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
         <Card><CardContent className="divide-y p-0">

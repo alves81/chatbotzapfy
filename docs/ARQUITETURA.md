@@ -100,6 +100,12 @@ docs/                      documentação
 | `POST /api/public/hooks/run-schedules` | pg_cron | — | executa agendamentos vencidos |
 | `POST /api/public/hooks/consolidate-groups` | pg_cron | — | mescla conversas de grupo duplicadas |
 
+### Padrão de tela (UI)
+- Toda tela usa `<AppShell title="…">` (título obrigatório, aparece na barra superior) e, no topo do conteúdo, `<PageHeader title description actions />` (`src/components/app-shell.tsx`). O botão principal ("Novo <item>") vai em `actions`, à direita. Exceções: Atendimento e editor de chatbot, que são áreas de trabalho de altura total.
+- O espaçamento vem só do `<main>` do AppShell (`p-4 md:p-6`). As telas não acrescentam padding próprio. Formulários (Configurações, IA) limitam a largura a `max-w-3xl`, alinhados à esquerda.
+- Menu lateral (`app-sidebar.tsx`) em grupos por tarefa: Atender, Engajar, Automatizar, Acompanhar e Configurar. Cada item mantém seus papéis; o grupo some quando o usuário não tem nenhum item.
+- Telefones na tela: `formatPhoneDisplay` e `contactDisplayName` de `src/lib/phone.ts`. Plural: `plural()` de `src/lib/utils.ts`.
+
 ## 6. Módulos de servidor (`src/lib`)
 
 | Arquivo | Principais funções |

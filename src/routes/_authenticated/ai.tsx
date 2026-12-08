@@ -3,8 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, Save } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { Save } from "lucide-react";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,18 +66,11 @@ function Page() {
 
   return (
     <AppShell title="IA">
-      <div className="mx-auto w-full max-w-3xl space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold">Agente de IA</h1>
-            <p className="text-sm text-muted-foreground">
-              Quando nenhum chatbot corresponder à mensagem recebida, a IA responde automaticamente.
-            </p>
-          </div>
-        </div>
+      <div className="w-full max-w-3xl space-y-6">
+        <PageHeader
+          title="Agente de IA"
+          description="Quando nenhum chatbot corresponder à mensagem recebida, a IA responde automaticamente."
+        />
 
         <Card>
           <CardHeader>

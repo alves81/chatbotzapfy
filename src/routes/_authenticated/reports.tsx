@@ -5,7 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Download, FileSpreadsheet, FileText, BarChart3, Users, Send } from "lucide-react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
+import { plural } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,11 +106,17 @@ function ReportsPage() {
   return (
     <AppShell title="Relatórios">
       <Tabs defaultValue="campaigns" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="campaigns"><Send className="mr-1 h-4 w-4" />Campanhas</TabsTrigger>
-          <TabsTrigger value="operators"><Users className="mr-1 h-4 w-4" />Operadores</TabsTrigger>
-          <TabsTrigger value="contacts"><BarChart3 className="mr-1 h-4 w-4" />Contatos</TabsTrigger>
-        </TabsList>
+        <PageHeader
+          title="Relatórios"
+          description="Resultado das campanhas, desempenho dos operadores e base de contatos."
+          actions={
+            <TabsList>
+              <TabsTrigger value="campaigns"><Send className="mr-1 h-4 w-4" />Campanhas</TabsTrigger>
+              <TabsTrigger value="operators"><Users className="mr-1 h-4 w-4" />Operadores</TabsTrigger>
+              <TabsTrigger value="contacts"><BarChart3 className="mr-1 h-4 w-4" />Contatos</TabsTrigger>
+            </TabsList>
+          }
+        />
         <TabsContent value="campaigns"><CampaignsTab /></TabsContent>
         <TabsContent value="operators"><OperatorsTab /></TabsContent>
         <TabsContent value="contacts"><ContactsTab /></TabsContent>
@@ -389,7 +396,7 @@ function ContactsTab() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Contatos</CardTitle>
-            <p className="text-xs text-muted-foreground">{d.total} contato(s) no período</p>
+            <p className="text-xs text-muted-foreground">{plural(d.total, "contato", "contatos")} no período</p>
           </div>
           <DateRange from={range.from} to={range.to} onChange={setRange} />
         </CardHeader>

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Building2, Loader2, Upload } from "lucide-react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,11 +100,8 @@ function SettingsPage() {
 
   return (
     <AppShell title="Configurações">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Configurações da empresa</h2>
-          <p className="text-sm text-muted-foreground">Dados cadastrais e identidade visual.</p>
-        </div>
+      <div className="max-w-3xl space-y-6">
+        <PageHeader title="Configurações da empresa" description="Dados cadastrais e identidade visual." />
 
         {isLoading ? (
           <div className="grid place-items-center py-20">
