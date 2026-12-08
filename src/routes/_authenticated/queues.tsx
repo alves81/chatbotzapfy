@@ -5,12 +5,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Plus, Trash2, UserPlus, X } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { plural } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
+import { FIBER_COLORS, fiberColor } from "@/lib/fibers";
+import { QueueChip } from "@/components/queue-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -52,7 +53,7 @@ function Page() {
   const members = (data?.members ?? []) as { queue_id: string; user_id: string; users: { name: string; role: string } | null }[];
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", color: "#3b82f6" });
+  const [form, setForm] = useState({ name: "", color: FIBER_COLORS[0].hex as string });
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [memberUser, setMemberUser] = useState("");
 
@@ -62,7 +63,7 @@ function Page() {
     mutationFn: () => createFn({ data: form }),
     onSuccess: () => {
       setOpen(false);
-      setForm({ name: "", color: "#3b82f6" });
+      setForm({ name: "", color: fiberColor(queues.length + 1) });
       invalidate();
     },
     onError: (e: any) => toast.error(e?.message ?? "Erro"),
@@ -112,7 +113,7 @@ function Page() {
                 <CardContent className="space-y-3 p-4">
                   <div className="flex items-start justify-between">
                     <div>
-                      <Badge style={{ backgroundColor: q.color, color: "#fff" }}>{q.name}</Badge>
+                      <QueueChip queue={q} className="text-sm font-semibold" />
                       <p className="mt-1 text-xs text-muted-foreground">{qMembers.length === 0 ? "Nenhum membro" : plural(qMembers.length, "membro", "membros")}</p>
                     </div>
                     <Button size="icon" variant="ghost" onClick={() => mDelete.mutate(q.id)}>
@@ -155,8 +156,33 @@ function Page() {
                 <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </div>
               <div>
-                <Label>Cor</Label>
-                <Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+                <Label>Cor da fibra</Label>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Cor da fibra">
+                  {FIBER_COLORS.map((f) => (
+                    <button
+                      key={f.hex}
+                      type="button"
+                      role="radio"
+                      aria-checked={form.color === f.hex}
+                      aria-label={f.name}
+                      title={f.name}
+                      onClick={() => setForm({ ...form, color: f.hex })}
+                      className={cn(
+                        "h-6 w-6 rounded-full ring-1 ring-inset ring-black/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        form.color === f.hex && "outline outline-2 outline-offset-2 outline-foreground",
+                      )}
+                      style={{ backgroundColor: f.hex }}
+                    />
+                  ))}
+                  <Input
+                    type="color"
+                    aria-label="Outra cor"
+                    title="Outra cor"
+                    className="h-6 w-10 cursor-pointer p-0.5"
+                    value={form.color}
+                    onChange={(e) => setForm({ ...form, color: e.target.value })}
+                  />
+                </div>
               </div>
             </div>
             <DialogFooter>

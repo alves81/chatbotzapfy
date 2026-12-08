@@ -104,6 +104,8 @@ docs/                      documentação
 - Toda tela usa `<AppShell title="…">` (título obrigatório, aparece na barra superior) e, no topo do conteúdo, `<PageHeader title description actions />` (`src/components/app-shell.tsx`). O botão principal ("Novo <item>") vai em `actions`, à direita. Exceções: Atendimento e editor de chatbot, que são áreas de trabalho de altura total.
 - O espaçamento vem só do `<main>` do AppShell (`p-4 md:p-6`). As telas não acrescentam padding próprio. Formulários (Configurações, IA) limitam a largura a `max-w-3xl`, alinhados à esquerda.
 - Menu lateral (`app-sidebar.tsx`) em grupos por tarefa: Atender, Engajar, Automatizar, Acompanhar e Configurar. Cada item mantém seus papéis; o grupo some quando o usuário não tem nenhum item.
+- Identidade visual "cores da fibra óptica": marca Zapin (`zapin-mark.tsx`), fontes Barlow/Barlow Condensed, tokens em `src/styles.css` (fundo claro #F5F6F4, ação azul #1E5BB8, menu escuro cor de capa de cabo). Tema padrão claro.
+- Filas usam o código de 12 cores de fibra (`src/lib/fibers.ts`) e aparecem sempre como `QueueChip` (tubo colorido + nome). A lista de Atendimento mostra `QueueFiberBar` com a proporção de conversas por fila quando há mais de uma fila.
 - Telefones na tela: `formatPhoneDisplay` e `contactDisplayName` de `src/lib/phone.ts`. Plural: `plural()` de `src/lib/utils.ts`.
 
 ## 6. Módulos de servidor (`src/lib`)

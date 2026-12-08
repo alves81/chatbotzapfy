@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -507,6 +508,16 @@ function Page() {
 
   // Bulk selection helpers (stable across refetches, filters and pagination)
   const visibleIds = useMemo(() => sortedConvs.map((c) => c.id), [sortedConvs]);
+  const queueSegments = useMemo(() => {
+    const byQueue = new Map<string, { id: string; name: string; color: string | null; count: number }>();
+    for (const c of sortedConvs) {
+      if (!c.queue_id || !c.queues) continue;
+      const seg = byQueue.get(c.queue_id) ?? { id: c.queue_id, name: c.queues.name, color: c.queues.color, count: 0 };
+      seg.count++;
+      byQueue.set(c.queue_id, seg);
+    }
+    return [...byQueue.values()].sort((a, b) => b.count - a.count);
+  }, [sortedConvs]);
   const visibleSelectedCount = useMemo(
     () => visibleIds.filter((id) => selectedConvIds.has(id)).length,
     [visibleIds, selectedConvIds],
@@ -927,6 +938,7 @@ function Page() {
             )}
 
 
+            {queueSegments.length > 1 && <QueueFiberBar segments={queueSegments} className="mt-3" />}
           </div>
           <div
             className="flex-1 overflow-y-auto"
@@ -1016,11 +1028,7 @@ function Page() {
                     </div>
                     <p className="truncate text-xs text-muted-foreground">{c.last_message ?? "—"}</p>
                     <div className="mt-1 flex items-center gap-1">
-                      {c.queues && (
-                        <Badge variant="outline" className="h-4 text-[10px]" style={{ borderColor: c.queues.color, color: c.queues.color }}>
-                          {c.queues.name}
-                        </Badge>
-                      )}
+                      {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
                       {c.unread_count > 0 && (
                         <Badge className="h-4 px-1.5 text-[10px]">{c.unread_count}</Badge>
                       )}
@@ -1489,7 +1497,7 @@ function Page() {
                   <SelectContent>
                     <SelectItem value="__none">Sem fila</SelectItem>
                     {queues.map((q: any) => (
-                      <SelectItem key={q.id} value={q.id}>{q.name}</SelectItem>
+                      <SelectItem key={q.id} value={q.id}><QueueChip queue={q} /></SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
