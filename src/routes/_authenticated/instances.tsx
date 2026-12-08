@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -166,11 +167,11 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function WebhookStatusBadge({ at }: { at: string | null }) {
-  if (!at) return <Badge variant="outline" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Sem eventos</Badge>;
+  if (!at) return <Badge variant="outline" title="O WhatsApp ainda não enviou nenhum evento para o Zapin" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Sem eventos</Badge>;
   const mins = (Date.now() - new Date(at).getTime()) / 60000;
-  if (mins < 10) return <Badge variant="outline" className="bg-success/15 text-success border-success/30"><Webhook className="mr-1 h-3 w-3" />Ativo</Badge>;
-  if (mins < 60 * 24) return <Badge variant="outline" className="bg-warning/15 text-warning border-warning/30"><Webhook className="mr-1 h-3 w-3" />Ocioso</Badge>;
-  return <Badge variant="outline" className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Inativo</Badge>;
+  if (mins < 10) return <Badge variant="outline" title="Recebendo eventos (último há menos de 10 min)" className="bg-success/15 text-success border-success/30"><Webhook className="mr-1 h-3 w-3" />Ativo</Badge>;
+  if (mins < 60 * 24) return <Badge variant="outline" title={`Sem eventos há ${Math.round(mins >= 60 ? mins / 60 : mins)} ${mins >= 60 ? "h" : "min"}. Normal fora do horário de movimento.`} className="bg-warning/15 text-warning border-warning/30"><Webhook className="mr-1 h-3 w-3" />Ocioso</Badge>;
+  return <Badge variant="outline" title="Sem eventos há mais de 24 h. Verifique a conexão do número." className="bg-muted text-muted-foreground border-border"><Webhook className="mr-1 h-3 w-3" />Inativo</Badge>;
 }
 
 
@@ -240,7 +241,7 @@ function InstancesPage() {
         setQrOpen(true);
       }
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const createMeta = useMutation({
@@ -251,7 +252,7 @@ function InstancesPage() {
       setMetaForm(EMPTY_META);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const updateCreds = useMutation({
@@ -261,7 +262,7 @@ function InstancesPage() {
       setCredsInstance(null);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const openQr = useMutation({
@@ -272,7 +273,7 @@ function InstancesPage() {
       setQrOpen(true);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const refresh = useMutation({
@@ -280,7 +281,7 @@ function InstancesPage() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const nameOf = (id: string) => instances.find((i) => i.id === id)?.name ?? "instância";
@@ -291,7 +292,7 @@ function InstancesPage() {
       toast.success(`"${nameOf(id)}" desconectada`);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const remove = useMutation({
@@ -300,13 +301,13 @@ function InstancesPage() {
       toast.success(`"${nameOf(id)}" removida`);
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const configWebhook = useMutation({
     mutationFn: (id: string) => webhookFn({ data: { id } }),
     onSuccess: (_res, id) => toast.success(`Webhook configurado para "${nameOf(id)}"`),
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const testWh = useMutation({
@@ -317,7 +318,7 @@ function InstancesPage() {
       void qc.invalidateQueries({ queryKey: ["webhook-events"] });
       void qc.invalidateQueries({ queryKey: ["instances"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
 

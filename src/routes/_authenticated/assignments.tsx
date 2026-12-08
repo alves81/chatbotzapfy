@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -33,7 +34,7 @@ function Page() {
   const assign = useMutation({
     mutationFn: (v: { id: string; user: string | null }) => transferFn({ data: { id: v.id, target_user_id: v.user } }),
     onSuccess: () => { toast.success("Responsável atualizado"); qc.invalidateQueries({ queryKey: ["assign-convs"] }); qc.invalidateQueries({ queryKey: ["conversations"] }); },
-    onError: (e: any) => toast.error(e?.message ?? "Não foi possível trocar o responsável"),
+    onError: (e: any) => toast.error(friendlyError(e, "Não foi possível trocar o responsável")),
   });
   const shown = convs.filter((c) => who === ALL || (who === NONE ? !c.assigned_user_id : c.assigned_user_id === who));
   return (

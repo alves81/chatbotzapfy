@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -97,14 +98,14 @@ export function CompaniesCard() {
     mutationFn: (f: Form) =>
       createFn({ data: { name: f.name.trim(), cnpj: f.cnpj.trim() || null, address: f.address.trim() || null, plan: f.plan || undefined } }),
     onSuccess: () => { toast.success("Empresa criada com sucesso"); setCreating(false); invalidate(); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const update = useMutation({
     mutationFn: (f: Form & { id: string }) =>
       updateFn({ data: { id: f.id, name: f.name.trim(), cnpj: f.cnpj.trim() || null, address: f.address.trim() || null, plan: f.plan || undefined } }),
     onSuccess: () => { toast.success("Empresa atualizada"); setEditing(null); invalidate(); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const companies = data?.companies ?? [];

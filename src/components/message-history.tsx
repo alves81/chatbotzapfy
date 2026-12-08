@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import { PageHeader } from "./app-shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -60,7 +61,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
       toast.success("Transcrição pronta", { id: t });
       qc.invalidateQueries({ queryKey: ["msg-history"] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao transcrever", { id: t });
+      toast.error(friendlyError(e, "Falha ao transcrever"), { id: t });
     } finally {
       setBusyId(null);
     }

@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -65,7 +66,7 @@ function SettingsPage() {
       toast.success("Configurações salvas");
       void qc.invalidateQueries({ queryKey: ["my-company"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   async function handleLogo(e: React.ChangeEvent<HTMLInputElement>) {
@@ -84,7 +85,7 @@ function SettingsPage() {
     });
     if (upErr) {
       setUploading(false);
-      toast.error(upErr.message);
+      toast.error(friendlyError(upErr, "Não foi possível enviar a imagem. Tente de novo."));
       return;
     }
     const { data: signed } = await supabase.storage.from("logos").createSignedUrl(path, 60 * 60 * 24 * 365);
@@ -240,7 +241,7 @@ function EvolutionCredentialsCard() {
       toast.success("Credenciais Evolution salvas");
       void qc.invalidateQueries({ queryKey: ["platform-settings"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const clear = useMutation({
@@ -251,7 +252,7 @@ function EvolutionCredentialsCard() {
       setKey("");
       void qc.invalidateQueries({ queryKey: ["platform-settings"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   if (!isSuper) {
@@ -344,7 +345,7 @@ function MetaAppCard() {
       void qc.invalidateQueries({ queryKey: ["meta-platform-settings"] });
       void qc.invalidateQueries({ queryKey: ["meta-webhook-info"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   if (!isSuper) return null;

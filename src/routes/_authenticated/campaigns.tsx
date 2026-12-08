@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
+import { recipientStatusLabel } from "@/lib/labels";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -88,7 +90,7 @@ function Page() {
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Não foi possível criar a campanha"),
+    onError: (err) => toast.error(friendlyError(err, "Não foi possível criar a campanha")),
   });
   const cancelMutation = useMutation({
     mutationFn: cancelCampaignFn,
@@ -97,7 +99,7 @@ function Page() {
       void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
       void queryClient.invalidateQueries({ queryKey: ["campaign", selectedId] });
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Não foi possível cancelar"),
+    onError: (err) => toast.error(friendlyError(err, "Não foi possível cancelar")),
   });
   const deleteMutation = useMutation({
     mutationFn: deleteCampaignFn,
@@ -106,7 +108,7 @@ function Page() {
       setSelectedId(null);
       void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Não foi possível remover"),
+    onError: (err) => toast.error(friendlyError(err, "Não foi possível remover")),
   });
 
   const campaigns = campaignsQuery.data ?? [];
@@ -237,7 +239,7 @@ function Page() {
                               <div className="font-medium">{recipient.contacts?.name || recipient.contacts?.phone || "Contato"}</div>
                               <div className="text-xs text-muted-foreground">{recipient.contacts?.phone}</div>
                             </div>
-                            <Badge variant="outline">{recipient.status}</Badge>
+                            <Badge variant="outline">{recipientStatusLabel(recipient.status)}</Badge>
                           </div>
                           <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{recipient.resolved_message}</p>
                           {recipient.error_message && <p className="mt-2 text-xs text-destructive">{recipient.error_message}</p>}

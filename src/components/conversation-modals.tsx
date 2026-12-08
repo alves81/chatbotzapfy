@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -115,7 +116,7 @@ export function SaveContactModal({
       onSaved();
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao salvar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao salvar")),
   });
 
   const toggleTag = (id: string) =>
@@ -307,7 +308,7 @@ export function TransferModal({
       onDone();
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao transferir"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao transferir")),
   });
 
   return (
@@ -490,7 +491,7 @@ export function NewConversationModal({
       onCreated(r.conversation_id);
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao iniciar conversa"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao iniciar conversa")),
   });
 
   return (

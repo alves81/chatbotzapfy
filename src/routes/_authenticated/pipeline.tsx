@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -82,13 +83,13 @@ function Page() {
       setStageName("");
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
 
   const mDeleteStage = useMutation({
     mutationFn: (id: string) => deleteStageFn({ data: { id } }),
     onSuccess: invalidate,
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
 
   const mCreateDeal = useMutation({
@@ -107,7 +108,7 @@ function Page() {
       setDeal({ title: "", value: "", contact_id: "", notes: "" });
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
 
   const mMove = useMutation({

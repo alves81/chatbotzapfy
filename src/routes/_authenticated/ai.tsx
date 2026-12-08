@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -61,7 +62,7 @@ function Page() {
       toast.success("Configurações salvas");
       qc.invalidateQueries({ queryKey: ["ai-config"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao salvar")),
   });
 
   return (

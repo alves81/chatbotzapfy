@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -66,7 +67,7 @@ function Page() {
       setForm({ name: "", color: fiberColor(queues.length + 1) });
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
   const mDelete = useMutation({
     mutationFn: (id: string) => delFn({ data: { id } }),
@@ -79,7 +80,7 @@ function Page() {
       setMemberUser("");
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
   const mRm = useMutation({
     mutationFn: (vars: { queue_id: string; user_id: string }) => rmFn({ data: vars }),

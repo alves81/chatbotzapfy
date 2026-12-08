@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ErrorState } from "@/components/error-state";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -132,7 +133,7 @@ function CampaignsTab() {
   const [range, setRange] = useState({ from: todayISO(-29), to: todayISO(0) });
   const [detailId, setDetailId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["report-campaigns", range],
     queryFn: () => fn({ data: range }),
   });
@@ -187,11 +188,12 @@ function CampaignsTab() {
           </div>
         </CardHeader>
         <CardContent>
+          {error && <ErrorState className="mb-4" error={error} what="o relatório de campanhas" onRetry={() => refetch()} />}
           <div className="mb-4 grid gap-3 sm:grid-cols-4">
-            <Stat label="Campanhas" value={totals.campaigns} />
-            <Stat label="Destinatários" value={totals.total} />
-            <Stat label="Enviadas" value={totals.sent} highlight="ok" />
-            <Stat label="Erros" value={totals.error} highlight="err" />
+            <Stat label="Campanhas" value={totals.campaigns} loading={isLoading} />
+            <Stat label="Destinatários" value={totals.total} loading={isLoading} />
+            <Stat label="Enviadas" value={totals.sent} highlight="ok" loading={isLoading} />
+            <Stat label="Erros" value={totals.error} highlight="err" loading={isLoading} />
           </div>
           <div className="mb-3 flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => downloadCsv(flatRows, `campanhas_${range.from}_${range.to}.csv`)}>
@@ -217,7 +219,7 @@ function CampaignsTab() {
               </TableHeader>
               <TableBody>
                 {isLoading && <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Carregando…</TableCell></TableRow>}
-                {!isLoading && list.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sem campanhas.</TableCell></TableRow>}
+                {!isLoading && !error && list.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Sem campanhas.</TableCell></TableRow>}
                 {list.map((r: any) => (
                   <TableRow key={r.id}>
                     <TableCell className="font-medium">{r.name}</TableCell>
@@ -463,13 +465,17 @@ function MiniTable({ title, rows, col1, col2, loading }: { title: string; rows: 
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: number; highlight?: "ok" | "err" }) {
+function Stat({ label, value, highlight, loading }: { label: string; value: number; highlight?: "ok" | "err"; loading?: boolean }) {
+  // Cor só quando há algo a destacar: "0 erros" não é alerta.
+  const tone = value > 0 ? (highlight === "ok" ? "text-success" : highlight === "err" ? "text-destructive" : "") : "";
   return (
     <div className="rounded-md border bg-card p-3">
-      <p className="text-[10px] font-medium uppercase text-muted-foreground">{label}</p>
-      <p className={`text-2xl font-bold ${highlight === "ok" ? "text-emerald-600" : highlight === "err" ? "text-red-600" : ""}`}>
-        {value.toLocaleString("pt-BR")}
-      </p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      {loading ? (
+        <div className="mt-1.5 h-7 w-16 animate-pulse rounded bg-muted" aria-label="Carregando" />
+      ) : (
+        <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value.toLocaleString("pt-BR")}</p>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ErrorState } from "@/components/error-state";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,7 +27,7 @@ const COLS = [
 function Page() {
   const fn = useServerFn(getConversationMetrics);
   const [days, setDays] = useState("30");
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["conv-metrics", days],
     queryFn: () => fn({ data: { days: Number(days) } }),
   });
@@ -51,7 +52,7 @@ function Page() {
             </Select>
           }
         />
-        {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
+        {error && <ErrorState error={error} what="as métricas" onRetry={() => refetch()} />}
         {isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
         {data && (
           <>

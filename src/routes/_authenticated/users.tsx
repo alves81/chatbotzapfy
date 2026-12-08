@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -99,26 +100,26 @@ function Page() {
     mutationFn: (payload: { name: string; email: string; password: string; role: UserRow["role"]; company_id: string | null }) =>
       inviteFn({ data: payload }),
     onSuccess: () => { toast.success("Usuário criado"); setOpenInvite(false); invalidate(); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const update = useMutation({
     mutationFn: (payload: Partial<UserRow> & { id: string }) =>
       updateFn({ data: payload as any }),
     onSuccess: () => { toast.success("Atualizado"); setEditing(null); invalidate(); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteFn({ data: { id } }),
     onSuccess: () => { toast.success("Usuário removido"); setDeleting(null); invalidate(); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const reset = useMutation({
     mutationFn: (payload: { id: string; password: string }) => resetFn({ data: payload }),
     onSuccess: () => { toast.success("Senha redefinida"); setResetting(null); },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   if (loading) return null;
@@ -478,7 +479,7 @@ function InstancesDialog({
       setSelected(null);
       onClose();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   if (!user) return null;

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ function ForgotPassword() {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     setSubmitting(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError(error, "Não foi possível concluir. Tente de novo."));
     setSent(true);
     toast.success("Enviamos um link de recuperação para seu e-mail.");
   }

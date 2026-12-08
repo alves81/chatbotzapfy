@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -129,7 +130,7 @@ function Page() {
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["keyword-responses"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao salvar")),
   });
 
   const remove = useMutation({
@@ -138,7 +139,7 @@ function Page() {
       toast.success("Removido");
       qc.invalidateQueries({ queryKey: ["keyword-responses"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao remover"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao remover")),
   });
 
   const toggleActive = useMutation({
@@ -284,7 +285,7 @@ function Page() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Palavra-chave</TableHead>
-                    <TableHead>Match</TableHead>
+                    <TableHead>Correspondência</TableHead>
                     <TableHead>Instância</TableHead>
                     <TableHead>Resposta</TableHead>
                     <TableHead>Ativa</TableHead>

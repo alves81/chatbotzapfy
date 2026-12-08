@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ErrorState } from "@/components/error-state";
 import { Smartphone, Users, MessageSquare, Send, Inbox, CheckCircle2, ArrowDownLeft, ArrowUpRight, Clock, Megaphone } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -62,9 +63,7 @@ function Dashboard() {
             description="Visão geral da sua operação no WhatsApp."
           />
           {stats.isError && (
-            <p className="mt-2 text-xs text-destructive">
-              Falha ao carregar estatísticas: {(stats.error as Error)?.message}
-            </p>
+            <ErrorState className="mt-3" error={stats.error} what="as estatísticas" onRetry={() => stats.refetch()} />
           )}
         </div>
 

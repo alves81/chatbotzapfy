@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -30,7 +31,7 @@ function ResetPassword() {
     setSubmitting(true);
     const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
     setSubmitting(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError(error, "Não foi possível concluir. Tente de novo."));
     toast.success("Senha atualizada!");
     void navigate({ to: "/dashboard", replace: true });
   }

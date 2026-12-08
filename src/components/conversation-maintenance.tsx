@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -41,7 +42,7 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
       const scan: any = await scanFn({});
       setPreview(scan?.groups ?? []);
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha na simulação");
+      toast.error(friendlyError(e, "Falha na simulação"));
     } finally {
       setBusy(false);
     }
@@ -76,7 +77,7 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
       }
       onDone?.();
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao reprocessar duplicatas");
+      toast.error(friendlyError(e, "Falha ao reprocessar duplicatas"));
     } finally {
       setBusy(false);
     }
@@ -225,7 +226,7 @@ export function RenameHistory({
       qc.invalidateQueries({ queryKey: ["inbox-conv"] });
       onUndone?.(res?.name ?? "");
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível desfazer");
+      toast.error(friendlyError(e, "Não foi possível desfazer"));
     } finally {
       setBusy(false);
     }

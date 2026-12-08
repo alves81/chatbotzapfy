@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -45,7 +46,7 @@ function AuthPage() {
     setSubmitting(true);
     const { error } = await supabase.auth.signInWithPassword(parsed.data);
     setSubmitting(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError(error, "Não foi possível concluir. Tente de novo."));
     toast.success("Bem-vindo!");
     void navigate({ to: "/dashboard", replace: true });
   }
@@ -68,7 +69,7 @@ function AuthPage() {
       },
     });
     setSubmitting(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyError(error, "Não foi possível concluir. Tente de novo."));
     toast.success("Conta criada! Você já pode acessar.");
     setTab("login");
   }

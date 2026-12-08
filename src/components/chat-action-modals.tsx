@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -79,7 +80,7 @@ export function ForwardModal({
       toast.success(`Mensagem encaminhada para ${n} conversa(s)`);
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao encaminhar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao encaminhar")),
   });
 
   return (
@@ -191,7 +192,7 @@ export function ScheduleMessageModal({
       toast.success("Mensagem agendada");
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao agendar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao agendar")),
   });
 
   return (
@@ -309,7 +310,7 @@ export function ForwardMessagesModal({
       onOpenChange(false);
       onDone?.();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao encaminhar mensagens"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao encaminhar mensagens")),
   });
 
   return (

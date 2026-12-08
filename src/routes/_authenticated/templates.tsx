@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
+import { templateCategoryLabel } from "@/lib/labels";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -97,7 +99,7 @@ function MetaTemplateDialog({ tpl, onClose }: { tpl: MetaTpl | null; onClose: ()
       qc.invalidateQueries({ queryKey: ["templates"] });
       onClose();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao salvar")),
   });
   return (
     <Dialog open={!!tpl} onOpenChange={(o) => !o && onClose()}>
@@ -179,7 +181,7 @@ function Page() {
       toast.success(`Templates da Meta: ${r.inserted} novos, ${r.updated} atualizados${r.removed ? `, ${r.removed} removidos` : ""}`);
       qc.invalidateQueries({ queryKey: ["templates"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao sincronizar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao sincronizar")),
   });
 
   const { data: templates = [], isLoading } = useQuery({
@@ -209,7 +211,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["templates"] });
       reset();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao salvar")),
   });
 
   const delMut = useMutation({
@@ -219,7 +221,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["templates"] });
       setConfirmDel(null);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao remover"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro ao remover")),
   });
 
   const seedMut = useMutation({
@@ -228,7 +230,7 @@ function Page() {
       toast.success(`${r.inserted} modelos de exemplo criados`);
       qc.invalidateQueries({ queryKey: ["templates"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
 
   return (
@@ -289,7 +291,7 @@ function Page() {
                             {STATUS_LABEL[t.meta_status]?.label ?? t.meta_status ?? "?"}
                           </Badge>
                         )}
-                        {t.category && <Badge variant="secondary">{t.category}</Badge>}
+                        {t.category && <Badge variant="secondary">{templateCategoryLabel(t.category)}</Badge>}
                       </div>
                     </div>
                     <div className="flex gap-1">

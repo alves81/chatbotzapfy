@@ -1,4 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ErrorState } from "@/components/error-state";
+import { friendlyError } from "@/lib/friendly-error";
+import { flowStatusLabel, triggerTypeLabel } from "@/lib/labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -99,13 +102,13 @@ function FlowList() {
       setTriggerValue("");
       nav({ to: "/chatbots", search: { edit: f.id } });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const toggleMut = useMutation({
     mutationFn: (d: any) => update({ data: d }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["flows"] }),
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const delMut = useMutation({
@@ -137,11 +140,11 @@ function FlowList() {
                 <div>
                   <div className="font-medium">{f.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {f.instances?.name ?? "Todas instâncias"} • Gatilho: {f.trigger_type}
+                    {f.instances?.name ?? "Todas instâncias"} • Gatilho: {triggerTypeLabel(f.trigger_type)}
                     {f.trigger_value ? ` (${f.trigger_value})` : ""}
                   </div>
                 </div>
-                <Badge variant={f.status === "active" ? "default" : "secondary"}>{f.status}</Badge>
+                <Badge variant={f.status === "active" ? "default" : "secondary"}>{flowStatusLabel(f.status)}</Badge>
               </div>
               <div className="flex gap-2 pt-2">
                 <Button size="sm" variant="outline" onClick={() => nav({ to: "/chatbots", search: { edit: f.id } })}>
@@ -309,7 +312,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
   const updateFn = useServerFn(updateFlow);
   const queuesFn = useServerFn(listQueuesLite);
 
-  const { data, isLoading } = useQuery({ queryKey: ["flow", flowId], queryFn: () => getFlowFn({ data: { id: flowId } }) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["flow", flowId], queryFn: () => getFlowFn({ data: { id: flowId } }) });
   const { data: queues = [] } = useQuery({ queryKey: ["queues-lite"], queryFn: () => queuesFn() });
 
   const [nodes, setNodes] = useState<Node[]>([]);
@@ -435,7 +438,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
       setDirty(false);
       toast.success("Fluxo salvo");
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const activate = useMutation({
@@ -447,7 +450,8 @@ function FlowEditor({ flowId }: { flowId: string }) {
   const selectedConfig = (selectedNode?.data as any)?.config ?? {};
   const selectedType = (selectedNode?.data as any)?.type;
 
-  if (isLoading || !data) return <div className="text-muted-foreground">Carregando...</div>;
+  if (error) return <ErrorState error={error} what="o fluxo" onRetry={() => refetch()} />;
+  if (isLoading || !data) return <div className="text-muted-foreground">Carregando…</div>;
 
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)]">
@@ -459,11 +463,11 @@ function FlowEditor({ flowId }: { flowId: string }) {
           <div>
             <div className="font-semibold">{data.flow.name}</div>
             <div className="text-xs text-muted-foreground">
-              Gatilho: {data.flow.trigger_type}
+              Gatilho: {triggerTypeLabel(data.flow.trigger_type)}
               {data.flow.trigger_value ? ` — ${data.flow.trigger_value}` : ""}
             </div>
           </div>
-          <Badge variant={data.flow.status === "active" ? "default" : "secondary"}>{data.flow.status}</Badge>
+          <Badge variant={data.flow.status === "active" ? "default" : "secondary"}>{flowStatusLabel(data.flow.status)}</Badge>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => activate.mutate()}>

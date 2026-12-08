@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
+import { conversationStatusLabel, messageStatusLabel } from "@/lib/labels";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -174,7 +176,7 @@ function Page() {
         toast.success("Transcrição pronta — já pode ser pesquisada", { id });
         qc.invalidateQueries({ queryKey: ["inbox-msgs", convId] });
       })
-      .catch((e: any) => toast.error(e?.message ?? "Falha ao transcrever", { id }));
+      .catch((e: any) => toast.error(friendlyError(e, "Falha ao transcrever"), { id }));
   };
   const markReadFn = useServerFn(markConversationRead);
   const assignFn = useServerFn(assignConversation);
@@ -394,7 +396,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     },
     onError: (e: any, text) => {
-      toast.error(e?.message ?? "Falha ao enviar", { description: "O texto voltou para a caixa de digitação para você tentar de novo." });
+      toast.error(friendlyError(e, "Falha ao enviar"), { description: "O texto voltou para a caixa de digitação para você tentar de novo." });
       // Restore the draft so the user can retry.
       setDraft((d) => (d ? d : text));
     },
@@ -452,7 +454,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
       qc.invalidateQueries({ queryKey: ["inbox-counts"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao atualizar status"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao atualizar status")),
   });
 
   useEffect(() => {
@@ -477,7 +479,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
       qc.invalidateQueries({ queryKey: ["inbox-counts"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao atender"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao atender")),
   });
 
   const sortedConvs = useMemo(() => {
@@ -639,7 +641,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar arquivo");
+      toast.error(friendlyError(e, "Falha ao enviar arquivo"));
     } finally {
       setUploading(false);
     }
@@ -661,7 +663,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar áudio");
+      toast.error(friendlyError(e, "Falha ao enviar áudio"));
     } finally {
       setUploading(false);
     }
@@ -687,7 +689,7 @@ function Page() {
       setRecStart(Date.now());
       setRecElapsed(0);
     } catch (e: any) {
-      toast.error(e?.message ?? "Não foi possível acessar o microfone");
+      toast.error(friendlyError(e, "Não foi possível acessar o microfone"));
     }
   };
 
@@ -1033,7 +1035,7 @@ function Page() {
                         <Badge className="h-4 px-1.5 text-[10px]">{c.unread_count}</Badge>
                       )}
                       {c.status !== "open" && (
-                        <Badge variant="secondary" className="h-4 text-[10px]">{c.status}</Badge>
+                        <Badge variant="secondary" className="h-4 text-[10px]">{conversationStatusLabel(c.status)}</Badge>
                       )}
                     </div>
                   </div>
@@ -1623,7 +1625,7 @@ function Page() {
                   qc.invalidateQueries({ queryKey: ["inbox-convs"] });
                   qc.invalidateQueries({ queryKey: ["inbox-conv"] });
                 } catch (e: any) {
-                  toast.error(e?.message ?? "Erro ao renomear");
+                  toast.error(friendlyError(e, "Erro ao renomear"));
                 } finally {
                   setRenameBusy(false);
                 }
@@ -1781,7 +1783,7 @@ function MessageBubble({
         )}
         <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-zinc-600 dark:text-white/80" : "text-zinc-500 dark:text-zinc-400"}`}>
           {time}
-          {mine && m.status && <span>· {m.status}</span>}
+          {mine && m.status && <span>· {messageStatusLabel(m.status)}</span>}
         </div>
       </div>
       {!mine && quotable && (onReply || onForward) && (
@@ -1849,7 +1851,7 @@ function AudioTranscript({ messageId, transcript }: { messageId: string; transcr
           setText(r?.transcript ?? null);
           qc.invalidateQueries({ queryKey: ["inbox-msgs"] });
         } catch (e: any) {
-          toast.error(e?.message ?? "Falha ao transcrever");
+          toast.error(friendlyError(e, "Falha ao transcrever"));
         } finally {
           setBusy(false);
         }

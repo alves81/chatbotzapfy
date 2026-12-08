@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -109,7 +110,7 @@ function Page() {
       setOpen(false);
       setForm(blank);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Erro"),
+    onError: (e: any) => toast.error(friendlyError(e, "Erro")),
   });
 
   const delMut = useMutation({
@@ -147,7 +148,7 @@ function Page() {
           {schedules.length === 0 && (
             <Card>
               <CardContent className="p-10 text-center text-sm text-muted-foreground">
-                Nenhum agendamento. Os disparos rodam a cada minuto via cron.
+                Nenhum agendamento. Os envios saem no horário marcado (o sistema confere a cada minuto).
               </CardContent>
             </Card>
           )}
@@ -320,7 +321,7 @@ function Page() {
                 </div>
               )}
               <p className="text-xs text-muted-foreground">
-                ⏰ O envio ocorre via cron a cada 1 minuto. Horários no fuso de São Paulo (UTC-3).
+                O envio sai no horário marcado, com até 1 minuto de atraso. Horários no fuso de Brasília.
               </p>
             </div>
             <DialogFooter>

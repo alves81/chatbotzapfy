@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -82,7 +83,7 @@ function AuditPage() {
       );
       qc.invalidateQueries();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Falha ao consolidar"),
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao consolidar")),
   });
 
   const errCount = (events as any[]).filter((e) => !e.success).length;

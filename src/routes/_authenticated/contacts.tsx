@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { friendlyError } from "@/lib/friendly-error";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -202,7 +203,7 @@ function ContactsList({ canManage }: { canManage: boolean }) {
       setDelId(null);
       void qc.invalidateQueries({ queryKey: ["contacts"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const total = data?.total ?? 0;
@@ -483,7 +484,7 @@ function ContactEditor({
       toast.success(contactId ? "Contato atualizado" : "Contato criado");
       onSaved();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   return (
@@ -762,7 +763,7 @@ function TagsManager() {
       setName("");
       void qc.invalidateQueries({ queryKey: ["tags"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const del = useMutation({
@@ -772,7 +773,7 @@ function TagsManager() {
       void qc.invalidateQueries({ queryKey: ["tags"] });
       void qc.invalidateQueries({ queryKey: ["contacts"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   return (
@@ -862,7 +863,7 @@ function CustomFieldsManager() {
       setOptionsRaw("");
       void qc.invalidateQueries({ queryKey: ["custom_fields"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const del = useMutation({
@@ -871,7 +872,7 @@ function CustomFieldsManager() {
       toast.success("Campo removido");
       void qc.invalidateQueries({ queryKey: ["custom_fields"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   return (
@@ -1054,7 +1055,7 @@ function ImportWizard() {
       void qc.invalidateQueries({ queryKey: ["contacts"] });
       reset();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
   const canImport = !!mapping.name && !!mapping.phone && rows.length > 0;
