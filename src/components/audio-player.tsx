@@ -69,10 +69,10 @@ export function AudioPlayer({ src, mine = false }: { src: string; mine?: boolean
   const progress = duration ? (current / duration) * 100 : 0;
 
   const btnBg = mine
-    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+    ? "bg-primary hover:bg-primary/90 text-primary-foreground"
     : "bg-primary hover:bg-primary/90 text-primary-foreground";
-  const barBg = mine ? "bg-emerald-900/20 dark:bg-emerald-950/40" : "bg-zinc-300 dark:bg-zinc-700";
-  const barFill = mine ? "bg-emerald-700 dark:bg-emerald-400" : "bg-primary";
+  const barBg = mine ? "bg-primary/20" : "bg-zinc-300 dark:bg-zinc-700";
+  const barFill = mine ? "bg-primary" : "bg-primary";
   const meta = mine ? "text-zinc-700 dark:text-white/80" : "text-zinc-600 dark:text-zinc-300";
 
   return (

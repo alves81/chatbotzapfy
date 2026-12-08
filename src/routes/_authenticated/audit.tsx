@@ -211,7 +211,7 @@ function AuditPage() {
                     <TableCell className="text-xs">{e.message_type ?? "—"}</TableCell>
                     <TableCell>
                       {e.success ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
+                        <span className="inline-flex items-center gap-1 text-xs text-success">
                           <CheckCircle2 className="h-3.5 w-3.5" /> ok
                         </span>
                       ) : (

@@ -202,7 +202,7 @@ function Page() {
                             </p>
                           )}
                           <div className="mt-1 flex items-center justify-between">
-                            <span className="text-xs font-semibold text-green-600">{fmt(d.value)}</span>
+                            <span className="text-xs font-semibold tabular-nums text-foreground">{fmt(d.value)}</span>
                             <span className="flex items-center gap-2">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>

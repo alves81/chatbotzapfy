@@ -225,8 +225,8 @@ function CampaignsTab() {
                     <TableCell className="font-medium">{r.name}</TableCell>
                     <TableCell><Badge variant="outline">{r.status}</Badge></TableCell>
                     <TableCell className="text-right">{r.total_count ?? 0}</TableCell>
-                    <TableCell className="text-right text-emerald-600">{r.sent_count ?? 0}</TableCell>
-                    <TableCell className="text-right text-red-600">{r.error_count ?? 0}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.sent_count ?? 0}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${(r.error_count ?? 0) > 0 ? "text-destructive" : "text-muted-foreground"}`}>{r.error_count ?? 0}</TableCell>
                     <TableCell className="text-right">{r.delivery_rate}%</TableCell>
                     <TableCell className="text-xs text-muted-foreground">{r.created_at ? new Date(r.created_at).toLocaleDateString("pt-BR") : ""}</TableCell>
                     <TableCell>
@@ -271,7 +271,7 @@ function CampaignsTab() {
                     <TableCell className="font-mono text-xs">{r.contacts?.phone ?? "—"}</TableCell>
                     <TableCell><Badge variant="outline">{r.status}</Badge></TableCell>
                     <TableCell className="text-xs">{r.sent_at ? new Date(r.sent_at).toLocaleString("pt-BR") : "—"}</TableCell>
-                    <TableCell className="text-xs text-red-600">{r.error_message ?? ""}</TableCell>
+                    <TableCell className="text-xs text-destructive">{r.error_message ?? ""}</TableCell>
                   </TableRow>
                 ))}
                 {(recipients as any[]).length === 0 && (
@@ -356,7 +356,7 @@ function OperatorsTab() {
                   <TableCell className="text-right">{r.conversations_open}</TableCell>
                   <TableCell className="text-right text-muted-foreground">{r.conversations_closed}</TableCell>
                   <TableCell className="text-right">{r.campaigns}</TableCell>
-                  <TableCell className="text-right text-emerald-600">{r.campaign_messages_sent}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.campaign_messages_sent}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

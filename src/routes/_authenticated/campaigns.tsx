@@ -50,10 +50,10 @@ type Campaign = Awaited<ReturnType<typeof listCampaigns>>[number];
 
 const statusMap: Record<string, { label: string; className: string; icon: typeof CalendarClock }> = {
   draft: { label: "Rascunho", className: "bg-muted text-muted-foreground", icon: PauseCircle },
-  scheduled: { label: "Agendada", className: "bg-blue-500/15 text-blue-700 dark:text-blue-300", icon: CalendarClock },
-  running: { label: "Rodando", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300", icon: Send },
-  completed: { label: "Concluída", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300", icon: CheckCircle2 },
-  paused: { label: "Pausada", className: "bg-amber-500/15 text-amber-700 dark:text-amber-300", icon: PauseCircle },
+  scheduled: { label: "Agendada", className: "bg-accent text-accent-foreground dark:text-primary", icon: CalendarClock },
+  running: { label: "Enviando", className: "bg-primary/10 text-primary", icon: Send },
+  completed: { label: "Concluída", className: "bg-muted text-muted-foreground", icon: CheckCircle2 },
+  paused: { label: "Pausada", className: "bg-warning/15 text-[#a14e0a] dark:text-warning", icon: PauseCircle },
   cancelled: { label: "Cancelada", className: "bg-destructive/15 text-destructive", icon: XCircle },
 };
 

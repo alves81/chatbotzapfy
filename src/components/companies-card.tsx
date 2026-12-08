@@ -505,8 +505,8 @@ function EditCompanyDialog({
               <DialogDescription>Estas mudanças serão aplicadas em {company.name} e registradas no histórico.</DialogDescription>
             </DialogHeader>
             {planChange && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                <AlertCircle className="mt-0.5 h-4 w-4 text-amber-600" />
+              <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+                <AlertCircle className="mt-0.5 h-4 w-4 text-[#a14e0a] dark:text-warning" />
                 <p>
                   O plano será alterado de <strong className="capitalize">{fmt(planChange.from)}</strong> para{" "}
                   <strong className="capitalize">{fmt(planChange.to)}</strong>. Isso afeta os limites da empresa.

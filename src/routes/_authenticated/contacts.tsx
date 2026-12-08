@@ -737,7 +737,7 @@ function PhoneInput({
         />
       </div>
       {legacy && (
-        <p className="text-[11px] text-amber-600">
+        <p className="text-xs text-[#a14e0a] dark:text-warning">
           Este contato foi salvo sem código de país. Selecione o país e salve novamente para
           garantir o envio internacional correto.
         </p>

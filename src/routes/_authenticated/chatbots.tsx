@@ -266,13 +266,13 @@ function FlowList() {
 
 // ============ EDITOR ============
 const BLOCK_META: Record<string, { label: string; icon: any; color: string }> = {
-  start: { label: "Início", icon: Play, color: "bg-emerald-500" },
-  send_text: { label: "Enviar mensagem", icon: MessageSquare, color: "bg-blue-500" },
-  question: { label: "Pergunta", icon: HelpCircle, color: "bg-amber-500" },
+  start: { label: "Início", icon: Play, color: "bg-[#2e9e4f]" },
+  send_text: { label: "Enviar mensagem", icon: MessageSquare, color: "bg-[#1e5bb8]" },
+  question: { label: "Pergunta", icon: HelpCircle, color: "bg-[#f07d1a]" },
   condition: { label: "Condição", icon: GitBranch, color: "bg-purple-500" },
   delay: { label: "Aguardar", icon: Clock, color: "bg-slate-500" },
   transfer: { label: "Transferir p/ fila", icon: Users, color: "bg-pink-500" },
-  end: { label: "Fim", icon: Square, color: "bg-red-500" },
+  end: { label: "Fim", icon: Square, color: "bg-[#d7262f]" },
 };
 
 function BlockNode({ data, id }: { data: any; id: string }) {

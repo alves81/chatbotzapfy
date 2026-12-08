@@ -1189,7 +1189,7 @@ function Page() {
                         const tone = waitTone(ms);
                         return (
                           <span
-                            className={`inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums ${tone === "late" ? "text-destructive" : tone === "warn" ? "text-[#a14e0a] dark:text-warning" : "text-muted-foreground"}`}
+                            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${tone === "late" ? "text-destructive" : tone === "warn" ? "text-[#a14e0a] dark:text-warning" : "text-muted-foreground"}`}
                             title="Tempo desde a última mensagem do cliente"
                           >
                             <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(ms)}
@@ -1358,7 +1358,7 @@ function Page() {
                   </Button>
                 </div>
               )}
-              <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-[#e5ddd5] p-4 dark:bg-zinc-950">
+              <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
                 {messages.map((m: any, i: number) => {
                   const prev = messages[i - 1] as any | undefined;
                   const sameSender =
@@ -1412,7 +1412,7 @@ function Page() {
                 />
                 {recording ? (
                   <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-                    <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+                    <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-destructive" />
                     <span className="text-sm tabular-nums">
                       Gravando… {Math.floor(recElapsed / 60)}:
                       {(recElapsed % 60).toString().padStart(2, "0")}
@@ -1688,7 +1688,7 @@ function Page() {
                 <div className="mb-2 space-y-2">
                   {notes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma nota.</p>}
                   {notes.map((n: any) => (
-                    <div key={n.id} className="rounded border bg-amber-50/40 p-2 text-xs dark:bg-amber-900/10">
+                    <div key={n.id} className="rounded border border-warning/30 bg-warning/5 p-2 text-xs">
                       <div className="mb-0.5 flex items-center justify-between text-xs text-muted-foreground">
                         <span>{n.users?.name ?? "?"}</span>
                         <span>{new Date(n.created_at).toLocaleString("pt-BR")}</span>
@@ -1947,12 +1947,12 @@ function MessageBubble({
       <div
         className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? `bg-[#dcf8c6] text-zinc-900 dark:bg-emerald-700 dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
-            : `bg-white text-zinc-900 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
+            ? `bg-accent text-foreground dark:bg-[#1f3a63] dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
+            : `bg-card text-foreground border border-border ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
         }`}
       >
         {showAuthor && (
-          <p className="mb-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+          <p className="mb-0.5 text-xs font-semibold text-primary">
             {m.participant_name}
           </p>
         )}
@@ -1982,7 +1982,7 @@ function MessageBubble({
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}
-        <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-zinc-600 dark:text-white/80" : "text-zinc-500 dark:text-zinc-400"}`}>
+        <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-muted-foreground dark:text-white/75" : "text-muted-foreground"}`}>
           {time}
           {mine && m.status && <span>· {messageStatusLabel(m.status)}</span>}
         </div>
