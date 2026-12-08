@@ -30,7 +30,7 @@ export const campaignsReport = createServerFn({ method: "POST" })
     const company_id = await getCompanyId(context.supabase, context.userId);
     let q = context.supabase
       .from("campaigns")
-      .select("id, name, status, total_count, sent_count, error_count, created_at, started_at, completed_at")
+      .select("id, name, status, total_count:total_recipients, sent_count, error_count, created_at, started_at, completed_at")
       .eq("company_id", company_id)
       .order("created_at", { ascending: false });
     const s = toIsoStart(data.from || undefined);
