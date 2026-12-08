@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -316,14 +317,15 @@ function Page() {
                           <Button size="icon" variant="ghost" onClick={() => openEdit(r)}>
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => remove.mutate(r.id)}
-                            disabled={remove.isPending}
+                          <ConfirmAction
+                            title={`Excluir a resposta para "${r.keyword}"?`}
+                            description="Os clientes que enviarem essa palavra deixam de receber a resposta automática. Não dá para desfazer."
+                            onConfirm={() => remove.mutate(r.id)}
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                            <Button size="icon" variant="ghost" disabled={remove.isPending} aria-label={`Excluir resposta ${r.keyword}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </ConfirmAction>
                         </div>
                       </TableCell>
                     </TableRow>

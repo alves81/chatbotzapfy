@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -485,10 +486,15 @@ function InstancesPage() {
                           )}
 
                           {inst.status === "connected" && canManage && !isMeta && (
+                            <ConfirmAction
+                              title={`Desconectar "${inst.name}"?`}
+                              description="O número para de enviar e receber mensagens no Zapin até ser conectado de novo pelo QR Code no celular."
+                              confirmLabel="Desconectar"
+                              onConfirm={() => disconnect.mutate(inst.id)}
+                            >
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => disconnect.mutate(inst.id)}
                               disabled={disconnectBusy}
                               title="Desligar apenas esta instância"
                             >
@@ -498,6 +504,7 @@ function InstancesPage() {
                                 <Power className="h-3.5 w-3.5" />
                               )}
                             </Button>
+                            </ConfirmAction>
                           )}
                           {canManage && removeBusy && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin self-center text-destructive" />

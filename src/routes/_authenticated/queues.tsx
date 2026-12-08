@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -115,11 +116,21 @@ function Page() {
                   <div className="flex items-start justify-between">
                     <div>
                       <QueueChip queue={q} className="text-sm font-semibold" />
-                      <p className="mt-1 text-xs text-muted-foreground">{qMembers.length === 0 ? "Nenhum membro" : plural(qMembers.length, "membro", "membros")}</p>
+                      {qMembers.length === 0 ? (
+                        <p className="mt-1 text-xs font-medium text-[#a14e0a] dark:text-warning">Nenhum atendente nesta fila: conversas transferidas para ela ficarão sem dono.</p>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted-foreground">{plural(qMembers.length, "membro", "membros")}</p>
+                      )}
                     </div>
-                    <Button size="icon" variant="ghost" onClick={() => mDelete.mutate(q.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <ConfirmAction
+                      title={`Excluir a fila "${q.name}"?`}
+                      description="As conversas desta fila ficam sem fila e os membros deixam de recebê-las por ela. Não dá para desfazer."
+                      onConfirm={() => mDelete.mutate(q.id)}
+                    >
+                      <Button size="icon" variant="ghost" aria-label={`Excluir fila ${q.name}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </ConfirmAction>
                   </div>
                   <div className="space-y-1">
                     {qMembers.map((m) => (

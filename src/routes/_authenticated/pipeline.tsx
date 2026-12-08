@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -171,14 +172,15 @@ function Page() {
                     <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setDealOpen(s.id)}>
                       <Plus className="h-3 w-3" />
                     </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-6 w-6"
-                      onClick={() => mDeleteStage.mutate(s.id)}
+                    <ConfirmAction
+                      title={`Excluir a etapa "${s.name}"?`}
+                      description={items.length > 0 ? `${items.length === 1 ? "1 negócio está" : `${items.length} negócios estão`} nesta etapa. Não dá para desfazer.` : "A etapa está vazia. Não dá para desfazer."}
+                      onConfirm={() => mDeleteStage.mutate(s.id)}
                     >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                      <Button size="icon" variant="ghost" className="h-6 w-6" aria-label={`Excluir etapa ${s.name}`}>
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </ConfirmAction>
                   </div>
                 </div>
                 <div className="flex-1 space-y-2 overflow-y-auto p-2">
@@ -200,12 +202,19 @@ function Page() {
                           )}
                           <div className="mt-1 flex items-center justify-between">
                             <span className="text-[10px] font-semibold text-green-600">{fmt(d.value)}</span>
-                            <button
-                              onClick={() => mDeleteDeal.mutate(d.id)}
-                              className="text-[10px] text-muted-foreground hover:text-destructive"
+                            <ConfirmAction
+                              title={`Remover o negócio "${d.title}"?`}
+                              description="O negócio sai do funil. Não dá para desfazer."
+                              confirmLabel="Remover"
+                              onConfirm={() => mDeleteDeal.mutate(d.id)}
                             >
-                              remover
-                            </button>
+                              <button
+                                type="button"
+                                className="text-[10px] text-muted-foreground hover:text-destructive"
+                              >
+                                remover
+                              </button>
+                            </ConfirmAction>
                           </div>
                         </div>
                       </div>
