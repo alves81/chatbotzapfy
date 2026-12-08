@@ -437,22 +437,63 @@ function Page() {
     },
   });
 
+  const refreshConv = (id: string | null) => {
+    qc.invalidateQueries({ queryKey: ["inbox-conv", id] });
+    qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+  };
+  // Troca de responsável/fila/status com "Desfazer" no aviso (volta ao valor anterior).
   const assignMut = useMutation({
-    mutationFn: (vars: { user_id?: string | null; queue_id?: string | null }) =>
-      assignFn({ data: { id: selectedId!, ...vars } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    mutationFn: (vars: { user_id?: string | null; queue_id?: string | null; undo?: boolean }) =>
+      assignFn({ data: { id: selectedId!, user_id: vars.user_id, queue_id: vars.queue_id } }),
+    onMutate: () => ({
+      id: selectedId,
+      prevUser: ((conv as any)?.assigned_user_id ?? null) as string | null,
+      prevQueue: ((conv as any)?.queue_id ?? null) as string | null,
+    }),
+    onSuccess: (_r, vars, ctx) => {
+      refreshConv(ctx?.id ?? selectedId);
+      if (vars.undo || !ctx?.id) return;
+      const isQueue = "queue_id" in vars && vars.queue_id !== undefined;
+      const target = isQueue
+        ? (queues as any[]).find((q) => q.id === vars.queue_id)?.name
+        : (users as any[]).find((u) => u.id === vars.user_id)?.name;
+      const text = isQueue
+        ? (target ? `Conversa movida para a fila ${target}` : "Conversa sem fila")
+        : (target ? `Conversa atribuída a ${target}` : "Conversa sem responsável");
+      const convId = ctx.id;
+      toast.success(text, {
+        action: {
+          label: "Desfazer",
+          onClick: () =>
+            assignFn({ data: { id: convId, ...(isQueue ? { queue_id: ctx.prevQueue } : { user_id: ctx.prevUser }) } })
+              .then(() => refreshConv(convId))
+              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer"))),
+        },
+      });
     },
+    onError: (e: any) => toast.error(friendlyError(e, "Não foi possível alterar a conversa")),
   });
 
+  const STATUS_DONE: Record<string, string> = { open: "Conversa reaberta", pending: "Conversa marcada como pendente", closed: "Conversa fechada" };
   const statusMut = useMutation({
     mutationFn: (s: "open" | "pending" | "closed") =>
       statusFn({ data: { id: selectedId!, status: s } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-      qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    onMutate: () => ({ id: selectedId, prev: ((conv as any)?.status ?? null) as "open" | "pending" | "closed" | null }),
+    onSuccess: (_r, s, ctx) => {
+      refreshConv(ctx?.id ?? selectedId);
+      if (!ctx?.id || !ctx.prev || ctx.prev === s) return;
+      const convId = ctx.id;
+      const prev = ctx.prev;
+      toast.success(STATUS_DONE[s] ?? "Status atualizado", {
+        action: {
+          label: "Desfazer",
+          onClick: () =>
+            statusFn({ data: { id: convId, status: prev } })
+              .then(() => refreshConv(convId))
+              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer"))),
+        },
+      });
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao atualizar status")),
   });
