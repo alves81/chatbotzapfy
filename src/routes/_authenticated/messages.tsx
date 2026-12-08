@@ -4,7 +4,7 @@ import { MessageHistory } from "@/components/message-history";
 
 export const Route = createFileRoute("/_authenticated/messages")({
   component: Page,
-  head: () => ({ meta: [{ title: "Mensagens • Zapfy" }] }),
+  head: () => ({ meta: [{ title: "Mensagens • Zapin" }] }),
 });
 
 function Page() {

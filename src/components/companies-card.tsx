@@ -328,7 +328,7 @@ function CreateCompanyWizard({
               <Input
                 value={form.name}
                 maxLength={120}
-                placeholder="Ex.: Zapfy Tecnologia LTDA"
+                placeholder="Ex.: Conecta Fibra Ltda"
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
               {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}

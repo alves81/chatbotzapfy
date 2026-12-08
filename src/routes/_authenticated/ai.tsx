@@ -100,7 +100,7 @@ function Page() {
                 id="agent_name"
                 value={form.agent_name}
                 onChange={(e) => setForm((f) => ({ ...f, agent_name: e.target.value }))}
-                placeholder="Ex.: Sofia, atendente da Zapfy"
+                placeholder="Ex.: Sofia, atendente da Conecta Fibra"
               />
             </div>
             <div className="space-y-2">

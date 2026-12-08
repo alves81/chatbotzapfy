@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { MessageSquare, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { ZapinMark } from "@/components/zapin-mark";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -74,15 +75,12 @@ function AuthPage() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,oklch(0.74_0.18_145/0.15),transparent_55%)]" />
       <div className="relative z-10 w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-            <MessageSquare className="h-5 w-5" />
-          </div>
+          <ZapinMark className="h-11 w-11" />
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Zapfy</h1>
-            <p className="text-xs text-muted-foreground">WhatsApp Suite multi-empresa</p>
+            <h1 className="font-display text-2xl font-bold tracking-wide">Zapin</h1>
+            <p className="text-xs text-muted-foreground">Atendimento por WhatsApp para provedores</p>
           </div>
         </div>
 

@@ -10,7 +10,7 @@ import { getAttendantStats } from "@/lib/team-insights.functions";
 
 export const Route = createFileRoute("/_authenticated/attendants")({
   component: Page,
-  head: () => ({ meta: [{ title: "Atendentes • Zapfy" }, { name: "description", content: "Carga horária, conversas assumidas e tempo de resposta do time." }] }),
+  head: () => ({ meta: [{ title: "Atendentes • Zapin" }, { name: "description", content: "Carga horária, conversas assumidas e tempo de resposta do time." }] }),
 });
 
 const ROLE: Record<string, string> = { super_admin: "Super admin", admin: "Admin", supervisor: "Supervisor", operator: "Operador" };

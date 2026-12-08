@@ -5,7 +5,6 @@ import {
   Smartphone,
   Users,
   Send,
-  MessageSquare,
   Bot,
   Sparkles,
   Settings,
@@ -33,6 +32,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth, type AppRole } from "./auth-provider";
+import { ZapinMark } from "./zapin-mark";
 import { Button } from "./ui/button";
 import { useCompanyAlerts, useCompanyAlertsListener, useUnreadBadge } from "./company-alerts";
 import { useQuery } from "@tanstack/react-query";
@@ -115,13 +115,11 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-2">
-          <div className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground">
-            <MessageSquare className="h-4 w-4" />
-          </div>
+          <ZapinMark className="h-8 w-8 shrink-0" />
           {!collapsed && (
             <div className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold text-sidebar-foreground">Zapfy</span>
-              <span className="text-[10px] text-sidebar-foreground/60">WhatsApp Suite</span>
+              <span className="font-display text-lg font-bold tracking-wide text-white">Zapin</span>
+              <span className="text-xs text-sidebar-foreground/70">Atendimento para provedores</span>
             </div>
           )}
         </div>

@@ -34,7 +34,7 @@ export async function enableBrowserAlerts() {
 function systemAlert(title: string) {
   if (typeof document === "undefined" || !document.hidden) return;
   if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-    try { new Notification(title, { body: "Zapfy", tag: "zapfy-conv" }); } catch { /* ignore */ }
+    try { new Notification(title, { body: "Zapin", tag: "zapfy-conv" }); } catch { /* ignore */ }
   }
 }
 

@@ -12,7 +12,7 @@ import { getAttendantStats } from "@/lib/team-insights.functions";
 
 export const Route = createFileRoute("/_authenticated/assignments")({
   component: Page,
-  head: () => ({ meta: [{ title: "Responsáveis • Zapfy" }, { name: "description", content: "Atribua e troque o atendente responsável por cada conversa." }] }),
+  head: () => ({ meta: [{ title: "Responsáveis • Zapin" }, { name: "description", content: "Atribua e troque o atendente responsável por cada conversa." }] }),
 });
 
 const NONE = "__none";

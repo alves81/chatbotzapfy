@@ -12,7 +12,7 @@ import { enableBrowserAlerts } from "@/components/company-alerts";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
   component: Page,
-  head: () => ({ meta: [{ title: "Notificações • Zapfy" }, { name: "description", content: "Conversas novas, fechadas, encaminhadas e transferidas." }] }),
+  head: () => ({ meta: [{ title: "Notificações • Zapin" }, { name: "description", content: "Conversas novas, fechadas, encaminhadas e transferidas." }] }),
 });
 
 const LABEL: Record<string, [string, "default" | "secondary" | "outline"]> = {

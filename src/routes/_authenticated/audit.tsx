@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/audit")({
   component: AuditPage,
   head: () => ({
     meta: [
-      { title: "Auditoria • Zapfy" },
+      { title: "Auditoria • Zapin" },
       { name: "description", content: "Eventos do webhook, renomeios e mesclagens de conversas." },
     ],
   }),

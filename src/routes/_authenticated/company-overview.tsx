@@ -14,7 +14,7 @@ import { getCompanyOverview, listInsightCompanies } from "@/lib/company-insights
 
 export const Route = createFileRoute("/_authenticated/company-overview")({
   component: Page,
-  head: () => ({ meta: [{ title: "Visão por empresa • Zapfy" }, { name: "description", content: "Contatos, conversas e mensagens de cada empresa." }] }),
+  head: () => ({ meta: [{ title: "Visão por empresa • Zapin" }, { name: "description", content: "Contatos, conversas e mensagens de cada empresa." }] }),
 });
 
 const STATUS: Record<string, string> = { pending: "Pendente", open: "Aberta", closed: "Fechada" };

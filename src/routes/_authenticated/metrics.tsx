@@ -9,7 +9,7 @@ import { getConversationMetrics } from "@/lib/company-insights.functions";
 
 export const Route = createFileRoute("/_authenticated/metrics")({
   component: Page,
-  head: () => ({ meta: [{ title: "Métricas • Zapfy" }, { name: "description", content: "Abertura, fechamento e encaminhamento de conversas por empresa." }] }),
+  head: () => ({ meta: [{ title: "Métricas • Zapin" }, { name: "description", content: "Abertura, fechamento e encaminhamento de conversas por empresa." }] }),
 });
 
 const COLS = [

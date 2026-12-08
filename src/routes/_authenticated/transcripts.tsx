@@ -4,7 +4,7 @@ import { MessageHistory } from "@/components/message-history";
 
 export const Route = createFileRoute("/_authenticated/transcripts")({
   component: Page,
-  head: () => ({ meta: [{ title: "Transcrições • Zapfy" }] }),
+  head: () => ({ meta: [{ title: "Transcrições • Zapin" }] }),
 });
 
 function Page() {

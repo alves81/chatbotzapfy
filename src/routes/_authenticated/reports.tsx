@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
   head: () => ({
     meta: [
-      { title: "Relatórios — Zapfy" },
+      { title: "Relatórios — Zapin" },
       { name: "description", content: "Relatórios de campanhas, operadores e contatos." },
     ],
   }),
