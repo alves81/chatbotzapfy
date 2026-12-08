@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { friendlyError } from "@/lib/friendly-error";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -24,15 +24,33 @@ import { computeUndoTarget, type RenameHistoryEntry } from "@/lib/conversation-r
 
 type MergeSummaryRow = { name: string | null; merged: number; messages: number; error?: string };
 
-export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
+/** Sem `onOpenChange`, mostra o próprio botão; com ele, é aberto de fora (ex.: item de menu). */
+export function MergeDuplicatesButton({
+  onDone,
+  open: openProp,
+  onOpenChange,
+}: {
+  onDone?: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const scanFn = useServerFn(scanDuplicateConversations);
   const mergeFn = useServerFn(mergeDuplicateGroup);
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const controlled = onOpenChange !== undefined;
+  const open = controlled ? !!openProp : openLocal;
+  const setOpen = (o: boolean) => (controlled ? onOpenChange!(o) : setOpenLocal(o));
   const [busy, setBusy] = useState(false);
   const [total, setTotal] = useState(0);
   const [done, setDone] = useState(0);
   const [summary, setSummary] = useState<MergeSummaryRow[] | null>(null);
   const [preview, setPreview] = useState<any[] | null>(null);
+  useEffect(() => {
+    if (controlled && openProp) {
+      setSummary(null);
+      setPreview(null);
+    }
+  }, [controlled, openProp]);
 
   const simulate = async () => {
     setBusy(true);
@@ -89,18 +107,20 @@ export function MergeDuplicatesButton({ onDone }: { onDone?: () => void }) {
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="outline"
-        className="w-full"
-        onClick={() => {
-          setOpen(true);
-          setSummary(null);
-          setPreview(null);
-        }}
-      >
-        <Merge className="h-4 w-4" /> Mesclar duplicatas
-      </Button>
+      {!controlled && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            setOpen(true);
+            setSummary(null);
+            setPreview(null);
+          }}
+        >
+          <Merge className="h-4 w-4" /> Mesclar duplicatas
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>

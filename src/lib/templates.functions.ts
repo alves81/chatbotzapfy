@@ -245,3 +245,18 @@ export const listApprovedMetaTemplates = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return rows ?? [];
   });
+
+// Respostas rápidas do atendimento ("/" no campo de mensagem): modelos de texto locais.
+// Usa o cliente com RLS, sem exigir papel de gestor; se a política não liberar, volta vazio.
+export const listQuickReplies = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("templates")
+      .select("id, name, body, media_type, source")
+      .order("name", { ascending: true });
+    if (error) return [];
+    return (data ?? [])
+      .filter((t: any) => t.source !== "meta" && (!t.media_type || t.media_type === "text") && t.body)
+      .map((t: any) => ({ id: t.id as string, name: t.name as string, body: t.body as string }));
+  });

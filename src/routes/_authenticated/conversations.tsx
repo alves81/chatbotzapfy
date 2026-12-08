@@ -38,8 +38,14 @@ import {
   CheckSquare,
   Loader2,
   Pencil,
-
+  SlidersHorizontal,
+  MoreHorizontal,
+  Merge,
 } from "lucide-react";
+import { listQuickReplies } from "@/lib/templates.functions";
+import { fillQuickReply, filterQuickReplies, quickReplyQuery, type QuickReply } from "@/lib/quick-replies";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { formatListTime, formatWait, waitTone } from "@/lib/conversation-time";
 
 
 
@@ -421,6 +427,22 @@ function Page() {
     return () => { void supabase.removeChannel(ch); };
   }, []);
 
+  // Respostas rápidas: "/" no início do campo abre os modelos de texto.
+  const quickFn = useServerFn(listQuickReplies);
+  const { data: quickReplies = [] } = useQuery({ queryKey: ["quick-replies"], queryFn: () => quickFn(), staleTime: 5 * 60_000 });
+  const [qrIndex, setQrIndex] = useState(0);
+  const [qrDismissed, setQrDismissed] = useState(false);
+  const qrQuery = quickReplyQuery(draft);
+  const qrMatches = qrQuery !== null && !qrDismissed ? filterQuickReplies(quickReplies as QuickReply[], qrQuery) : [];
+  const qrOpen = qrQuery !== null && !qrDismissed;
+  useEffect(() => { setQrIndex(0); }, [qrQuery]);
+  useEffect(() => { if (qrQuery === null) setQrDismissed(false); }, [qrQuery]);
+  const pickQuickReply = (r: QuickReply) => {
+    setDraft(fillQuickReply(r.body, (conv as any)?.contacts?.name && (conv as any)?.contacts?.name !== (conv as any)?.contacts?.phone ? (conv as any).contacts.name : null));
+    requestAnimationFrame(() => composerRef.current?.focus());
+  };
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+
   const submitDraft = () => {
     const text = draft.trim();
     if (!text || !selectedId) return;
@@ -523,10 +545,15 @@ function Page() {
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao atender")),
   });
 
+  // Em Pendentes, o padrão é quem espera há mais tempo primeiro.
+  const effectiveSort: SortMode = filter === "pending" && sort === "recent" ? "oldest" : sort;
+  const activeFilterCount = (mine ? 1 : 0) + (showGroups ? 1 : 0) + (sort !== "recent" ? 1 : 0);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const sortedConvs = useMemo(() => {
     const arr = [...((convs as ConvRow[]) ?? [])];
     const ts = (v: string | null) => (v ? new Date(v).getTime() : 0);
-    switch (sort) {
+    switch (effectiveSort) {
       case "oldest":
         arr.sort((a, b) => ts(a.last_message_at) - ts(b.last_message_at));
         break;
@@ -547,7 +574,7 @@ function Page() {
         arr.sort((a, b) => ts(b.last_message_at) - ts(a.last_message_at));
     }
     return arr;
-  }, [convs, sort]);
+  }, [convs, effectiveSort]);
 
   // Bulk selection helpers (stable across refetches, filters and pagination)
   const visibleIds = useMemo(() => sortedConvs.map((c) => c.id), [sortedConvs]);
@@ -589,6 +616,40 @@ function Page() {
   }, [convSelectMode, bulkBusy]);
 
 
+
+  // Atalhos do atendimento. Ignorados enquanto um diálogo está aberto.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        if (!sortedConvs.length) return;
+        e.preventDefault();
+        const i = sortedConvs.findIndex((c) => c.id === selectedIdRef.current);
+        const next = e.key === "ArrowDown" ? Math.min(i + 1, sortedConvs.length - 1) : Math.max(i - 1, 0);
+        setSelectedId(sortedConvs[i < 0 ? 0 : next].id);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && selectedIdRef.current) {
+        const k = e.key.toLowerCase();
+        const cv = conv as any;
+        if (k === "p" && cv?.status === "pending" && !cv?.assigned_user_id) { e.preventDefault(); claimMut.mutate(); return; }
+        if (k === "c" && cv && cv.status !== "closed") { e.preventDefault(); statusMut.mutate("closed"); return; }
+        if (k === "t") { e.preventDefault(); setTransferModalOpen(true); return; }
+      }
+      if (!typing && e.key === "?") { e.preventDefault(); setShortcutsOpen(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const WAITING_MS = 15 * 60 * 1000;
   const isWaiting = (c: ConvRow) => {
@@ -852,14 +913,81 @@ function Page() {
         <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "hidden md:flex" : "flex"}`}>
 
           <div className="space-y-2 border-b p-3">
-            <Button size="sm" className="w-full" onClick={() => setNewConvOpen(true)}>
-              <Plus className="h-4 w-4" /> Nova conversa
-            </Button>
-
-            <div className="relative">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-8" placeholder="Buscar nome, telefone…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="flex items-center gap-1.5">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  ref={searchRef}
+                  className="pl-8"
+                  placeholder="Buscar nome, telefone…"
+                  aria-label="Buscar conversas (Ctrl+K)"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button size="icon" variant="outline" className="relative shrink-0" aria-label={activeFilterCount ? `Filtros (${activeFilterCount} ativos)` : "Filtros"} title="Filtros e ordenação">
+                    <SlidersHorizontal className="h-4 w-4" />
+                    {activeFilterCount > 0 && (
+                      <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64 space-y-3">
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-muted-foreground">Ordenar</p>
+                    <Select value={sort} onValueChange={(v) => setSort(v as SortMode)}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="recent">Mais recente primeiro</SelectItem>
+                        <SelectItem value="oldest">Aguardando há mais tempo</SelectItem>
+                        <SelectItem value="unread">Não lidas primeiro</SelectItem>
+                        <SelectItem value="name">Por nome (A-Z)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {filter === "pending" && sort === "recent" && (
+                      <p className="text-xs text-muted-foreground">Em Pendentes, quem espera há mais tempo vem primeiro.</p>
+                    )}
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="h-4 w-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+                    Apenas as minhas
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="h-4 w-4" checked={showGroups} onChange={(e) => setShowGroups(e.target.checked)} />
+                    Mostrar grupos
+                  </label>
+                </PopoverContent>
+              </Popover>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon" variant="outline" className="shrink-0" aria-label="Mais ações da lista">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setConvSelectMode(true)} disabled={convSelectMode}>
+                    <CheckSquare className="h-4 w-4" /> Selecionar conversas
+                  </DropdownMenuItem>
+                  {(isSuperAdmin || (profile as any)?.role === "admin") && (
+                    <DropdownMenuItem onSelect={() => setMergeOpen(true)}>
+                      <Merge className="h-4 w-4" /> Mesclar duplicatas
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button size="icon" className="shrink-0" onClick={() => setNewConvOpen(true)} aria-label="Nova conversa" title="Nova conversa">
+                <Plus className="h-4 w-4" />
+              </Button>
             </div>
+            {(isSuperAdmin || (profile as any)?.role === "admin") && (
+              <MergeDuplicatesButton open={mergeOpen} onOpenChange={setMergeOpen} onDone={refreshLists} />
+            )}
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
               <TabsList className="flex w-full">
                 <TabsTrigger value="open" className="flex-auto px-1.5 text-xs">
@@ -876,51 +1004,7 @@ function Page() {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
-                Apenas meus
-              </label>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={showGroups}
-                  onChange={(e) => setShowGroups(e.target.checked)}
-                />
-                <Users className="h-3.5 w-3.5" /> Grupos
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <ArrowDownUp className="h-3.5 w-3.5 text-muted-foreground" />
-              <Select value={sort} onValueChange={(v) => setSort(v as SortMode)}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="recent">Mais recente primeiro</SelectItem>
-                  <SelectItem value="oldest">Aguardando há mais tempo</SelectItem>
-                  <SelectItem value="unread">Não lidas primeiro</SelectItem>
-                  <SelectItem value="name">Por nome (A-Z)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {!convSelectMode ? (
-              <div className="space-y-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => setConvSelectMode(true)}
-                  aria-pressed={false}
-                >
-                  <CheckSquare className="h-4 w-4" /> Selecionar conversas
-                </Button>
-                {(isSuperAdmin || (profile as any)?.role === "admin") && (
-                  <MergeDuplicatesButton onDone={refreshLists} />
-                )}
-              </div>
-            ) : (
+            {convSelectMode && (
               <div
                 className="space-y-2 rounded-md border bg-muted/40 p-2"
                 role="toolbar"
@@ -1020,9 +1104,9 @@ function Page() {
                       convSelectMode ? toggleConv() : setSelectedId(c.id);
                     }
                   }}
-                  className={`flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
+                  className={`group flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
                     active ? "bg-accent" : ""
-                  } ${waiting ? "border-l-4 border-l-amber-500" : ""}`}
+                  } ${waiting ? "border-l-4 border-l-destructive" : ""}`}
                 >
                   {convSelectMode && (
                     <input
@@ -1054,7 +1138,7 @@ function Page() {
                             type="button"
                             aria-label={`Renomear ${c.is_group ? "grupo" : "contato"} ${name}`}
                             title="Renomear"
-                            className="rounded p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="rounded p-1 opacity-0 hover:bg-muted focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100"
                             onClick={(e) => {
                               e.stopPropagation();
                               setRenameTarget({ id: c.id, name });
@@ -1064,8 +1148,9 @@ function Page() {
                             <Pencil className="h-3 w-3" />
                           </button>
                         )}
-                        {waiting && <Clock className="h-3 w-3 text-amber-600" />}
-                        {c.last_message_at ? new Date(c.last_message_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""}
+                        <time dateTime={c.last_message_at ?? undefined} title={c.last_message_at ? new Date(c.last_message_at).toLocaleString("pt-BR") : undefined}>
+                          {formatListTime(c.last_message_at)}
+                        </time>
                       </span>
 
                     </div>
@@ -1073,8 +1158,20 @@ function Page() {
                     <div className="mt-1 flex items-center gap-1">
                       {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
                       {c.unread_count > 0 && (
-                        <Badge className="h-4 px-1.5 text-[10px]">{c.unread_count}</Badge>
+                        <Badge className="h-4 px-1.5 text-[10px]" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
                       )}
+                      {c.unread_count > 0 && c.status !== "closed" && c.last_message_at && (() => {
+                        const ms = Date.now() - new Date(c.last_message_at).getTime();
+                        const tone = waitTone(ms);
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums ${tone === "late" ? "text-destructive" : tone === "warn" ? "text-[#a14e0a] dark:text-warning" : "text-muted-foreground"}`}
+                            title="Tempo desde a última mensagem do cliente"
+                          >
+                            <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(ms)}
+                          </span>
+                        );
+                      })()}
                       {c.status !== "open" && (
                         <Badge variant="secondary" className="h-4 text-[10px]">{conversationStatusLabel(c.status)}</Badge>
                       )}
@@ -1140,102 +1237,61 @@ function Page() {
                   </p>
                 </div>
 
-                <div className="flex min-w-0 shrink-0 items-center justify-end gap-1.5 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [&>button]:shrink-0 sm:max-w-[60%] sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0 lg:max-w-[70%]">
+                <div className="flex shrink-0 items-center justify-end gap-1.5">
                   {(() => {
-                    const c = (conv as any)?.contacts;
-                    const hasName =
-                      !!c?.name && String(c.name).trim() !== "" && String(c.name).trim() !== String(c.phone);
+                    const cv = conv as any;
+                    const canClaim = cv?.status === "pending" && !cv?.assigned_user_id;
+                    const isClosed = cv?.status === "closed";
+                    const ct = cv?.contacts;
+                    const hasName = !!ct?.name && String(ct.name).trim() !== "" && String(ct.name).trim() !== String(ct.phone);
                     return (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="px-2 sm:px-3"
-                        aria-label={hasName ? "Editar contato" : "Salvar contato"}
-                        title={hasName ? "Editar contato" : "Salvar contato"}
-                        onClick={() => setContactModalOpen(true)}
-                      >
-                        {hasName ? (
-                          <>
-                            <UserCog className="h-4 w-4" /> <span className="hidden sm:inline">Editar contato</span>
-                          </>
+                      <>
+                        {canClaim ? (
+                          <Button size="sm" onClick={() => claimMut.mutate()} disabled={claimMut.isPending} title="Pegar atendimento (Alt+P)">
+                            <UserPlus className="h-4 w-4" /> Pegar atendimento
+                          </Button>
+                        ) : isClosed ? (
+                          <Button size="sm" variant="outline" onClick={() => statusMut.mutate("open")} title="Reabrir conversa">
+                            <Clock4 className="h-4 w-4" /> Reabrir
+                          </Button>
                         ) : (
-                          <>
-                            <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Salvar contato</span>
-                          </>
+                          <Button size="sm" onClick={() => statusMut.mutate("closed")} title="Fechar conversa (Alt+C)">
+                            <CheckCircle2 className="h-4 w-4" /> Fechar
+                          </Button>
                         )}
-                      </Button>
+                        <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)} title="Transferir (Alt+T)">
+                          <ArrowRightLeft className="h-4 w-4" /> <span className="hidden xl:inline">Transferir</span>
+                          <span className="sr-only xl:hidden">Transferir</span>
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="icon" variant="outline" className="h-9 w-9" aria-label="Mais ações da conversa">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem onSelect={() => setContactModalOpen(true)}>
+                              {hasName ? <UserCog className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                              {hasName ? "Editar contato" : "Salvar contato"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setScheduleOpen(true)}>
+                              <CalendarClock className="h-4 w-4" /> Agendar mensagem
+                            </DropdownMenuItem>
+                            {!selectMode && (
+                              <DropdownMenuItem onSelect={() => setSelectMode(true)}>
+                                <CheckSquare className="h-4 w-4" /> Selecionar mensagens
+                              </DropdownMenuItem>
+                            )}
+                            {canClaim && (
+                              <DropdownMenuItem onSelect={() => statusMut.mutate("closed")}>
+                                <CheckCircle2 className="h-4 w-4" /> Fechar conversa
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </>
                     );
                   })()}
-                  {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
-                    <Button
-                      size="sm"
-                      className="px-2 sm:px-3"
-                      aria-label="Pegar atendimento"
-                      title="Pegar atendimento"
-                      onClick={() => claimMut.mutate()}
-                      disabled={claimMut.isPending}
-                    >
-                      <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">Pegar atendimento</span>
-                    </Button>
-                  )}
-                  {!selectMode && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="px-2 sm:px-3"
-                      aria-label="Selecionar mensagens"
-                      title="Selecionar mensagens"
-                      onClick={() => setSelectMode(true)}
-                    >
-                      <CheckSquare className="h-4 w-4" /> <span className="hidden sm:inline">Selecionar mensagens</span>
-                    </Button>
-                  )}
-
-
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="px-2 sm:px-3"
-                    aria-label="Transferir"
-                    title="Transferir"
-                    onClick={() => setTransferModalOpen(true)}
-                  >
-                    <ArrowRightLeft className="h-4 w-4" /> <span className="hidden sm:inline">Transferir</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="px-2 sm:px-3"
-                    aria-label="Agendar"
-                    title="Agendar"
-                    onClick={() => setScheduleOpen(true)}
-                  >
-                    <CalendarClock className="h-4 w-4" /> <span className="hidden sm:inline">Agendar</span>
-                  </Button>
-
-                  {(conv as any)?.status !== "closed" ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="px-2 sm:px-3"
-                      aria-label="Fechar conversa"
-                      title="Fechar conversa"
-                      onClick={() => statusMut.mutate("closed")}
-                    >
-                      <CheckCircle2 className="h-4 w-4" /> <span className="hidden sm:inline">Fechar</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="px-2 sm:px-3"
-                      aria-label="Reabrir conversa"
-                      title="Reabrir conversa"
-                      onClick={() => statusMut.mutate("open")}
-                    >
-                      <Clock4 className="h-4 w-4" /> <span className="hidden sm:inline">Reabrir</span>
-                    </Button>
-                  )}
                 </div>
 
               </div>
@@ -1381,13 +1437,66 @@ function Page() {
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      {qrOpen && (
+                        <div
+                          id="quick-replies"
+                          role="listbox"
+                          aria-label="Respostas rápidas"
+                          className="absolute bottom-full left-0 right-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 shadow-md"
+                        >
+                          {qrMatches.length === 0 ? (
+                            <p className="px-3 py-2 text-xs text-muted-foreground">
+                              {(quickReplies as QuickReply[]).length === 0
+                                ? "Nenhuma resposta rápida. Crie modelos de texto em Modelos."
+                                : "Nenhum modelo com esse nome."}
+                            </p>
+                          ) : (
+                            qrMatches.map((r, i) => (
+                              <button
+                                key={r.id}
+                                type="button"
+                                role="option"
+                                aria-selected={i === qrIndex}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => pickQuickReply(r)}
+                                className={`block w-full rounded px-3 py-1.5 text-left ${i === qrIndex ? "bg-accent text-accent-foreground" : "hover:bg-muted"}`}
+                              >
+                                <span className="block text-sm font-medium">/{r.name}</span>
+                                <span className="block truncate text-xs text-muted-foreground">{r.body}</span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
                       <Textarea
+                        ref={composerRef}
                         rows={1}
                         className="min-h-[44px] max-h-32 w-full min-w-0 resize-none py-3 pl-11 pr-3"
-                        placeholder="Escreva uma mensagem…"
+                        placeholder="Escreva uma mensagem… ( / para respostas rápidas)"
+                        aria-label="Mensagem"
+                        aria-controls={qrOpen ? "quick-replies" : undefined}
+                        aria-expanded={qrOpen}
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => {
+                          if (qrOpen && qrMatches.length > 0) {
+                            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                              e.preventDefault();
+                              const d = e.key === "ArrowDown" ? 1 : -1;
+                              setQrIndex((i) => (i + d + qrMatches.length) % qrMatches.length);
+                              return;
+                            }
+                            if (e.key === "Enter" || e.key === "Tab") {
+                              e.preventDefault();
+                              pickQuickReply(qrMatches[qrIndex] ?? qrMatches[0]);
+                              return;
+                            }
+                          }
+                          if (qrOpen && e.key === "Escape") {
+                            e.preventDefault();
+                            setQrDismissed(true);
+                            return;
+                          }
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
                             submitDraft();
@@ -1722,6 +1831,29 @@ function Page() {
           initialText={draft}
         />
       )}
+      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Atalhos do atendimento</DialogTitle>
+          </DialogHeader>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+            {[
+              ["Ctrl + K", "Buscar conversa"],
+              ["Alt + ↓ / ↑", "Próxima / anterior conversa"],
+              ["Alt + P", "Pegar atendimento"],
+              ["Alt + C", "Fechar conversa"],
+              ["Alt + T", "Transferir"],
+              ["/", "Respostas rápidas (no campo de mensagem)"],
+              ["?", "Mostrar estes atalhos"],
+            ].map(([k, d]) => (
+              <div key={k} className="contents">
+                <dt><kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{k}</kbd></dt>
+                <dd className="text-muted-foreground">{d}</dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
     </AppShell>
 
   );
@@ -1761,13 +1893,14 @@ function MessageBubble({
         />
       )}
       {mine && quotable && (onReply || onForward) && (
-        <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           {onReply && (
             <button
               type="button"
               onClick={() => onReply(quotable)}
               className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
               title="Responder"
+              aria-label="Responder"
             >
               <Reply className="h-3.5 w-3.5" />
             </button>
@@ -1778,6 +1911,7 @@ function MessageBubble({
               onClick={() => onForward(quotable)}
               className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
               title="Encaminhar"
+              aria-label="Encaminhar"
             >
               <Forward className="h-3.5 w-3.5" />
             </button>
@@ -1828,13 +1962,14 @@ function MessageBubble({
         </div>
       </div>
       {!mine && quotable && (onReply || onForward) && (
-        <div className="flex opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           {onReply && (
             <button
               type="button"
               onClick={() => onReply(quotable)}
               className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
               title="Responder"
+              aria-label="Responder"
             >
               <Reply className="h-3.5 w-3.5" />
             </button>
@@ -1845,6 +1980,7 @@ function MessageBubble({
               onClick={() => onForward(quotable)}
               className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
               title="Encaminhar"
+              aria-label="Encaminhar"
             >
               <Forward className="h-3.5 w-3.5" />
             </button>

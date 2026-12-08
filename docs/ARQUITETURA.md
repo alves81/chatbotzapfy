@@ -106,6 +106,9 @@ docs/                      documentação
 - Menu lateral (`app-sidebar.tsx`) em grupos por tarefa: Atender, Engajar, Automatizar, Acompanhar e Configurar. Cada item mantém seus papéis; o grupo some quando o usuário não tem nenhum item.
 - Identidade visual "cores da fibra óptica": marca Zapin (`zapin-mark.tsx`), fontes Barlow/Barlow Condensed, tokens em `src/styles.css` (fundo claro #F5F6F4, ação azul #1E5BB8, menu escuro cor de capa de cabo). Tema padrão claro.
 - Filas usam o código de 12 cores de fibra (`src/lib/fibers.ts`) e aparecem sempre como `QueueChip` (tubo colorido + nome). A lista de Atendimento mostra `QueueFiberBar` com a proporção de conversas por fila quando há mais de uma fila.
+- Atendimento: topo da lista com busca, "Filtros" (ordenação, só minhas, grupos) e menu ⋯ (selecionar, mesclar). Linha mostra horário relativo (`formatListTime`) e espera do cliente com cor por prazo (`src/lib/conversation-time.ts`: até 5 min, até 15 min, atrasado). Em Pendentes, a ordem padrão é quem espera há mais tempo.
+- Cabeçalho do chat: uma ação principal (Pegar atendimento, Fechar ou Reabrir), Transferir e o resto no menu ⋯.
+- Atalhos: Ctrl+K busca, Alt+↓/↑ troca de conversa, Alt+P pega, Alt+C fecha, Alt+T transfere, "?" mostra a legenda. "/" no campo de mensagem abre as respostas rápidas (modelos de texto locais, `listQuickReplies`; `{{nome}}` vira o primeiro nome).
 - Telefones na tela: `formatPhoneDisplay` e `contactDisplayName` de `src/lib/phone.ts`. Plural: `plural()` de `src/lib/utils.ts`.
 
 ## 6. Módulos de servidor (`src/lib`)
