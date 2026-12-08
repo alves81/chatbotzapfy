@@ -93,3 +93,28 @@ export function toWaNumber(stored: string | null | undefined): string {
   if (digits.length === 10 || digits.length === 11) return `55${digits}`;
   return digits;
 }
+
+/** Telefone para exibição: "+55 (31) 90000-0001"; outros países: "+1 5614184138". */
+export function formatPhoneDisplay(stored: string | null | undefined): string {
+  const raw = String(stored ?? "").trim();
+  const digits = raw.replace(/\D/g, "");
+  // IDs de grupo do WhatsApp (18+ dígitos) não são telefone.
+  if (!digits || digits.length > 13) return raw;
+  const legacy = !raw.startsWith("+") && (digits.length === 10 || digits.length === 11);
+  const br = legacy ? `55${digits}` : digits;
+  if (br.startsWith("55") && (br.length === 12 || br.length === 13)) {
+    const ddd = br.slice(2, 4);
+    const local = br.slice(4);
+    const cut = local.length - 4;
+    return `+55 (${ddd}) ${local.slice(0, cut)}-${local.slice(cut)}`;
+  }
+  const country = detectCountry(raw.startsWith("+") ? raw : `+${digits}`);
+  return country ? `+${country.dial} ${digits.slice(country.dial.length)}` : raw;
+}
+
+/** Nome para exibir: usa o telefone formatado quando o nome está vazio ou é só o número. */
+export function contactDisplayName(name: string | null | undefined, phone: string | null | undefined): string {
+  const n = String(name ?? "").trim();
+  if (n && !/^\+?[\d\s()-]+$/.test(n)) return n;
+  return formatPhoneDisplay(n || phone);
+}
