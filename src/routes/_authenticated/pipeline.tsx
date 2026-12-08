@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Plus, Trash2, GripVertical } from "lucide-react";
+import { Plus, Trash2, GripVertical, ArrowRight } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -202,6 +203,26 @@ function Page() {
                           )}
                           <div className="mt-1 flex items-center justify-between">
                             <span className="text-[10px] font-semibold text-green-600">{fmt(d.value)}</span>
+                            <span className="flex items-center gap-2">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                                  aria-label={`Mover ${d.title} para outra etapa`}
+                                >
+                                  Mover <ArrowRight className="h-3 w-3" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel className="text-xs">Mover para…</DropdownMenuLabel>
+                                {stages.filter((o) => o.id !== s.id).map((o) => (
+                                  <DropdownMenuItem key={o.id} onSelect={() => mMove.mutate({ id: d.id, to: o.id })}>
+                                    {o.name}
+                                  </DropdownMenuItem>
+                                ))}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                             <ConfirmAction
                               title={`Remover o negócio "${d.title}"?`}
                               description="O negócio sai do funil. Não dá para desfazer."
@@ -215,6 +236,7 @@ function Page() {
                                 remover
                               </button>
                             </ConfirmAction>
+                            </span>
                           </div>
                         </div>
                       </div>
