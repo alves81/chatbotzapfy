@@ -41,35 +41,60 @@ import { listNotifications } from "@/lib/team-insights.functions";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }>; roles?: AppRole[] };
 
-const operationItems: Item[] = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
-  { title: "Atendimento", url: "/conversations", icon: Inbox },
-  { title: "Mensagens", url: "/messages", icon: MessagesSquare },
-  ...(FEATURES.transcription ? [{ title: "Transcrições", url: "/transcripts", icon: Mic }] : []),
-  { title: "Funil de Vendas", url: "/pipeline", icon: KanbanSquare },
-  { title: "Instâncias", url: "/instances", icon: Smartphone },
-  { title: "Contatos", url: "/contacts", icon: Users },
-  { title: "Modelos", url: "/templates", icon: FileText, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Agendamentos", url: "/schedules", icon: Clock, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Campanhas", url: "/campaigns", icon: Send, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Chatbots", url: "/chatbots", icon: Bot, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Automações", url: "/automations", icon: Zap, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Relatórios", url: "/reports", icon: BarChart3, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Métricas", url: "/metrics", icon: Activity, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Notificações", url: "/notifications", icon: Bell },
-  { title: "Responsáveis", url: "/assignments", icon: UserCheck, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Atendentes", url: "/attendants", icon: Headset, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "Visão por empresa", url: "/company-overview", icon: Building2, roles: ["super_admin", "admin", "supervisor"] },
-  { title: "IA", url: "/ai", icon: Sparkles, roles: ["super_admin", "admin", "supervisor"] },
-];
+const SUP: AppRole[] = ["super_admin", "admin", "supervisor"];
+const ADM: AppRole[] = ["super_admin", "admin"];
 
-const adminItems: Item[] = [
-  { title: "Filas", url: "/queues", icon: ListChecks, roles: ["super_admin", "admin"] },
-  { title: "Usuários", url: "/users", icon: UserCog, roles: ["super_admin", "admin"] },
-  { title: "Auditoria", url: "/audit", icon: ShieldCheck, roles: ["super_admin", "admin"] },
-  { title: "Configurações", url: "/settings", icon: Settings, roles: ["super_admin", "admin"] },
+// Grupos por tarefa; cada item mantém os papéis que já tinha.
+const groups: { label?: string; items: Item[] }[] = [
+  { items: [{ title: "Dashboard", url: "/dashboard", icon: LayoutDashboard }] },
+  {
+    label: "Atender",
+    items: [
+      { title: "Atendimento", url: "/conversations", icon: Inbox },
+      { title: "Contatos", url: "/contacts", icon: Users },
+      { title: "Funil de Vendas", url: "/pipeline", icon: KanbanSquare },
+      { title: "Agendamentos", url: "/schedules", icon: Clock, roles: SUP },
+      { title: "Mensagens", url: "/messages", icon: MessagesSquare },
+      ...(FEATURES.transcription ? [{ title: "Transcrições", url: "/transcripts", icon: Mic }] : []),
+      { title: "Notificações", url: "/notifications", icon: Bell },
+    ],
+  },
+  {
+    label: "Engajar",
+    items: [
+      { title: "Campanhas", url: "/campaigns", icon: Send, roles: SUP },
+      { title: "Modelos", url: "/templates", icon: FileText, roles: SUP },
+    ],
+  },
+  {
+    label: "Automatizar",
+    items: [
+      { title: "Chatbots", url: "/chatbots", icon: Bot, roles: SUP },
+      { title: "Automações", url: "/automations", icon: Zap, roles: SUP },
+      { title: "IA", url: "/ai", icon: Sparkles, roles: SUP },
+    ],
+  },
+  {
+    label: "Acompanhar",
+    items: [
+      { title: "Métricas", url: "/metrics", icon: Activity, roles: SUP },
+      { title: "Relatórios", url: "/reports", icon: BarChart3, roles: SUP },
+      { title: "Responsáveis", url: "/assignments", icon: UserCheck, roles: SUP },
+      { title: "Atendentes", url: "/attendants", icon: Headset, roles: SUP },
+      { title: "Visão por empresa", url: "/company-overview", icon: Building2, roles: SUP },
+    ],
+  },
+  {
+    label: "Configurar",
+    items: [
+      { title: "Instâncias", url: "/instances", icon: Smartphone },
+      { title: "Filas", url: "/queues", icon: ListChecks, roles: ADM },
+      { title: "Usuários", url: "/users", icon: UserCog, roles: ADM },
+      { title: "Auditoria", url: "/audit", icon: ShieldCheck, roles: ADM },
+      { title: "Configurações", url: "/settings", icon: Settings, roles: ADM },
+    ],
+  },
 ];
-
 
 export function AppSidebar() {
   const { state } = useSidebar();
@@ -103,49 +128,35 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Operação</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {operationItems.filter(allowed).map((item) => (
-                <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
-                    <Link to={item.url} className="flex items-center gap-2">
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                      {item.url === "/notifications" && notifUnread > 0 && (
-                        <span aria-label={`${notifUnread} não lidas`} className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-semibold text-destructive-foreground">{notifUnread > 99 ? "99+" : notifUnread}</span>
-                      )}
-                      {item.url === "/company-overview" && unread > 0 && (
-                        <span aria-label={`${unread} novas notificações`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>
-                      )}
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {hasAnyRole(["super_admin", "admin"]) && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Administração</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {adminItems.filter(allowed).map((item) => (
-                  <SidebarMenuItem key={item.url}>
-                    <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
-                      <Link to={item.url} className="flex items-center gap-2">
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
+        {groups.map((g, gi) => {
+          const items = g.items.filter(allowed);
+          if (!items.length) return null;
+          return (
+            <SidebarGroup key={g.label ?? gi} className={g.label ? undefined : "pb-0"}>
+              {g.label && <SidebarGroupLabel>{g.label}</SidebarGroupLabel>}
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {items.map((item) => (
+                    <SidebarMenuItem key={item.url}>
+                      <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
+                        <Link to={item.url} className="flex items-center gap-2">
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                          {item.url === "/notifications" && notifUnread > 0 && (
+                            <span aria-label={`${notifUnread} não lidas`} className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-semibold text-destructive-foreground">{notifUnread > 99 ? "99+" : notifUnread}</span>
+                          )}
+                          {item.url === "/company-overview" && unread > 0 && (
+                            <span aria-label={`${unread} novas notificações`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>
+                          )}
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter>
@@ -162,7 +173,7 @@ export function AppSidebar() {
             </div>
           )}
           {!collapsed && (
-            <Button variant="ghost" size="icon" onClick={() => void signOut()} className="h-7 w-7 text-sidebar-foreground/70 hover:text-sidebar-foreground">
+            <Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="Sair" title="Sair" className="h-7 w-7 text-sidebar-foreground/70 hover:text-sidebar-foreground">
               <LogOut className="h-4 w-4" />
             </Button>
           )}
