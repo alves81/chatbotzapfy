@@ -49,7 +49,7 @@ function Page() {
                 <button key={u.id} type="button" aria-pressed={who === u.id} onClick={() => setWho(u.id)}
                   className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm ${who === u.id ? "bg-accent font-medium" : "hover:bg-muted"}`}>
                   <span className="min-w-0 flex-1 truncate">{u.name}</span>
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">{u.n}</Badge>
+                  <Badge variant="secondary" className="shrink-0 text-xs">{u.n}</Badge>
                 </button>
               ))}
               <p className="px-3 pt-2 text-xs text-muted-foreground">Para criar atendentes com login e senha, use <Link to="/users" className="text-primary hover:underline">Usuários</Link>.</p>
@@ -75,7 +75,7 @@ function Page() {
                   <div className="min-w-0 sm:flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{c.contacts?.name ?? c.contacts?.phone ?? "Conversa"}</span>
-                      <Badge variant="outline" className="shrink-0 text-[10px]">{STATUS[c.status] ?? c.status}</Badge>
+                      <Badge variant="outline" className="shrink-0 text-xs">{STATUS[c.status] ?? c.status}</Badge>
                     </div>
                     <p className="truncate text-xs text-muted-foreground">{c.instances?.name ? `${c.instances.name} · ` : ""}{c.last_message ?? "—"}</p>
                   </div>

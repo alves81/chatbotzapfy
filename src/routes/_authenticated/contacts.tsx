@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -290,7 +291,7 @@ function ContactsList({ canManage }: { canManage: boolean }) {
                             key={t.id}
                             variant="outline"
                             style={{ borderColor: t.color, color: t.color }}
-                            className="text-[10px]"
+                            className="text-xs"
                           >
                             {t.name}
                           </Badge>
@@ -301,6 +302,8 @@ function ContactsList({ canManage }: { canManage: boolean }) {
                       <Button
                         size="icon"
                         variant="ghost"
+                        aria-label={`Editar ${contactDisplayName(c.name, c.phone)}`}
+                        title="Editar"
                         onClick={() => {
                           setEditId(c.id);
                           setEditorOpen(true);
@@ -312,7 +315,9 @@ function ContactsList({ canManage }: { canManage: boolean }) {
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="text-destructive hover:text-destructive"
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label={`Excluir ${contactDisplayName(c.name, c.phone)}`}
+                          title="Excluir"
                           onClick={() => setDelId(c.id)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -934,14 +939,21 @@ function CustomFieldsManager() {
                     {f.field_type === "select" && f.options ? ` · ${f.options.join(", ")}` : ""}
                   </p>
                 </div>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => del.mutate(f.id)}
+                <ConfirmAction
+                  title={`Excluir o campo "${f.name}"?`}
+                  description="Os valores preenchidos nesse campo nos contatos deixam de aparecer. Não dá para desfazer."
+                  onConfirm={() => del.mutate(f.id)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={`Excluir campo ${f.name}`}
+                    title="Excluir"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </ConfirmAction>
               </div>
             ))}
           </div>

@@ -120,7 +120,7 @@ export function ConversationAuditCard() {
             {rows.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString("pt-BR")}</TableCell>
-                <TableCell><Badge variant={r.action === "merge_conversations" ? "default" : "secondary"} className="text-[10px]">{ACTION_LABEL[r.action] ?? r.action}</Badge></TableCell>
+                <TableCell><Badge variant={r.action === "merge_conversations" ? "default" : "secondary"} className="text-xs">{ACTION_LABEL[r.action] ?? r.action}</Badge></TableCell>
                 {isSuper && <TableCell className="text-xs">{r.company_name ?? "—"}</TableCell>}
                 <TableCell className="text-xs">{r.instance_name ?? "—"}</TableCell>
                 <TableCell className="text-xs">

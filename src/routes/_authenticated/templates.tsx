@@ -69,13 +69,13 @@ type MetaTpl = Tpl & {
   meta_variables: TemplateVariable[] | null;
 };
 
-const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
-  APPROVED: { label: "Aprovado", cls: "bg-success/15 text-success border-success/30" },
-  PENDING: { label: "Em análise", cls: "bg-warning/15 text-warning border-warning/30" },
-  REJECTED: { label: "Rejeitado", cls: "bg-destructive/15 text-destructive border-destructive/30" },
-  PAUSED: { label: "Pausado", cls: "bg-warning/15 text-warning border-warning/30" },
-  DISABLED: { label: "Desativado", cls: "bg-muted text-muted-foreground" },
-  DELETED: { label: "Removido na Meta", cls: "bg-muted text-muted-foreground" },
+const STATUS_LABEL: Record<string, { label: string; cls: string; help: string }> = {
+  APPROVED: { label: "Aprovado", cls: "bg-success/15 text-success border-success/30", help: "Liberado pela Meta. Pode ser usado em campanhas e fora da janela de 24h." },
+  PENDING: { label: "Em análise", cls: "bg-warning/15 text-warning border-warning/30", help: "A Meta está revisando. Costuma levar de alguns minutos a 24h. Clique em Sincronizar para atualizar." },
+  REJECTED: { label: "Rejeitado", cls: "bg-destructive/15 text-destructive border-destructive/30", help: "A Meta recusou o texto. Ajuste o conteúdo (sem promessas enganosas ou dados sensíveis) e envie de novo." },
+  PAUSED: { label: "Pausado", cls: "bg-warning/15 text-warning border-warning/30", help: "Pausado pela Meta por baixa qualidade (muitos bloqueios ou denúncias). Volta sozinho ou após ajuste." },
+  DISABLED: { label: "Desativado", cls: "bg-muted text-muted-foreground", help: "Desativado pela Meta. Crie um novo modelo." },
+  DELETED: { label: "Removido na Meta", cls: "bg-muted text-muted-foreground", help: "Excluído na conta da Meta. Não pode mais ser enviado." },
 };
 
 function MetaTemplateDialog({ tpl, onClose }: { tpl: MetaTpl | null; onClose: () => void }) {
@@ -287,7 +287,7 @@ function Page() {
                           </Badge>
                         )}
                         {t.source === "meta" && (
-                          <Badge variant="outline" className={STATUS_LABEL[t.meta_status]?.cls ?? ""}>
+                          <Badge variant="outline" className={STATUS_LABEL[t.meta_status]?.cls ?? ""} title={STATUS_LABEL[t.meta_status]?.help}>
                             {STATUS_LABEL[t.meta_status]?.label ?? t.meta_status ?? "?"}
                           </Badge>
                         )}
@@ -298,6 +298,8 @@ function Page() {
                       <Button
                         size="icon"
                         variant="ghost"
+                        aria-label={`Editar modelo ${t.name}`}
+                        title="Editar"
                         onClick={() => {
                           if (t.source === "meta") return setMetaEditing(t);
                           setEditing(t);
@@ -306,7 +308,7 @@ function Page() {
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button size="icon" variant="ghost" onClick={() => setConfirmDel(t.id)}>
+                      <Button size="icon" variant="ghost" onClick={() => setConfirmDel(t.id)} aria-label={`Excluir modelo ${t.name}`} title="Excluir">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

@@ -147,8 +147,14 @@ function Page() {
         <div className="grid gap-3">
           {schedules.length === 0 && (
             <Card>
-              <CardContent className="p-10 text-center text-sm text-muted-foreground">
-                Nenhum agendamento. Os envios saem no horário marcado (o sistema confere a cada minuto).
+              <CardContent className="space-y-3 p-10 text-center">
+                <p className="font-medium">Nenhum agendamento</p>
+                <p className="mx-auto max-w-md text-sm text-muted-foreground">
+                  Agende lembretes de vencimento, avisos de manutenção na rede ou retornos combinados com o cliente. A mensagem sai sozinha no horário marcado.
+                </p>
+                <Button size="sm" onClick={() => setOpen(true)}>
+                  <Plus className="h-4 w-4" /> Novo agendamento
+                </Button>
               </CardContent>
             </Card>
           )}

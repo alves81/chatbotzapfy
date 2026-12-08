@@ -140,7 +140,7 @@ function Dashboard() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
                       {c.contacts?.name ?? c.contacts?.phone ?? "—"}
-                      {c.is_group && <Badge variant="secondary" className="ml-2 text-[10px]">Grupo</Badge>}
+                      {c.is_group && <Badge variant="secondary" className="ml-2 text-xs">Grupo</Badge>}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {c.instances?.name ?? "—"} · {c.last_message ?? "sem mensagens"}
@@ -148,12 +148,12 @@ function Dashboard() {
                   </div>
                   <Badge
                     variant={c.status === "pending" ? "default" : c.status === "closed" ? "outline" : "secondary"}
-                    className="text-[10px]"
+                    className="text-xs"
                   >
                     {c.status === "pending" ? "Pendente" : c.status === "closed" ? "Fechada" : "Aberta"}
                   </Badge>
                   {c.unread_count > 0 && (
-                    <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+                    <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
                       {c.unread_count}
                     </span>
                   )}

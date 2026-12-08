@@ -57,7 +57,7 @@ function Page() {
             return (
               <div key={r.id} className={`flex flex-wrap items-center gap-2 px-4 py-3 text-sm ${r.read ? "opacity-60" : ""}`}>
                 {!r.read && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="não lida" />}
-                <Badge variant={variant} className="shrink-0 text-[10px]">{label}</Badge>
+                <Badge variant={variant} className="shrink-0 text-xs">{label}</Badge>
                 <span className="min-w-0 flex-1 truncate font-medium">{r.conversation ?? "Conversa"}{r.messages ? ` · ${r.messages} msg` : ""}{r.user ? <span className="font-normal text-muted-foreground"> · por {r.user}</span> : null}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString("pt-BR")}</span>
                 {r.conversation_id && <Link to="/conversations" search={{ c: r.conversation_id }} onClick={() => !r.read && mark.mutate([r.id])} className="shrink-0 text-xs text-primary hover:underline">Abrir</Link>}

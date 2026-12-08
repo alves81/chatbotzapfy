@@ -186,21 +186,21 @@ function AuditPage() {
                     </TableCell>
                     <TableCell className="text-xs">
                       <span className="font-medium">{e.event_type}</span>
-                      {e.from_me === true && <Badge variant="secondary" className="ml-2 text-[10px]">saída</Badge>}
-                      {e.from_me === false && <Badge variant="outline" className="ml-2 text-[10px]">entrada</Badge>}
+                      {e.from_me === true && <Badge variant="secondary" className="ml-2 text-xs">saída</Badge>}
+                      {e.from_me === false && <Badge variant="outline" className="ml-2 text-xs">entrada</Badge>}
                     </TableCell>
                     <TableCell className="text-xs">{e.instance_name ?? "—"}</TableCell>
                     <TableCell className="text-xs">
                       <div className="flex items-center gap-2">
                         <span className="font-mono">{e.remote_jid ?? "—"}</span>
-                        {e.is_group && <Badge className="text-[10px]">grupo</Badge>}
+                        {e.is_group && <Badge className="text-xs">grupo</Badge>}
                       </div>
                     </TableCell>
                     <TableCell className="text-xs">
                       {e.is_group ? (
                         <div className="flex flex-col">
                           <span>{e.participant_name ?? "—"}</span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
+                          <span className="font-mono text-xs text-muted-foreground">
                             {e.participant_jid ?? ""}
                           </span>
                         </div>

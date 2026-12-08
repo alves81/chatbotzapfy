@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
 import { recipientStatusLabel } from "@/lib/labels";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -216,17 +217,28 @@ function Page() {
                   </div>
                   <CampaignProgress campaign={selected} />
                   <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!["draft", "scheduled", "running", "paused"].includes(selected.status)}
-                      onClick={() => cancelMutation.mutate({ data: { id: selected.id } })}
+                    {["draft", "scheduled", "running", "paused"].includes(selected.status) && (
+                      <ConfirmAction
+                        title={`Cancelar a campanha "${selected.name}"?`}
+                        description="Os envios que ainda não saíram não serão feitos. As mensagens já enviadas continuam com os clientes."
+                        confirmLabel="Cancelar campanha"
+                        onConfirm={() => cancelMutation.mutate({ data: { id: selected.id } })}
+                      >
+                        <Button variant="outline" size="sm">
+                          <XCircle className="mr-2 h-4 w-4" /> Cancelar campanha
+                        </Button>
+                      </ConfirmAction>
+                    )}
+                    <ConfirmAction
+                      title={`Remover a campanha "${selected.name}"?`}
+                      description="A campanha e o histórico de envios dela saem dos relatórios. Não dá para desfazer."
+                      confirmLabel="Remover"
+                      onConfirm={() => deleteMutation.mutate({ data: { id: selected.id } })}
                     >
-                      <XCircle className="mr-2 h-4 w-4" /> Cancelar
-                    </Button>
-                    <Button variant="destructive" size="sm" onClick={() => deleteMutation.mutate({ data: { id: selected.id } })}>
-                      <Trash2 className="mr-2 h-4 w-4" /> Remover
-                    </Button>
+                      <Button variant="outline" size="sm" className="text-muted-foreground hover:text-destructive">
+                        <Trash2 className="mr-2 h-4 w-4" /> Remover
+                      </Button>
+                    </ConfirmAction>
                   </div>
                   <Separator />
                   <div className="space-y-2">

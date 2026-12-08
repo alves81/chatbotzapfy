@@ -349,7 +349,7 @@ function OperatorsTab() {
                 <TableRow key={r.user_id}>
                   <TableCell>
                     <div className="text-sm font-medium">{r.name}</div>
-                    <div className="text-[10px] text-muted-foreground">{r.email}</div>
+                    <div className="text-xs text-muted-foreground">{r.email}</div>
                   </TableCell>
                   <TableCell><Badge variant="outline">{r.role}</Badge></TableCell>
                   <TableCell className="text-right">{r.conversations}</TableCell>

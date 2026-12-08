@@ -49,7 +49,7 @@ function Page() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b last:border-0">
-                    <td className="px-3 py-2"><div className="font-medium">{r.name}</div><div className="flex gap-1 text-xs text-muted-foreground">{ROLE[r.role] ?? r.role}{!r.active && <Badge variant="outline" className="text-[10px]">inativo</Badge>}</div></td>
+                    <td className="px-3 py-2"><div className="font-medium">{r.name}</div><div className="flex gap-1 text-xs text-muted-foreground">{ROLE[r.role] ?? r.role}{!r.active && <Badge variant="outline" className="text-xs">inativo</Badge>}</div></td>
                     <td className="px-3 py-2">{r.hours.toLocaleString("pt-BR")} h</td>
                     <td className="px-3 py-2">{r.activeDays}</td>
                     <td className="px-3 py-2">{r.assumed}</td>

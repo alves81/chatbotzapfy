@@ -38,6 +38,7 @@ import { useCompanyAlerts, useCompanyAlertsListener, useUnreadBadge } from "./co
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listNotifications } from "@/lib/team-insights.functions";
+import { conversationStatusCounts } from "@/lib/inbox.functions";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }>; roles?: AppRole[] };
 
@@ -107,6 +108,14 @@ export function AppSidebar() {
   useCompanyAlertsListener(hasAnyRole(["super_admin", "admin", "supervisor"]));
   const { unread } = useCompanyAlerts();
   const notifFn = useServerFn(listNotifications);
+  // Conversas pendentes no item Atendimento: o que pede ação aparece no menu.
+  const countsFn = useServerFn(conversationStatusCounts);
+  const { data: inboxCounts } = useQuery({
+    queryKey: ["inbox-counts", "sidebar"],
+    queryFn: () => countsFn({ data: {} }),
+    refetchInterval: 60000,
+  });
+  const pendingCount = (inboxCounts as any)?.pending ?? 0;
   const { data: notif } = useQuery({ queryKey: ["notifications", "badge"], queryFn: () => notifFn({ data: { only_unread: true, limit: 200 } }), refetchInterval: 60000 });
   const notifUnread = notif?.unread ?? 0;
   useUnreadBadge(notifUnread);
@@ -140,11 +149,14 @@ export function AppSidebar() {
                         <Link to={item.url} className="flex items-center gap-2">
                           <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
+                          {item.url === "/conversations" && pendingCount > 0 && (
+                            <span aria-label={`${pendingCount} conversas pendentes`} title="Conversas pendentes" className="ml-auto rounded-full bg-warning px-1.5 text-xs font-semibold text-warning-foreground tabular-nums">{pendingCount > 99 ? "99+" : pendingCount}</span>
+                          )}
                           {item.url === "/notifications" && notifUnread > 0 && (
-                            <span aria-label={`${notifUnread} não lidas`} className="ml-auto rounded-full bg-destructive px-1.5 text-[10px] font-semibold text-destructive-foreground">{notifUnread > 99 ? "99+" : notifUnread}</span>
+                            <span aria-label={`${notifUnread} não lidas`} className="ml-auto rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">{notifUnread > 99 ? "99+" : notifUnread}</span>
                           )}
                           {item.url === "/company-overview" && unread > 0 && (
-                            <span aria-label={`${unread} novas notificações`} className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>
+                            <span aria-label={`${unread} novas notificações`} className="ml-auto rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">{unread}</span>
                           )}
                         </Link>
                       </SidebarMenuButton>
@@ -165,7 +177,7 @@ export function AppSidebar() {
           {!collapsed && (
             <div className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="truncate text-xs font-medium text-sidebar-foreground">{profile?.name}</span>
-              <span className="flex items-center gap-1 truncate text-[10px] text-sidebar-foreground/60">
+              <span className="flex items-center gap-1 truncate text-xs text-sidebar-foreground/60">
                 <ShieldCheck className="h-3 w-3" /> {profile?.role}
               </span>
             </div>

@@ -58,7 +58,7 @@ function Page() {
             {mine.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma conversa nova ou fechada desde que você abriu o app.</p>}
             {mine.slice(0, 8).map((a) => (
               <div key={a.id} className="flex items-center gap-2 text-sm">
-                <Badge variant={a.kind === "new" ? "default" : "secondary"} className="text-[10px]">{a.kind === "new" ? "Nova conversa" : "Fechada"}</Badge>
+                <Badge variant={a.kind === "new" ? "default" : "secondary"} className="text-xs">{a.kind === "new" ? "Nova conversa" : "Fechada"}</Badge>
                 <span className="text-xs text-muted-foreground">{new Date(a.at).toLocaleTimeString("pt-BR")}</span>
                 {cid === list?.own && <Link to="/conversations" search={{ c: a.conversation_id }} className="ml-auto text-xs text-primary hover:underline">Abrir</Link>}
               </div>
@@ -86,7 +86,7 @@ function Page() {
                   <div key={c.id} className="rounded-md border p-2 text-sm">
                     <div className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                      <Badge variant="outline" className="shrink-0 text-[10px]">{STATUS[c.status] ?? c.status}</Badge>
+                      <Badge variant="outline" className="shrink-0 text-xs">{STATUS[c.status] ?? c.status}</Badge>
                       {cid === list?.own && (
                         <Link to="/conversations" search={{ c: c.id }} title="Abrir no Atendimento" aria-label="Abrir no Atendimento" className="shrink-0 text-muted-foreground hover:text-foreground">
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -105,7 +105,7 @@ function Page() {
                 {data.messages.map((m) => (
                   <div key={m.id} className="rounded-md border p-2 text-sm">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant={m.from_me ? "secondary" : "outline"} className="text-[10px]">{m.from_me ? "respondida" : "recebida"}</Badge>
+                      <Badge variant={m.from_me ? "secondary" : "outline"} className="text-xs">{m.from_me ? "respondida" : "recebida"}</Badge>
                       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{m.name}</span>
                       <span className="shrink-0">{new Date(m.timestamp).toLocaleString("pt-BR")}</span>
                     </div>

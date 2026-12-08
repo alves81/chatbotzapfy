@@ -181,7 +181,7 @@ function Page() {
                           <Button size="icon" variant="ghost" onClick={() => setLinking(u)} title="Instâncias"><Smartphone className="h-4 w-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => setResetting(u)} title="Redefinir senha"><KeyRound className="h-4 w-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => setDeleting(u)} disabled={u.id === profile?.id} title="Remover">
-                            <Trash2 className="h-4 w-4 text-destructive" />
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </TableCell>
                       </TableRow>

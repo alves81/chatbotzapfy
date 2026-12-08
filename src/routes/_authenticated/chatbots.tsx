@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useTheme } from "@/components/theme-provider";
 import { ErrorState } from "@/components/error-state";
 import { friendlyError } from "@/lib/friendly-error";
 import { flowStatusLabel, triggerTypeLabel } from "@/lib/labels";
@@ -312,6 +313,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
   const updateFn = useServerFn(updateFlow);
   const queuesFn = useServerFn(listQueuesLite);
 
+  const { theme } = useTheme();
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["flow", flowId], queryFn: () => getFlowFn({ data: { id: flowId } }) });
   const { data: queues = [] } = useQuery({ queryKey: ["queues-lite"], queryFn: () => queuesFn() });
 
@@ -516,10 +518,12 @@ function FlowEditor({ flowId }: { flowId: string }) {
               nodeTypes={nodeTypes}
               onPaneClick={() => setSelected(null)}
               fitView
+              fitViewOptions={{ padding: 0.25 }}
+              colorMode={theme === "dark" ? "dark" : "light"}
             >
               <Background />
               <Controls />
-              <MiniMap zoomable pannable />
+              <MiniMap zoomable pannable nodeColor="var(--color-primary)" maskColor={theme === "dark" ? "rgb(21 24 26 / 0.7)" : "rgb(245 246 244 / 0.7)"} />
             </ReactFlow>
           </ReactFlowProvider>
         </div>

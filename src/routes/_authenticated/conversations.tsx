@@ -907,10 +907,21 @@ function Page() {
   return (
     <AppShell title="Atendimento">
       <CollapseSidebarOnChat active={!!selectedId} />
-      <div className="grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)_280px]">
+      <div className={`grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px]" : ""}`}>
 
         {/* LEFT — list */}
-        <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "hidden md:flex" : "flex"}`}>
+        {/* Celular: nova conversa no alcance do polegar */}
+        {!selectedId && (
+          <Button
+            size="icon"
+            className="fixed bottom-5 right-5 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
+            onClick={() => setNewConvOpen(true)}
+            aria-label="Nova conversa"
+          >
+            <Plus className="h-6 w-6" />
+          </Button>
+        )}
+        <div className={`-mx-4 min-h-0 min-w-0 flex-col border-y bg-card md:mx-0 md:rounded-md md:border ${selectedId ? "hidden md:flex" : "flex"}`}>
 
           <div className="space-y-2 border-b p-3">
             <div className="flex items-center gap-1.5">
@@ -930,7 +941,7 @@ function Page() {
                   <Button size="icon" variant="outline" className="relative shrink-0" aria-label={activeFilterCount ? `Filtros (${activeFilterCount} ativos)` : "Filtros"} title="Filtros e ordenação">
                     <SlidersHorizontal className="h-4 w-4" />
                     {activeFilterCount > 0 && (
-                      <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                      <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums">
                         {activeFilterCount}
                       </span>
                     )}
@@ -981,7 +992,7 @@ function Page() {
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button size="icon" className="shrink-0" onClick={() => setNewConvOpen(true)} aria-label="Nova conversa" title="Nova conversa">
+              <Button size="icon" className="hidden shrink-0 md:inline-flex" onClick={() => setNewConvOpen(true)} aria-label="Nova conversa" title="Nova conversa">
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
@@ -1074,7 +1085,20 @@ function Page() {
             aria-label={convSelectMode ? "Conversas (modo de seleção)" : undefined}
           >
             {sortedConvs.length === 0 && (
-              <p className="p-6 text-center text-sm text-muted-foreground">Nenhuma conversa.</p>
+              <div className="space-y-1 p-6 text-center text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">
+                  {q.trim()
+                    ? "Nenhuma conversa encontrada"
+                    : { open: "Nenhuma conversa aberta", pending: "Nenhuma conversa pendente", closed: "Nenhuma conversa fechada", all: "Nenhuma conversa" }[filter]}
+                </p>
+                <p>
+                  {q.trim()
+                    ? "Confira o nome ou o número digitado."
+                    : filter === "pending"
+                      ? "Ninguém esperando atendimento agora."
+                      : "Use o botão + para iniciar uma conversa."}
+                </p>
+              </div>
             )}
             {sortedConvs.map((c) => {
               const active = c.id === selectedId;
@@ -1132,7 +1156,7 @@ function Page() {
                         {c.is_group && <Users className="h-3 w-3 shrink-0 text-muted-foreground" />}
                         <span className="truncate text-sm font-medium">{name}</span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                         {!convSelectMode && (
                           <button
                             type="button"
@@ -1158,7 +1182,7 @@ function Page() {
                     <div className="mt-1 flex items-center gap-1">
                       {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
                       {c.unread_count > 0 && (
-                        <Badge className="h-4 px-1.5 text-[10px]" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
+                        <Badge className="h-5 px-1.5 text-xs" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
                       )}
                       {c.unread_count > 0 && c.status !== "closed" && c.last_message_at && (() => {
                         const ms = Date.now() - new Date(c.last_message_at).getTime();
@@ -1173,7 +1197,7 @@ function Page() {
                         );
                       })()}
                       {c.status !== "open" && (
-                        <Badge variant="secondary" className="h-4 text-[10px]">{conversationStatusLabel(c.status)}</Badge>
+                        <Badge variant="secondary" className="h-5 text-xs">{conversationStatusLabel(c.status)}</Badge>
                       )}
                     </div>
                   </div>
@@ -1190,8 +1214,12 @@ function Page() {
           {!selectedId ? (
             <div className="grid flex-1 place-items-center text-center text-sm text-muted-foreground">
               <div>
-                <MessageSquare className="mx-auto mb-2 h-8 w-8 opacity-50" />
-                Selecione uma conversa
+                <MessageSquare className="mx-auto mb-2 h-8 w-8 opacity-50" aria-hidden="true" />
+                <p className="font-medium text-foreground">Selecione uma conversa na lista</p>
+                <p className="mt-1 text-xs">
+                  <kbd className="rounded border bg-muted px-1 font-mono">Alt</kbd> + <kbd className="rounded border bg-muted px-1 font-mono">↓</kbd> abre a próxima ·{" "}
+                  <kbd className="rounded border bg-muted px-1 font-mono">?</kbd> mostra os atalhos
+                </p>
               </div>
             </div>
           ) : (
@@ -1210,7 +1238,7 @@ function Page() {
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 
                     {(conv as any)?.is_group && (
-                      <Badge variant="secondary" className="h-4 shrink-0 gap-1 text-[10px]">
+                      <Badge variant="secondary" className="h-4 shrink-0 gap-1 text-xs">
                         <Users className="h-3 w-3" /> Grupo
                       </Badge>
                     )}
@@ -1227,7 +1255,7 @@ function Page() {
                     <span className="shrink-0">·</span>
                     <Badge
                       variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
-                      className="h-4 shrink-0 gap-1 text-[10px]"
+                      className="h-4 shrink-0 gap-1 text-xs"
                       title={(conv as any)?.instances?.status === "connected" ? "Instância conectada" : "Instância desconectada — novas mensagens podem não chegar aqui"}
                     >
                       <Smartphone className="h-3 w-3" />
@@ -1607,13 +1635,11 @@ function Page() {
         </div>
 
         {/* RIGHT — context */}
-        <div className="hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3 lg:flex">
-          {!selectedId ? (
-            <p className="text-center text-xs text-muted-foreground">—</p>
-          ) : (
+        <div className={`hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3 ${selectedId ? "lg:flex" : ""}`}>
+          {!selectedId ? null : (
             <>
               <div>
-                <p className="text-[10px] font-medium uppercase text-muted-foreground">Contato</p>
+                <p className="text-xs font-medium uppercase text-muted-foreground">Contato</p>
                 <p className="text-sm font-semibold">{contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "—"}</p>
                 <p className="text-xs tabular-nums text-muted-foreground">{formatPhoneDisplay((conv as any)?.contacts?.phone)}</p>
                 {(conv as any)?.contacts?.email && (
@@ -1621,7 +1647,7 @@ function Page() {
                 )}
               </div>
               <div>
-                <p className="mb-1 text-[10px] font-medium uppercase text-muted-foreground">Responsável</p>
+                <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Responsável</p>
                 <Select
                   value={(conv as any)?.assigned_user_id ?? "__none"}
                   onValueChange={(v) => assignMut.mutate({ user_id: v === "__none" ? null : v })}
@@ -1638,7 +1664,7 @@ function Page() {
                 </Select>
               </div>
               <div>
-                <p className="mb-1 text-[10px] font-medium uppercase text-muted-foreground">Fila</p>
+                <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Fila</p>
                 <Select
                   value={(conv as any)?.queue_id ?? "__none"}
                   onValueChange={(v) => assignMut.mutate({ queue_id: v === "__none" ? null : v })}
@@ -1656,14 +1682,14 @@ function Page() {
               </div>
 
               <div className="border-t pt-3">
-                <p className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                <p className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-muted-foreground">
                   <StickyNote className="h-3 w-3" /> Notas internas
                 </p>
                 <div className="mb-2 space-y-2">
                   {notes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma nota.</p>}
                   {notes.map((n: any) => (
                     <div key={n.id} className="rounded border bg-amber-50/40 p-2 text-xs dark:bg-amber-900/10">
-                      <div className="mb-0.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                      <div className="mb-0.5 flex items-center justify-between text-xs text-muted-foreground">
                         <span>{n.users?.name ?? "?"}</span>
                         <span>{new Date(n.created_at).toLocaleString("pt-BR")}</span>
                       </div>
@@ -1956,7 +1982,7 @@ function MessageBubble({
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}
-        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-zinc-600 dark:text-white/80" : "text-zinc-500 dark:text-zinc-400"}`}>
+        <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-zinc-600 dark:text-white/80" : "text-zinc-500 dark:text-zinc-400"}`}>
           {time}
           {mine && m.status && <span>· {messageStatusLabel(m.status)}</span>}
         </div>

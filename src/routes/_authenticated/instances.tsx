@@ -376,7 +376,7 @@ function InstancesPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <CardTitle className="truncate text-base">{inst.name}</CardTitle>
-                      <CardDescription className="truncate font-mono text-[10px]">
+                      <CardDescription className="truncate font-mono text-xs">
                         {inst.instance_name}
                       </CardDescription>
                     </div>
@@ -396,7 +396,7 @@ function InstancesPage() {
                     )}
                   </div>
                   {inst.webhook_last_event_at && (
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Último evento: {new Date(inst.webhook_last_event_at).toLocaleString("pt-BR")}
                     </p>
                   )}

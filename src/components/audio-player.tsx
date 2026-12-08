@@ -102,12 +102,12 @@ export function AudioPlayer({ src, mine = false }: { src: string; mine?: boolean
             style={{ left: `calc(${progress}% - 6px)` }}
           />
         </div>
-        <div className={`flex items-center justify-between text-[10px] ${meta}`}>
+        <div className={`flex items-center justify-between text-xs ${meta}`}>
           <span>{fmt(current)} / {fmt(duration)}</span>
           <button
             type="button"
             onClick={cycleSpeed}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${barBg} ${meta} hover:opacity-80`}
+            className={`rounded px-1.5 py-0.5 text-xs font-medium ${barBg} ${meta} hover:opacity-80`}
           >
             {speed}x
           </button>

@@ -165,12 +165,12 @@ function Page() {
                     <p className="truncate text-sm font-semibold" style={{ color: s.color }}>
                       {s.name}
                     </p>
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {items.length} · {fmt(total)}
                     </p>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setDealOpen(s.id)}>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setDealOpen(s.id)} aria-label={`Novo negócio em ${s.name}`} title="Novo negócio">
                       <Plus className="h-3 w-3" />
                     </Button>
                     <ConfirmAction
@@ -197,18 +197,18 @@ function Page() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-medium">{d.title}</p>
                           {d.contacts && (
-                            <p className="truncate text-[10px] text-muted-foreground">
+                            <p className="truncate text-xs text-muted-foreground">
                               {d.contacts.name} · {d.contacts.phone}
                             </p>
                           )}
                           <div className="mt-1 flex items-center justify-between">
-                            <span className="text-[10px] font-semibold text-green-600">{fmt(d.value)}</span>
+                            <span className="text-xs font-semibold text-green-600">{fmt(d.value)}</span>
                             <span className="flex items-center gap-2">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <button
                                   type="button"
-                                  className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                                  className="inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
                                   aria-label={`Mover ${d.title} para outra etapa`}
                                 >
                                   Mover <ArrowRight className="h-3 w-3" />
@@ -231,7 +231,7 @@ function Page() {
                             >
                               <button
                                 type="button"
-                                className="text-[10px] text-muted-foreground hover:text-destructive"
+                                className="text-xs text-muted-foreground hover:text-destructive"
                               >
                                 remover
                               </button>
@@ -243,7 +243,7 @@ function Page() {
                     </div>
                   ))}
                   {items.length === 0 && (
-                    <p className="py-6 text-center text-[10px] text-muted-foreground">Arraste aqui</p>
+                    <p className="py-6 text-center text-xs text-muted-foreground">Arraste aqui</p>
                   )}
                 </div>
               </div>

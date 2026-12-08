@@ -93,7 +93,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
                 <div className="flex items-center gap-2 text-sm">
                   <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">{c.count}</Badge>
+                  <Badge variant="secondary" className="shrink-0 text-xs">{c.count}</Badge>
                 </div>
                 <p className="truncate text-xs text-muted-foreground">{c.snippet ?? "Sem transcrição"}</p>
               </button>
@@ -145,7 +145,7 @@ export function MessageHistory({ mode }: { mode: "messages" | "transcripts" }) {
                 {r.message_type === "audio" ? <Mic className="h-3.5 w-3.5" /> : <MessageSquare className="h-3.5 w-3.5" />}
                 <span className="font-medium text-foreground">{r.conversation_name ?? "Sem nome"}</span>
                 {r.instance_name && <span>· {r.instance_name}</span>}
-                <Badge variant={r.from_me ? "secondary" : "outline"} className="text-[10px]">
+                <Badge variant={r.from_me ? "secondary" : "outline"} className="text-xs">
                   {r.from_me ? "enviada" : r.author ? `recebida · ${r.author}` : "recebida"}
                 </Badge>
                 <span className="ml-auto">{new Date(r.timestamp).toLocaleString("pt-BR")}</span>

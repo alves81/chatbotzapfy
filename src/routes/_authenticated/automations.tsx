@@ -314,7 +314,7 @@ function Page() {
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          <Button size="icon" variant="ghost" onClick={() => openEdit(r)}>
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(r)} aria-label={`Editar resposta ${r.keyword}`} title="Editar">
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <ConfirmAction
