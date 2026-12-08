@@ -82,10 +82,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Zapfy — WhatsApp Suite" },
+      { title: "Zapin — Atendimento para provedores" },
       { name: "description", content: "Plataforma multi-empresa para WhatsApp: instâncias, campanhas, chatbots e IA." },
-      { property: "og:title", content: "Zapfy — WhatsApp Suite" },
-      { name: "twitter:title", content: "Zapfy — WhatsApp Suite" },
+      { property: "og:title", content: "Zapin — Atendimento para provedores" },
+      { name: "twitter:title", content: "Zapin — Atendimento para provedores" },
       { property: "og:description", content: "Plataforma multi-empresa para WhatsApp: instâncias, campanhas, chatbots e IA." },
       { name: "twitter:description", content: "Plataforma multi-empresa para WhatsApp: instâncias, campanhas, chatbots e IA." },
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/65bc6056-8557-44f0-8ab2-d12f13248870" },
@@ -99,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap",
       },
     ],
   }),
