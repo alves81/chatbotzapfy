@@ -5,7 +5,7 @@ Sistema visual do Zapin, atendimento por WhatsApp para provedores de internet. M
 ## Tese
 "Padrão da categoria": o helpdesk SaaS limpo que o mercado espera, feito com capricho. Familiar para quem já usou outras ferramentas de atendimento, sem ruído. (Substituiu em 11/12/2026 a direção "cores da fibra óptica".)
 
-## Cores (tokens em `src/styles.css`)
+## Colors — cores (tokens em `src/styles.css`)
 | Papel | Claro | Escuro | Uso |
 |---|---|---|---|
 | `background` | #FFFFFF | #0B0F14 | fundo das telas |
@@ -29,7 +29,7 @@ Regras:
 ## Filas
 Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts`), mostrada como ponto colorido **sempre com o nome** (`QueueChip`). `readableOn(hex)` escolhe texto escuro ou branco quando a cor vira fundo.
 
-## Tipografia
+## Typography — tipografia
 - **Inter** 400/500/600/700 em toda a interface.
 - Piso de **12px** (`text-xs`); nada de 9–11px.
 - Números em tabelas, horários e contadores com `tabular-nums`.
@@ -38,7 +38,7 @@ Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts
 - Cantos 8px (`--radius: 0.5rem`), fios de 1px cinza-claro, sombra só em menus, diálogos e no botão flutuante.
 - Densidade: linhas da lista com ~64px; cabeçalho do chat em uma linha.
 
-## Componentes próprios
+## Components — componentes próprios
 - `ZapinMark`: balão de conversa branco em quadrado verde de cantos suaves (menu e login).
 - `QueueChip`: ponto colorido + nome da fila. Usado na lista, no seletor de fila e na tela de Filas.
 - `QueueFiberBar`: faixa segmentada com a proporção de conversas por fila (aparece com 2+ filas).
