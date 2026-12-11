@@ -2,7 +2,7 @@
 // Movida do evolution-webhook sem alterar as regras: contato, conversa, dedupe, mídia, chatbot,
 // respostas automáticas e IA.
 import { supabase } from "./db.ts";
-import { sendText } from "./send.ts";
+import { sendMediaUrl, sendText } from "./send.ts";
 import { isOutOfHours } from "./business-hours.ts";
 
 export { supabase };
@@ -513,7 +513,7 @@ async function runKeywordResponses(ctx: {
       await sendText(instance, conversation_id, remote_jid, String(r.response_text), "automation");
     }
     if (r.response_media_url) {
-      await sendText(instance, conversation_id, remote_jid, String(r.response_media_url), "automation");
+      await sendMediaUrl(instance, conversation_id, remote_jid, String(r.response_media_url), "automation");
     }
     const { error: logErr } = await supabase.from("automation_logs").insert({
       company_id: instance.company_id,

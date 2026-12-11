@@ -1,5 +1,6 @@
 // Envio de texto pelo provedor da instância (chatbot, respostas automáticas, IA) + espelho na conversa.
 import { supabase } from "./db.ts";
+import { fileNameFromUrl, mediaKindFromUrl } from "./media-kind.ts";
 
 export async function getGlobalEvolution(): Promise<{ url: string; apikey: string } | null> {
   const { data } = await supabase
@@ -72,6 +73,87 @@ async function sendViaMeta(instance: any, to: string, text: string): Promise<str
     console.error("meta sendText error:", e);
     return null;
   }
+}
+
+async function sendMediaViaEvolution(instance: any, number: string, url: string): Promise<string | null> {
+  const global = await getGlobalEvolution();
+  const base = instance.evolution_url ?? global?.url;
+  const apikey = instance.evolution_apikey ?? global?.apikey;
+  if (!base || !apikey) return null;
+  const kind = mediaKindFromUrl(url);
+  const name = encodeURIComponent(instance.instance_name);
+  const root = String(base).replace(/\/$/, "");
+  const [path, body] =
+    kind === "audio"
+      ? [`/message/sendWhatsAppAudio/${name}`, { number, audio: url }]
+      : [`/message/sendMedia/${name}`, { number, mediatype: kind, media: url, ...(kind === "document" ? { fileName: fileNameFromUrl(url) } : {}) }];
+  try {
+    const res = await fetch(root + path, { method: "POST", headers: { "Content-Type": "application/json", apikey }, body: JSON.stringify(body) });
+    if (!res.ok) {
+      console.warn("sendMedia failed:", res.status, await res.text().catch(() => ""));
+      return null;
+    }
+    const j: any = await res.json().catch(() => null);
+    return j?.key?.id ?? j?.messageId ?? null;
+  } catch (e) {
+    console.error("sendMedia error:", e);
+    return null;
+  }
+}
+
+async function sendMediaViaMeta(instance: any, to: string, url: string): Promise<string | null> {
+  if (!instance.meta_phone_number_id || !instance.meta_access_token) return null;
+  const kind = mediaKindFromUrl(url);
+  try {
+    const v = await getGraphVersion();
+    const res = await fetch(`https://graph.facebook.com/${v}/${encodeURIComponent(instance.meta_phone_number_id)}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${instance.meta_access_token}` },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: kind,
+        [kind]: { link: url, ...(kind === "document" ? { filename: fileNameFromUrl(url) } : {}) },
+      }),
+    });
+    if (!res.ok) {
+      console.warn("meta sendMedia failed:", res.status, await res.text().catch(() => ""));
+      return null;
+    }
+    const j: any = await res.json().catch(() => null);
+    return j?.messages?.[0]?.id ?? null;
+  } catch (e) {
+    console.error("meta sendMedia error:", e);
+    return null;
+  }
+}
+
+/** Envia um link de mídia como foto/vídeo/áudio/documento. Se o provedor recusar, manda o link como texto (comportamento antigo). */
+export async function sendMediaUrl(instance: any, conversation_id: string, remoteJid: string, url: string, origin: SendOrigin = "automation") {
+  const number = remoteJid.split("@")[0];
+  const remoteId =
+    instance.provider === "meta" ? await sendMediaViaMeta(instance, number, url) : await sendMediaViaEvolution(instance, number, url);
+  if (!remoteId) {
+    await sendText(instance, conversation_id, remoteJid, url, origin);
+    return;
+  }
+  const kind = mediaKindFromUrl(url);
+  const ts = new Date().toISOString();
+  await supabase.from("messages").insert({
+    company_id: instance.company_id,
+    conversation_id,
+    from_me: true,
+    origin,
+    message_type: kind,
+    content: null,
+    media_url: url,
+    file_name: kind === "document" ? fileNameFromUrl(url) : null,
+    status: "sent",
+    remote_message_id: remoteId,
+    timestamp: ts,
+  });
+  await supabase.from("conversations").update({ last_message: `[${kind}]`, last_message_at: ts }).eq("id", conversation_id);
 }
 
 /** `remoteJid` pode ser um JID da Evolution (5531…@s.whatsapp.net) ou o wa_id da Meta. */
