@@ -90,7 +90,10 @@ function FlowList() {
 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [triggerType, setTriggerType] = useState<"keyword" | "any_message" | "first_message">("keyword");
+  const [triggerType, setTriggerType] = useState<"keyword" | "any_message" | "first_message" | "out_of_hours">("keyword");
+  const [hoursStart, setHoursStart] = useState("08:00");
+  const [hoursEnd, setHoursEnd] = useState("18:00");
+  const [hoursDays, setHoursDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [triggerValue, setTriggerValue] = useState("");
   const [instanceId, setInstanceId] = useState<string>("");
   const [delId, setDelId] = useState<string | null>(null);
@@ -132,7 +135,7 @@ function FlowList() {
             <HowItWorks
               title="Como funciona o chatbot"
               steps={[
-                <>Crie um fluxo e escolha o <b>gatilho</b>: palavra-chave, primeira mensagem do contato, qualquer mensagem ou fora do horário.</>,
+                <>Crie um fluxo e escolha o <b>gatilho</b>: palavra-chave, primeira mensagem do contato, qualquer mensagem ou fora do horário de atendimento.</>,
                 <>No editor, ligue os blocos a partir do <b>Início</b>: enviar mensagem, pergunta, condição, aguardar, transferir para fila e fim.</>,
                 <>Na <b>Condição</b>, o texto de cada ligação é a palavra que o cliente precisa digitar (ex.: "1", "boleto"). Uma ligação sem texto vale para qualquer outra resposta.</>,
                 <>Use <b>Transferir p/ fila</b> para passar a conversa a um atendente. Depois disso o bot para de responder.</>,
@@ -156,7 +159,7 @@ function FlowList() {
                   <div className="font-medium">{f.name}</div>
                   <div className="text-xs text-muted-foreground">
                     {f.instances?.name ?? "Todas instâncias"} • Gatilho: {triggerTypeLabel(f.trigger_type)}
-                    {f.trigger_value ? ` (${f.trigger_value})` : ""}
+                    {f.trigger_value ? ` (${triggerValueText(f.trigger_type, f.trigger_value)})` : ""}
                   </div>
                 </div>
                 <Badge variant={f.status === "active" ? "default" : "secondary"}>{flowStatusLabel(f.status)}</Badge>
@@ -225,9 +228,41 @@ function FlowList() {
                   <SelectItem value="keyword">Palavra-chave</SelectItem>
                   <SelectItem value="first_message">Primeira mensagem do contato</SelectItem>
                   <SelectItem value="any_message">Qualquer mensagem</SelectItem>
+                  <SelectItem value="out_of_hours">Fora do horário de atendimento</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {triggerType === "out_of_hours" && (
+              <div className="space-y-2">
+                <Label>Horário de atendimento</Label>
+                <div className="flex items-center gap-2">
+                  <Input type="time" value={hoursStart} onChange={(e) => setHoursStart(e.target.value)} aria-label="Abre às" />
+                  <span className="text-sm text-muted-foreground">até</span>
+                  <Input type="time" value={hoursEnd} onChange={(e) => setHoursEnd(e.target.value)} aria-label="Fecha às" />
+                </div>
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Dias de atendimento">
+                  {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d, i) => {
+                    const on = hoursDays.includes(i);
+                    return (
+                      <Button
+                        key={d}
+                        type="button"
+                        size="sm"
+                        variant={on ? "default" : "outline"}
+                        aria-pressed={on}
+                        onClick={() => setHoursDays((p) => (on ? p.filter((x) => x !== i) : [...p, i].sort()))}
+                      >
+                        {d}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  O fluxo responde mensagens que chegarem fora desse horário (fuso de Brasília), no máximo uma vez a cada 6 horas
+                  por contato.
+                </p>
+              </div>
+            )}
             {triggerType === "keyword" && (
               <div>
                 <Label>Palavra-chave (uma ou várias separadas por vírgula)</Label>
@@ -244,13 +279,20 @@ function FlowList() {
               Cancelar
             </Button>
             <Button
-              disabled={!name.trim() || createMut.isPending}
+              disabled={
+                !name.trim() ||
+                createMut.isPending ||
+                (triggerType === "out_of_hours" && (!hoursDays.length || hoursEnd <= hoursStart))
+              }
               onClick={() =>
                 createMut.mutate({
                   name: name.trim(),
                   instance_id: instanceId || null,
                   trigger_type: triggerType,
-                  trigger_value: triggerValue.trim() || null,
+                  trigger_value:
+                    triggerType === "out_of_hours"
+                      ? `${hoursStart}-${hoursEnd}|${hoursDays.join(",")}`
+                      : triggerValue.trim() || null,
                 })
               }
             >
@@ -276,6 +318,17 @@ function FlowList() {
       </AlertDialog>
     </div>
   );
+}
+
+const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+/** "08:00-18:00|1,2,3,4,5" → "atende 08:00–18:00, seg a sex". */
+function triggerValueText(type: string | null, value: string): string {
+  if (type !== "out_of_hours") return value;
+  const [range, days] = value.split("|");
+  const list = (days ?? "").split(",").filter(Boolean).map(Number);
+  const seq = list.length > 2 && list.every((d, i) => i === 0 || d === list[i - 1] + 1);
+  const dayText = !list.length || list.length === 7 ? "todos os dias" : seq ? `${WEEKDAYS[list[0]]} a ${WEEKDAYS[list[list.length - 1]]}` : list.map((d) => WEEKDAYS[d]).join(", ");
+  return `atende ${(range ?? "").replace("-", "–")}, ${dayText}`;
 }
 
 // ============ EDITOR ============
@@ -480,7 +533,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
             <div className="font-semibold">{data.flow.name}</div>
             <div className="text-xs text-muted-foreground">
               Gatilho: {triggerTypeLabel(data.flow.trigger_type)}
-              {data.flow.trigger_value ? ` — ${data.flow.trigger_value}` : ""}
+              {data.flow.trigger_value ? ` — ${triggerValueText(data.flow.trigger_type, data.flow.trigger_value)}` : ""}
             </div>
           </div>
           <Badge variant={data.flow.status === "active" ? "default" : "secondary"}>{flowStatusLabel(data.flow.status)}</Badge>

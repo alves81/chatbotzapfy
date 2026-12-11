@@ -43,7 +43,7 @@ const flowInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).optional().nullable(),
   instance_id: z.string().uuid().optional().nullable(),
-  trigger_type: z.enum(["keyword", "any_message", "first_message"]).default("keyword"),
+  trigger_type: z.enum(["keyword", "any_message", "first_message", "out_of_hours"]).default("keyword"),
   trigger_value: z.string().trim().max(200).optional().nullable(),
   status: z.enum(["draft", "active", "paused"]).default("draft"),
 });

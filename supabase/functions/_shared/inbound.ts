@@ -3,6 +3,7 @@
 // respostas automáticas e IA.
 import { supabase } from "./db.ts";
 import { sendText } from "./send.ts";
+import { isOutOfHours } from "./business-hours.ts";
 
 export { supabase };
 
@@ -290,9 +291,46 @@ export async function runChatbot(ctx: {
       .eq("status", "active");
     if (!flows?.length) return;
 
+    // Prioridade: fora do horário > palavra-chave > contato novo > primeira mensagem > qualquer mensagem.
+    const PRIORITY: Record<string, number> = { out_of_hours: 0, keyword: 1, new_contact: 2, first_message: 3, any_message: 4 };
+    const ordered = [...flows].sort((a: any, b: any) => (PRIORITY[a.trigger_type] ?? 9) - (PRIORITY[b.trigger_type] ?? 9));
+
     let matched: any = null;
-    for (const f of flows) {
+    for (const f of ordered) {
       if (f.instance_id && f.instance_id !== instance.id) continue;
+      if (f.trigger_type === "out_of_hours") {
+        if (!isOutOfHours(new Date(), f.trigger_value)) continue;
+        // Não repete o aviso a cada mensagem: só se este fluxo não rodou para o contato nas últimas 6 h.
+        const since = new Date(Date.now() - 6 * 3600_000).toISOString();
+        const { count } = await supabase
+          .from("chatbot_sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("flow_id", f.id)
+          .eq("contact_id", contact_id)
+          .gte("updated_at", since);
+        if ((count ?? 0) === 0) {
+          matched = f;
+          break;
+        }
+        continue;
+      }
+      if (f.trigger_type === "new_contact") {
+        // Contato que nunca tinha escrito para a empresa (em nenhuma conversa/número).
+        const { data: convs } = await supabase.from("conversations").select("id").eq("contact_id", contact_id);
+        const ids = (convs ?? []).map((c: any) => c.id);
+        const { count } = ids.length
+          ? await supabase
+              .from("messages")
+              .select("id", { count: "exact", head: true })
+              .in("conversation_id", ids)
+              .eq("from_me", false)
+          : { count: 0 };
+        if ((count ?? 0) <= 1) {
+          matched = f;
+          break;
+        }
+        continue;
+      }
       if (f.trigger_type === "any_message") {
         matched = f;
         break;
