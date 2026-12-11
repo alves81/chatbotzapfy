@@ -130,7 +130,7 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select(
-        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name)"
+        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name), reply_to_message_id"
       )
       .eq("conversation_id", data.conversation_id)
       .order("timestamp", { ascending: false })
@@ -151,14 +151,40 @@ export const markConversationRead = createServerFn({ method: "POST" })
 
 export const sendInboxMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { conversation_id: string; text: string }) =>
+  .inputValidator((input: { conversation_id: string; text: string; reply_to_message_id?: string | null }) =>
     z
-      .object({ conversation_id: z.string().uuid(), text: z.string().min(1).max(4000) })
+      .object({
+        conversation_id: z.string().uuid(),
+        text: z.string().min(1).max(4000),
+        reply_to_message_id: z.string().uuid().optional().nullable(),
+      })
       .parse(input)
   )
   .handler(async ({ data, context }) => {
     const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
-    const { remoteId } = await sender.sendText(number, data.text);
+    // Resposta citada: só cita se a mensagem é desta conversa e tem id no WhatsApp.
+    let quoted: import("@/lib/whatsapp/sender.server").QuotedRef | undefined;
+    let replyToId: string | null = null;
+    if (data.reply_to_message_id) {
+      const { data: q } = await context.supabase
+        .from("messages")
+        .select("id, remote_message_id, from_me, content, caption, message_type")
+        .eq("id", data.reply_to_message_id)
+        .eq("conversation_id", data.conversation_id)
+        .maybeSingle();
+      if (q) {
+        replyToId = q.id;
+        if (q.remote_message_id) {
+          quoted = {
+            remoteId: q.remote_message_id,
+            fromMe: !!q.from_me,
+            remoteJid: (conv as any).remote_jid ?? null,
+            text: String(q.content ?? q.caption ?? `[${q.message_type}]`).slice(0, 500),
+          };
+        }
+      }
+    }
+    const { remoteId } = await sender.sendText(number, data.text, quoted);
 
     // Insert immediately so the UI shows it; webhook dedupes by remote_message_id.
     // Idempotent + retried: if the webhook already stored this remote id, we skip.
@@ -184,6 +210,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
           content: data.text,
           status: "sent",
           remote_message_id: remoteId,
+          reply_to_message_id: replyToId,
           timestamp: new Date().toISOString(),
         });
         if (insErr) throw insErr;
@@ -239,7 +266,7 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
   const { data: conv, error } = await supabase
     .from("conversations")
     .select(
-      "id, company_id, contact_id, instance_id, last_inbound_at, contacts(phone, name), instances(id, provider)"
+      "id, company_id, contact_id, instance_id, last_inbound_at, remote_jid, contacts(phone, name), instances(id, provider)"
     )
     .eq("id", conversation_id)
     .maybeSingle();

@@ -26,6 +26,16 @@ describe("parseMetaWebhook", () => {
     ]);
   });
 
+  it("lê a mensagem citada (context.id)", () => {
+    const ev = parseMetaWebhook(
+      wrap({
+        metadata: { phone_number_id: "PN1" },
+        messages: [{ from: "55", id: "wamid.2", timestamp: "1", type: "text", text: { body: "sim" }, context: { id: "wamid.1" } }],
+      }),
+    );
+    expect(ev[0]).toEqual(expect.objectContaining({ quotedRemoteId: "wamid.1" }));
+  });
+
   it("lê mídia, documento, botão, interativo e tipo desconhecido", () => {
     const base = { from: "55", timestamp: "1" };
     const ev = parseMetaWebhook(

@@ -655,6 +655,8 @@ export type NeutralInbound = {
   timestamp: string;
   participantJid?: string | null;
   participantName?: string | null;
+  /** Id no WhatsApp da mensagem que esta cita (resposta citada), se houver. */
+  quotedRemoteId?: string | null;
 };
 
 export type MediaResolver = () => Promise<{ bytes: Uint8Array; mime: string } | null>;
@@ -725,11 +727,24 @@ export async function storeInbound(
     }
   }
 
+  let reply_to_message_id: string | null = null;
+  if (m.quotedRemoteId) {
+    const { data: q } = await supabase
+      .from("messages")
+      .select("id")
+      .eq("conversation_id", convId)
+      .eq("remote_message_id", m.quotedRemoteId)
+      .limit(1)
+      .maybeSingle();
+    reply_to_message_id = q?.id ?? null;
+  }
+
   const { error: msgErr } = await supabase.from("messages").insert({
     company_id: instance.company_id,
     conversation_id: convId,
     from_me: m.fromMe,
     origin,
+    reply_to_message_id,
     message_type: m.message_type,
     content: m.content,
     media_url,

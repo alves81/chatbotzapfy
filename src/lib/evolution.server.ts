@@ -109,10 +109,10 @@ export const evolution = {
       method: "DELETE",
     });
   },
-  sendText(cfg: EvolutionConfig, instanceName: string, number: string, text: string) {
+  sendText(cfg: EvolutionConfig, instanceName: string, number: string, text: string, quoted?: Record<string, unknown>) {
     return call<unknown>(cfg, `/message/sendText/${encodeURIComponent(instanceName)}`, {
       method: "POST",
-      body: JSON.stringify({ number, text }),
+      body: JSON.stringify({ number, text, ...(quoted ? { quoted } : {}) }),
     });
   },
   sendMedia(

@@ -1369,6 +1369,7 @@ export type Database = {
           origin: string | null
           sent_by_user_id: string | null
           remote_message_id: string | null
+          reply_to_message_id: string | null
           status: string
           timestamp: string | null
           transcript: string | null
@@ -1391,6 +1392,7 @@ export type Database = {
           origin?: string | null
           sent_by_user_id?: string | null
           remote_message_id?: string | null
+          reply_to_message_id?: string | null
           status?: string
           timestamp?: string | null
           transcript?: string | null
@@ -1412,11 +1414,19 @@ export type Database = {
           origin?: string | null
           sent_by_user_id?: string | null
           remote_message_id?: string | null
+          reply_to_message_id?: string | null
           status?: string
           timestamp?: string | null
           transcript?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "messages_reply_to_message_id_fkey"
+            columns: ["reply_to_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "messages_sent_by_user_id_fkey"
             columns: ["sent_by_user_id"]

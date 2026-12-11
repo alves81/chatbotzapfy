@@ -109,6 +109,8 @@ erDiagram
 
 - **Migration `0007_ai_modelo_padrao` (11/12/2026):** `ai_config.default_model` passa a ter default `google/gemini-2.5-flash` (era `gpt-4o-mini`, que o gateway não reconhece); linhas sem "provedor/" foram corrigidas.
 
+- **Migration `0008_resposta_citada` (11/12/2026):** `messages.reply_to_message_id` (FK `messages`, `ON DELETE SET NULL`): mensagem que responde a outra, enviada pelo Zapin ou recebida com citação.
+
 ## 4. Índices relevantes (além das chaves primárias)
 
 - `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone.

@@ -75,7 +75,7 @@ docs/                      documentação
 | `/` | — | — | redireciona conforme a sessão |
 | `/auth`, `/forgot-password`, `/reset-password` | público | Supabase Auth | login, cadastro, recuperação |
 | `/dashboard` | todos | dashboard | pendentes agora (destaque), em atendimento, fechadas hoje, números conectados; bloco "Hoje" e últimas conversas |
-| `/conversations` | Atendimento — todos | inbox | inbox: abas Pendente/Aberto/Fechado, chat, envio de texto/mídia/áudio, notas internas, transferir, pegar, fechar/reabrir, responder (citação em texto), encaminhar, agendar, renomear (com histórico/desfazer), selecionar e apagar mensagens (super_admin), transcrever áudio, nova conversa, salvar contato, mesclar duplicatas. Aceita `?c=<conversationId>&m=<messageId>` |
+| `/conversations` | Atendimento — todos | inbox | inbox: abas Pendente/Aberto/Fechado, chat, envio de texto/mídia/áudio, notas internas, transferir, pegar, fechar/reabrir, responder (citação real no WhatsApp, `reply_to_message_id`), encaminhar, agendar, renomear (com histórico/desfazer), selecionar e apagar mensagens (super_admin), transcrever áudio, nova conversa, salvar contato, mesclar duplicatas. Aceita `?c=<conversationId>&m=<messageId>` |
 | `/messages` | todos | inbox (`searchMessageHistory`) | busca no histórico de mensagens |
 | `/transcripts` | todos | inbox | busca em transcrições de áudio |
 | `/pipeline` | Funil — todos | pipeline, schedules | kanban de negócios (etapas, deals, histórico de movimentos) |

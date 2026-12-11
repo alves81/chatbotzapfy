@@ -159,6 +159,7 @@ type InboxMessage = {
   origin?: string | null;
   sent_by_user_id?: string | null;
   sender?: { name: string | null } | null;
+  reply_to_message_id?: string | null;
 };
 
 function isOutbound(value: unknown) {
@@ -223,6 +224,8 @@ function Page() {
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [draft, setDraft] = useState("");
+  const [replyTo, setReplyTo] = useState<{ id: string; text: string; mine: boolean } | null>(null);
+  useEffect(() => setReplyTo(null), [selectedId]);
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -356,6 +359,12 @@ function Page() {
     refetchInterval: 3000,
   });
   const lastInboundIdRef = useRef<string | null>(null);
+  const msgById = useMemo(() => new Map((messages as InboxMessage[]).map((x) => [x.id, x])), [messages]);
+  const quoteOf = (id: string) => {
+    const q = msgById.get(id);
+    if (!q) return { text: "Mensagem anterior", mine: false };
+    return { text: String(q.content ?? q.caption ?? `[${q.message_type}]`), mine: isOutbound(q.from_me) };
+  };
 
   const { data: notes = [] } = useQuery({
     queryKey: ["inbox-notes", selectedId],
@@ -388,10 +397,10 @@ function Page() {
   }, [messages.length, selectedId, deepLink.m, deepLink.c]);
 
   const sendMut = useMutation({
-    mutationFn: async (text: string) => {
+    mutationFn: async ({ text, replyToId }: { text: string; replyToId?: string | null }) => {
       const toastId = toast.loading("Enviando mensagem…");
       try {
-        const res: any = await sendFn({ data: { conversation_id: selectedId!, text } });
+        const res: any = await sendFn({ data: { conversation_id: selectedId!, text, reply_to_message_id: replyToId ?? null } });
         if (res?.retries) toast.success(`Enviada após ${res.retries} retentativa(s) automática(s)`, { id: toastId });
         else toast.dismiss(toastId);
         return res;
@@ -404,7 +413,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     },
-    onError: (e: any, text) => {
+    onError: (e: any, { text }) => {
       toast.error(friendlyError(e, "Falha ao enviar"), { description: "O texto voltou para a caixa de digitação para você tentar de novo." });
       // Restore the draft so the user can retry.
       setDraft((d) => (d ? d : text));
@@ -450,7 +459,8 @@ function Page() {
     const text = draft.trim();
     if (!text || !selectedId) return;
     setDraft(""); // clear immediately for snappy UX
-    sendMut.mutate(text);
+    sendMut.mutate({ text, replyToId: replyTo?.id ?? null });
+    setReplyTo(null);
   };
 
   const noteMut = useMutation({
@@ -1376,14 +1386,10 @@ function Page() {
                       m={m}
                       isGroup={!!(conv as any)?.is_group}
                       grouped={sameSender}
+                      quote={m.reply_to_message_id ? quoteOf(m.reply_to_message_id) : null}
                       onReply={(quoted) => {
-                        setDraft((d) => {
-                          const prefix = quoted
-                            .split("\n")
-                            .map((l) => `> ${l}`)
-                            .join("\n");
-                          return `${prefix}\n\n${d}`;
-                        });
+                        setReplyTo({ id: m.id, text: quoted, mine: isOutbound(m.from_me) });
+                        requestAnimationFrame(() => composerRef.current?.focus());
                       }}
                       onForward={(t) => setForwardText(t)}
                       selectable={selectMode}
@@ -1470,6 +1476,22 @@ function Page() {
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      {replyTo && !qrOpen && (
+                        <div className="absolute bottom-full left-0 right-0 z-10 mb-2 flex items-start gap-2 rounded-md border border-l-4 border-l-primary bg-popover px-3 py-2 text-xs shadow-sm">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-primary">Respondendo a {replyTo.mine ? "você" : "cliente"}</p>
+                            <p className="truncate text-muted-foreground">{replyTo.text}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            aria-label="Cancelar resposta"
+                            onClick={() => setReplyTo(null)}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
                       {qrOpen && (
                         <div
                           id="quick-replies"
@@ -1896,6 +1918,7 @@ function MessageBubble({
   grouped = false,
   onReply,
   onForward,
+  quote = null,
   selectable = false,
   selected = false,
   onToggleSelect,
@@ -1904,6 +1927,7 @@ function MessageBubble({
   isGroup?: boolean;
   grouped?: boolean;
   onReply?: (quoted: string) => void;
+  quote?: { text: string; mine: boolean } | null;
   onForward?: (text: string) => void;
   selectable?: boolean;
   selected?: boolean;
@@ -1958,6 +1982,12 @@ function MessageBubble({
             : `bg-card text-foreground border border-border ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
         }`}
       >
+        {quote && (
+          <div className="mb-1 rounded border-l-4 border-l-primary bg-black/5 px-2 py-1 text-xs dark:bg-white/10">
+            <p className="font-medium text-primary">{quote.mine ? "Você" : "Cliente"}</p>
+            <p className="line-clamp-2 text-muted-foreground dark:text-white/70">{quote.text}</p>
+          </div>
+        )}
         {originLabel && (
           <p className="mb-0.5 text-xs font-medium text-muted-foreground dark:text-white/70">{originLabel}</p>
         )}

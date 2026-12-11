@@ -14,9 +14,12 @@ export type InstanceSendRow = {
   meta_access_token: string | null;
 };
 
+/** Mensagem citada na resposta: id no WhatsApp, quem enviou e o texto (a Evolution pede o texto). */
+export type QuotedRef = { remoteId: string; fromMe: boolean; remoteJid?: string | null; text: string };
+
 export interface Sender {
   provider: Provider;
-  sendText(to: string, text: string): Promise<SendResult>;
+  sendText(to: string, text: string, quoted?: QuotedRef): Promise<SendResult>;
   sendMedia(to: string, m: { mediatype: MediaKind; url: string; caption?: string; fileName?: string; mimeType?: string }): Promise<SendResult>;
   sendAudio(to: string, url: string): Promise<SendResult>;
   sendTemplate(to: string, t: { name: string; language: string; components: Array<Record<string, unknown>> }): Promise<SendResult>;
@@ -55,7 +58,21 @@ function evolutionSender(row: InstanceSendRow): Sender {
   };
   return {
     provider: "evolution",
-    sendText: (to, text) => run((ev, cfg) => ev.sendText(cfg, name, to, text)),
+    sendText: (to, text, q) =>
+      run((ev, cfg) =>
+        ev.sendText(
+          cfg,
+          name,
+          to,
+          text,
+          q
+            ? {
+                key: { id: q.remoteId, fromMe: q.fromMe, ...(q.remoteJid ? { remoteJid: q.remoteJid } : {}) },
+                message: { conversation: q.text },
+              }
+            : undefined,
+        ),
+      ),
     sendMedia: (to, m) =>
       run((ev, cfg) =>
         ev.sendMedia(cfg, name, {
@@ -101,7 +118,8 @@ function metaSender(row: InstanceSendRow): Sender {
   };
   return {
     provider: "meta",
-    sendText: (to, text) => run({ to, type: "text", text: { body: text, preview_url: true } }),
+    sendText: (to, text, q) =>
+      run({ to, type: "text", text: { body: text, preview_url: true }, ...(q ? { context: { message_id: q.remoteId } } : {}) }),
     sendMedia: (to, m) =>
       run({
         to,

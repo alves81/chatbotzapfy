@@ -54,6 +54,7 @@ async function handleMessage(instance: any, m: MetaInboundMessage) {
       media_mime_type: m.mime,
       file_name: m.fileName,
       timestamp: m.timestamp,
+      quotedRemoteId: m.quotedRemoteId,
     },
     {
       mediaFolder: "meta",

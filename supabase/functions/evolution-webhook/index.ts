@@ -23,6 +23,17 @@ function phoneFromJid(jid: string | undefined | null): string {
   return digitsOnly(left.split(":")[0]);
 }
 
+/** stanzaId da mensagem citada: a Evolution põe o contextInfo na raiz ou dentro do nó do tipo. */
+function quotedIdOf(msg: any): string | null {
+  const direct = msg?.contextInfo?.stanzaId;
+  if (direct) return String(direct);
+  for (const node of Object.values(msg?.message ?? {})) {
+    const id = (node as any)?.contextInfo?.stanzaId;
+    if (id) return String(id);
+  }
+  return null;
+}
+
 function extractMessage(msg: any): {
   message_type: string;
   content: string | null;
@@ -183,6 +194,7 @@ async function handleMessagesUpsert(instance: any, data: any) {
         timestamp: ts,
         participantJid: isGroup ? (msg.key.participant ?? null) : null,
         participantName: isGroup ? (pushName ?? null) : null,
+        quotedRemoteId: quotedIdOf(msg),
       },
       {
         fallbackMediaUrl: ext.remote_url,

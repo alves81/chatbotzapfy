@@ -13,6 +13,8 @@ export type MetaInboundMessage = {
   mediaId: string | null;
   mime: string | null;
   fileName: string | null;
+  /** Id da mensagem citada (context.id), quando o cliente responde a uma mensagem. */
+  quotedRemoteId: string | null;
 };
 
 export type MetaStatusEvent = {
@@ -105,6 +107,7 @@ export function parseMetaWebhook(payload: any): MetaEvent[] {
           from: String(m.from).replace(/\D/g, ""),
           name: names.get(String(m.from)) ?? null,
           timestamp: tsToIso(m.timestamp),
+          quotedRemoteId: m.context?.id ? String(m.context.id) : null,
           ...parseMessage(m),
         });
       }
