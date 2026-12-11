@@ -236,8 +236,12 @@ function Page() {
                       onChange={(e) =>
                         setForm((f) => ({ ...f, response_media_url: e.target.value }))
                       }
-                      placeholder="https://..."
+                      placeholder="https://.../arquivo.jpg"
                     />
+                    <p className="text-xs text-muted-foreground">
+                      Link direto para o arquivo (.jpg, .png, .mp4, .ogg, .pdf…). Ele sai como foto, vídeo, áudio ou documento.
+                      Se o site bloquear o download, o cliente recebe o link como texto.
+                    </p>
                   </div>
                   <div className="flex items-center justify-between rounded-md border p-3">
                     <div>
