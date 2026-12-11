@@ -1477,7 +1477,8 @@ function Page() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                       {replyTo && !qrOpen && (
-                        <div className="absolute bottom-full left-0 right-0 z-10 mb-2 flex items-start gap-2 rounded-md border border-l-4 border-l-primary bg-popover px-3 py-2 text-xs shadow-sm">
+                        <div className="absolute bottom-full left-0 right-0 z-10 mb-2 flex items-start gap-2 rounded-md border bg-accent px-3 py-2 text-xs shadow-sm">
+                          <Reply className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
                           <div className="min-w-0 flex-1">
                             <p className="font-medium text-primary">Respondendo a {replyTo.mine ? "você" : "cliente"}</p>
                             <p className="truncate text-muted-foreground">{replyTo.text}</p>
@@ -1983,8 +1984,10 @@ function MessageBubble({
         }`}
       >
         {quote && (
-          <div className="mb-1 rounded border-l-4 border-l-primary bg-black/5 px-2 py-1 text-xs dark:bg-white/10">
-            <p className="font-medium text-primary">{quote.mine ? "Você" : "Cliente"}</p>
+          <div className="mb-1 rounded bg-black/5 px-2 py-1 text-xs dark:bg-white/10">
+            <p className="flex items-center gap-1 font-medium text-primary">
+              <Reply className="h-3 w-3" aria-hidden /> {quote.mine ? "Você" : "Cliente"}
+            </p>
             <p className="line-clamp-2 text-muted-foreground dark:text-white/70">{quote.text}</p>
           </div>
         )}
