@@ -58,12 +58,9 @@
 | Push com aba fechada (Web Push) | não implementado (AGENTS.md) |
 | Corrigir P1–P5 | **feito** em 04/12/2026 (aplicado no servidor zapin; **não** aplicado no banco do Lovable) |
 
-### Interface (crítica de design, 08/12/2026: 21/40 → 31/40)
-- **Quem enviou cada mensagem** (rótulo Bot / Campanha / atendente na bolha): precisa de coluna nova em `messages` (ex.: `sent_by_user_id`, `origin`). Aguarda autorização de banco.
-- **Nome padrão da empresa no cadastro** ("Administrator's Workspace"): gerar em pt-BR mexe no cadastro do banco. Aguarda autorização.
-- **Ações em massa em Contatos** (aplicar tag, excluir vários): precisa de funções novas no servidor.
-- **Dashboard**: tirar números duplicados e destacar "Pendentes agora" com link.
-- **Ajuda "Como funciona"** em Chatbots e Campanhas; anotação "Escolheu: …" nas respostas a menus do bot.
+### Interface (crítica de design, 08/12/2026: 21/40 → ~31/40)
+- **Feito em 11/12/2026:** rótulo de quem enviou cada mensagem (migration 0006), nome padrão "Empresa de <nome>", ações em massa em Contatos, Dashboard reorganizado, "Como funciona" em Chatbots e Campanhas, direção visual "padrão da categoria".
+- **"Escolheu: …" nas respostas a menus do bot:** o fluxo guarda só a palavra digitada (ex.: "1"), não o nome da opção. Precisa de um campo de rótulo por ligação no editor de chatbot.
 - **Celular**: barra inferior de navegação quando o uso no celular começar.
 
 ## 4. Ainda a investigar (precisa de acesso ao ambiente real)
