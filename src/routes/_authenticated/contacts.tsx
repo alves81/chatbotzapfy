@@ -70,6 +70,8 @@ import {
   createContact,
   updateContact,
   deleteContact,
+  bulkTagContacts,
+  bulkDeleteContacts,
   bulkImportContacts,
 } from "@/lib/contacts.functions";
 import { listTags, createTag, deleteTag } from "@/lib/tags.functions";
@@ -170,8 +172,12 @@ function ContactsList({ canManage }: { canManage: boolean }) {
   const listFn = useServerFn(listContacts);
   const tagsFn = useServerFn(listTags);
   const delFn = useServerFn(deleteContact);
+  const bulkTagFn = useServerFn(bulkTagContacts);
+  const bulkDelFn = useServerFn(bulkDeleteContacts);
 
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkTag, setBulkTag] = useState("");
   const [debounced, setDebounced] = useState("");
   const [tagId, setTagId] = useState<string>("");
   const [page, setPage] = useState(1);
@@ -205,6 +211,46 @@ function ContactsList({ canManage }: { canManage: boolean }) {
       void qc.invalidateQueries({ queryKey: ["contacts"] });
     },
     onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
+  });
+
+  const rows: any[] = data?.rows ?? [];
+  const allOnPage = rows.length > 0 && rows.every((c) => selected.has(c.id));
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const c of rows) {
+        if (allOnPage) next.delete(c.id);
+        else next.add(c.id);
+      }
+      return next;
+    });
+  const n = selected.size;
+  const plural = (k: number) => `${k} ${k === 1 ? "contato" : "contatos"}`;
+
+  const tagMut = useMutation({
+    mutationFn: (mode: "add" | "remove") =>
+      bulkTagFn({ data: { ids: [...selected], tag_id: bulkTag, mode } }),
+    onSuccess: (r, mode) => {
+      toast.success(mode === "add" ? `Tag aplicada em ${plural(r.count)}` : `Tag retirada de ${plural(r.count)}`);
+      void qc.invalidateQueries({ queryKey: ["contacts"] });
+    },
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível alterar as tags. Tente de novo.")),
+  });
+  const bulkDel = useMutation({
+    mutationFn: () => bulkDelFn({ data: { ids: [...selected] } }),
+    onSuccess: (r) => {
+      toast.success(`${plural(r.count)} ${r.count === 1 ? "excluído" : "excluídos"}`);
+      setSelected(new Set());
+      void qc.invalidateQueries({ queryKey: ["contacts"] });
+    },
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível excluir. Tente de novo.")),
   });
 
   const total = data?.total ?? 0;
@@ -259,6 +305,48 @@ function ContactsList({ canManage }: { canManage: boolean }) {
 
       <Card>
         <CardContent className="p-0">
+          {n > 0 && (
+            <div
+              role="toolbar"
+              aria-label="Ações nos contatos selecionados"
+              className="fixed bottom-4 left-1/2 z-40 flex w-[min(760px,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-background px-4 py-2 text-sm shadow-lg"
+            >
+              <span className="font-medium">{plural(n)} selecionado{n === 1 ? "" : "s"}</span>
+              <Select value={bulkTag || undefined} onValueChange={setBulkTag}>
+                <SelectTrigger className="h-8 w-[180px] bg-background" aria-label="Tag para aplicar ou retirar">
+                  <SelectValue placeholder="Escolha uma tag" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(tags as Tag[]).map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" disabled={!bulkTag || tagMut.isPending} onClick={() => tagMut.mutate("add")}>
+                Aplicar tag
+              </Button>
+              <Button size="sm" variant="outline" disabled={!bulkTag || tagMut.isPending} onClick={() => tagMut.mutate("remove")}>
+                Retirar tag
+              </Button>
+              {canManage && (
+                <ConfirmAction
+                  title={`Excluir ${plural(n)}?`}
+                  description="Esta ação não pode ser desfeita. As tags e os campos personalizados desses contatos também serão removidos."
+                  confirmLabel="Excluir"
+                  onConfirm={() => bulkDel.mutate()}
+                >
+                  <Button size="sm" variant="outline" className="text-destructive" disabled={bulkDel.isPending}>
+                    Excluir
+                  </Button>
+                </ConfirmAction>
+              )}
+              <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
+                Limpar seleção
+              </Button>
+            </div>
+          )}
           {isLoading ? (
             <div className="grid place-items-center py-16">
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -271,6 +359,13 @@ function ContactsList({ canManage }: { canManage: boolean }) {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={allOnPage}
+                      onCheckedChange={toggleAll}
+                      aria-label="Selecionar todos os contatos desta página"
+                    />
+                  </TableHead>
                   <TableHead>Nome</TableHead>
                   <TableHead>Telefone</TableHead>
                   <TableHead>E-mail</TableHead>
@@ -280,7 +375,14 @@ function ContactsList({ canManage }: { canManage: boolean }) {
               </TableHeader>
               <TableBody>
                 {(data?.rows ?? []).map((c: any) => (
-                  <TableRow key={c.id}>
+                  <TableRow key={c.id} data-state={selected.has(c.id) ? "selected" : undefined}>
+                    <TableCell>
+                      <Checkbox
+                        checked={selected.has(c.id)}
+                        onCheckedChange={() => toggle(c.id)}
+                        aria-label={`Selecionar ${contactDisplayName(c.name, c.phone)}`}
+                      />
+                    </TableCell>
                     <TableCell className="font-medium">{contactDisplayName(c.name, c.phone)}</TableCell>
                     <TableCell className="whitespace-nowrap text-sm tabular-nums">{formatPhoneDisplay(c.phone)}</TableCell>
                     <TableCell className="text-muted-foreground">{c.email ?? "—"}</TableCell>

@@ -74,13 +74,13 @@ docs/                      documentação
 |---|---|---|---|
 | `/` | — | — | redireciona conforme a sessão |
 | `/auth`, `/forgot-password`, `/reset-password` | público | Supabase Auth | login, cadastro, recuperação |
-| `/dashboard` | todos | dashboard | KPIs (instâncias, contatos, conversas, campanhas, agendamentos) e atividade recente |
+| `/dashboard` | todos | dashboard | pendentes agora (destaque), em atendimento, fechadas hoje, números conectados; bloco "Hoje" e últimas conversas |
 | `/conversations` | Atendimento — todos | inbox | inbox: abas Pendente/Aberto/Fechado, chat, envio de texto/mídia/áudio, notas internas, transferir, pegar, fechar/reabrir, responder (citação em texto), encaminhar, agendar, renomear (com histórico/desfazer), selecionar e apagar mensagens (super_admin), transcrever áudio, nova conversa, salvar contato, mesclar duplicatas. Aceita `?c=<conversationId>&m=<messageId>` |
 | `/messages` | todos | inbox (`searchMessageHistory`) | busca no histórico de mensagens |
 | `/transcripts` | todos | inbox | busca em transcrições de áudio |
 | `/pipeline` | Funil — todos | pipeline, schedules | kanban de negócios (etapas, deals, histórico de movimentos) |
 | `/instances` | todos (ações de admin) | instances, webhooks | criar instância na Evolution, QR Code, status, desconectar, excluir, reconfigurar e testar webhook |
-| `/contacts` | todos | contacts, tags, custom-fields | CRUD, tags, campos personalizados, importação CSV/XLSX, telefone internacional |
+| `/contacts` | todos | contacts, tags, custom-fields | CRUD, tags, campos personalizados, importação CSV/XLSX, telefone internacional; seleção em massa (aplicar/retirar tag, excluir) |
 | `/templates` | super_admin, admin, supervisor | templates | modelos de mensagem (com exemplos "seed") |
 | `/schedules` | idem | schedules | agendamentos once/daily/weekly/monthly + histórico de execuções |
 | `/campaigns` | idem | campaigns | campanhas para todos / tag / manual; geram 1 `schedule` por destinatário |
@@ -120,7 +120,7 @@ docs/                      documentação
 | `evolution-errors.ts` | traduz erros da Evolution para pt-BR |
 | `instances.functions.ts` | CRUD de instâncias, QR, status, configureWebhook (URL = `SUPABASE_URL/functions/v1/evolution-webhook` + token) |
 | `webhooks.functions.ts` | listagem/auditoria de webhook_events, testWebhook, consolidateGroupConversations |
-| `contacts.functions.ts` | CRUD, normalizePhone, bulkImportContacts |
+| `contacts.functions.ts` | CRUD, normalizePhone, bulkImportContacts, bulkTagContacts, bulkDeleteContacts |
 | `phone.ts` | países/DDI, `toWaNumber`, regra do 9º dígito brasileiro (`isLegacyBrazilian`) |
 | `campaigns.functions.ts` | cria campanha + destinatários + schedules escalonados (delay aleatório entre min/max) |
 | `schedules.functions.ts` | CRUD e `computeNextRunAt` (usado também pelo cron) |

@@ -232,6 +232,57 @@ export const deleteContact = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const bulkIdsSchema = z.array(z.string().uuid()).min(1).max(500);
+
+/** Aplica ou retira uma tag de vários contatos da empresa de uma vez. */
+export const bulkTagContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ ids: bulkIdsSchema, tag_id: z.string().uuid(), mode: z.enum(["add", "remove"]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const { data: owned, error: ownErr } = await context.supabase
+      .from("contacts")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .in("id", data.ids);
+    if (ownErr) throw new Error(ownErr.message);
+    const ids = (owned ?? []).map((r: any) => r.id as string);
+    if (!ids.length) return { count: 0 };
+    if (data.mode === "add") {
+      const { error } = await context.supabase.from("contact_tags").upsert(
+        ids.map((contact_id) => ({ company_id: profile.company_id, contact_id, tag_id: data.tag_id })),
+        { onConflict: "contact_id,tag_id", ignoreDuplicates: true },
+      );
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await context.supabase
+        .from("contact_tags")
+        .delete()
+        .eq("tag_id", data.tag_id)
+        .in("contact_id", ids);
+      if (error) throw new Error(error.message);
+    }
+    return { count: ids.length };
+  });
+
+/** Exclui vários contatos da empresa (mesmas regras de deleteContact). */
+export const bulkDeleteContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ ids: bulkIdsSchema }).parse(input))
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const { data: removed, error } = await context.supabase
+      .from("contacts")
+      .delete()
+      .eq("company_id", profile.company_id)
+      .in("id", data.ids)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { count: (removed ?? []).length };
+  });
+
 const importRowSchema = z.object({
   name: z.string().trim().min(1).max(120),
   phone: z.string().trim().min(1),
