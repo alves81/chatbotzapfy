@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ErrorState } from "@/components/error-state";
-import { Smartphone, Users, MessageSquare, Send, Inbox, CheckCircle2, ArrowDownLeft, ArrowUpRight, Clock, Megaphone } from "lucide-react";
+import { Smartphone, Users, MessageSquare, Inbox, CheckCircle2, ArrowDownLeft, ArrowUpRight, Clock, Megaphone } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell, PageHeader } from "@/components/app-shell";
@@ -29,29 +29,27 @@ function Dashboard() {
   });
 
   const s = stats.data;
+  const pending = s?.pending ?? 0;
   const tiles = [
+    { label: "Pendentes agora", value: s?.pending ?? "—", icon: Inbox, to: "/conversations", hot: pending > 0 },
+    { label: "Em atendimento", value: s?.open ?? "—", icon: MessageSquare, to: "/conversations" },
+    { label: "Fechadas hoje", value: s?.closed_today ?? "—", icon: CheckCircle2, to: "/conversations" },
     {
-      label: "Instâncias conectadas",
+      label: "Números conectados",
       value: s ? `${s.instances.connected}/${s.instances.total}` : "—",
       icon: Smartphone,
       to: "/instances",
+      hot: !!s && s.instances.total > 0 && s.instances.connected < s.instances.total,
     },
-    { label: "Contatos", value: s?.contacts ?? "—", icon: Users, to: "/contacts" },
-    { label: "Conversas hoje", value: s?.conversations_today ?? "—", icon: MessageSquare, to: "/conversations" },
-    { label: "Campanhas ativas", value: s?.campaigns_active ?? "—", icon: Send, to: "/campaigns" },
   ];
 
-  const flow = [
-    { label: "Pendentes", value: s?.pending ?? "—", icon: Inbox, tone: "warning" as const },
-    { label: "Em atendimento", value: s?.open ?? "—", icon: MessageSquare, tone: "info" as const },
-    { label: "Fechados hoje", value: s?.closed_today ?? "—", icon: CheckCircle2, tone: "success" as const },
-  ];
-
-  const traffic = [
-    { label: "Msgs recebidas hoje", value: s?.messages_in_today ?? "—", icon: ArrowDownLeft },
-    { label: "Msgs enviadas hoje", value: s?.messages_out_today ?? "—", icon: ArrowUpRight },
+  const today = [
+    { label: "Mensagens recebidas", value: s?.messages_in_today ?? "—", icon: ArrowDownLeft },
+    { label: "Mensagens enviadas", value: s?.messages_out_today ?? "—", icon: ArrowUpRight },
+    { label: "Conversas novas", value: s?.conversations_today ?? "—", icon: MessageSquare },
     { label: "Agendamentos pendentes", value: s?.schedules_pending ?? "—", icon: Clock },
     { label: "Campanhas em curso", value: s?.campaigns_active ?? "—", icon: Megaphone },
+    { label: "Contatos", value: s?.contacts ?? "—", icon: Users },
   ];
 
   return (
@@ -70,54 +68,37 @@ function Dashboard() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {tiles.map((t) => (
             <Link key={t.label} to={t.to}>
-              <Card className="transition-colors hover:border-primary/60">
+              <Card
+                className={`transition-colors hover:border-primary/60 ${t.hot ? "border-warning/50 bg-warning/5" : ""}`}
+              >
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-xs font-medium text-muted-foreground">{t.label}</CardTitle>
-                  <t.icon className="h-4 w-4 text-primary" />
+                  <t.icon className={`h-4 w-4 ${t.hot ? "text-[#b45309]" : "text-muted-foreground"}`} />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{t.value}</div>
+                  <div className={`text-2xl font-bold tabular-nums ${t.hot ? "text-[#b45309]" : ""}`}>{t.value}</div>
                 </CardContent>
               </Card>
             </Link>
           ))}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Fluxo de atendimento</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-3 gap-3">
-              {flow.map((f) => (
-                <div key={f.label} className="rounded-lg border p-3">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <f.icon className="h-4 w-4" />
-                    <span className="text-[11px]">{f.label}</span>
-                  </div>
-                  <div className="mt-1 text-xl font-semibold">{f.value}</div>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Hoje</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            {today.map((t) => (
+              <div key={t.label} className="rounded-lg border p-3">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <t.icon className="h-4 w-4" />
+                  <span className="text-xs">{t.label}</span>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Tráfego de hoje</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-3">
-              {traffic.map((t) => (
-                <div key={t.label} className="rounded-lg border p-3">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <t.icon className="h-4 w-4" />
-                    <span className="text-[11px]">{t.label}</span>
-                  </div>
-                  <div className="mt-1 text-xl font-semibold">{t.value}</div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
+                <div className="mt-1 text-xl font-semibold tabular-nums">{t.value}</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
