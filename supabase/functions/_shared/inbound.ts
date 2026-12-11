@@ -595,7 +595,8 @@ async function runAIFallback(ctx: {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: cfg.default_model || "google/gemini-2.5-flash",
+        // Nome sem "provedor/" (ex.: gpt-4o-mini, default antigo) não existe no gateway.
+        model: String(cfg.default_model ?? "").includes("/") ? cfg.default_model : "google/gemini-2.5-flash",
         messages,
         temperature: Number(cfg.temperature ?? 0.7),
         max_tokens: Number(cfg.max_tokens ?? 512),

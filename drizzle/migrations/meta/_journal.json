@@ -50,6 +50,13 @@
       "when": 1796558400000,
       "tag": "0006_origem_mensagem_nome_empresa",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796644800000,
+      "tag": "0007_ai_modelo_padrao",
+      "breakpoints": true
     }
   ]
 }

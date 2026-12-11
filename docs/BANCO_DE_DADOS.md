@@ -107,6 +107,8 @@ erDiagram
   - `messages.origin` (`agent`, `bot`, `automation`, `ai`, `campaign`, `phone`; nulo em mensagens antigas) e `messages.sent_by_user_id` (FK `users`, `ON DELETE SET NULL`). Gravados pelas server functions do inbox (atendente), por `_shared/send.ts` (bot/automação/IA) e por `_shared/inbound.ts` em mensagens nossas que chegam pelo webhook (campanha se o id bate com `campaign_recipients.remote_message_id`, senão celular). A tela mostra o rótulo acima da bolha.
   - `handle_new_user()`: cadastro sem nome de empresa cria "Empresa de <nome>" (antes "<nome>'s Workspace"); as empresas existentes com o nome antigo foram renomeadas.
 
+- **Migration `0007_ai_modelo_padrao` (11/12/2026):** `ai_config.default_model` passa a ter default `google/gemini-2.5-flash` (era `gpt-4o-mini`, que o gateway não reconhece); linhas sem "provedor/" foram corrigidas.
+
 ## 4. Índices relevantes (além das chaves primárias)
 
 - `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone.
@@ -205,7 +207,7 @@ Os jobs chamam a URL do projeto publicado (`project--<id>.lovable.app`) com o se
 | `id` | uuid NOT NULL DEFAULT gen_random_uuid() |
 | `company_id` | uuid NOT NULL |
 | `openai_api_key` | text |
-| `default_model` | text NOT NULL DEFAULT 'gpt-4o-mini'::text |
+| `default_model` | text NOT NULL DEFAULT 'google/gemini-2.5-flash'::text |
 | `temperature` | numeric NOT NULL DEFAULT 0.7 |
 | `max_tokens` | integer NOT NULL DEFAULT 500 |
 | `system_prompt` | text |
