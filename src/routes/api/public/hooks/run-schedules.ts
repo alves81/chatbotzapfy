@@ -55,11 +55,11 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
         const instIds = [...new Set(due.map((d) => d.instance_id).filter(Boolean))] as string[];
         const { data: instRows } = await supabaseAdmin
           .from("instances")
-          .select("id, provider, instance_name, meta_phone_number_id, meta_access_token")
+          .select("id, provider, instance_name, meta_phone_number_id, meta_access_token, evolution_url, evolution_apikey")
           .in("id", instIds.length ? instIds : ["00000000-0000-0000-0000-000000000000"]);
         const instById = new Map((instRows ?? []).map((r: any) => [r.id, r]));
         try {
-          if ((instRows ?? []).some((r: any) => r.provider !== "meta")) await getEvolutionConfig();
+          if ((instRows ?? []).some((r: any) => r.provider !== "meta" && !(r.evolution_url && r.evolution_apikey))) await getEvolutionConfig();
         } catch (e) {
           return new Response(
             JSON.stringify({ error: e instanceof Error ? e.message : "evolution not configured" }),

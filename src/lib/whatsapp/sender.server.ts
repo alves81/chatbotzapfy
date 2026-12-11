@@ -12,6 +12,9 @@ export type InstanceSendRow = {
   instance_name: string | null;
   meta_phone_number_id: string | null;
   meta_access_token: string | null;
+  /** Credenciais próprias da Evolution (opcionais); sem elas vale a configuração global. */
+  evolution_url?: string | null;
+  evolution_apikey?: string | null;
 };
 
 /** Mensagem citada na resposta: id no WhatsApp, quem enviou e o texto (a Evolution pede o texto). */
@@ -32,7 +35,7 @@ export async function loadSendInstance(instanceId: string): Promise<InstanceSend
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("instances")
-    .select("id, provider, instance_name, meta_phone_number_id, meta_access_token")
+    .select("id, provider, instance_name, meta_phone_number_id, meta_access_token, evolution_url, evolution_apikey")
     .eq("id", instanceId)
     .maybeSingle();
   if (error || !data) throw new Error("Instância não encontrada");
@@ -47,10 +50,15 @@ export async function getSender(instance: string | InstanceSendRow): Promise<Sen
 function evolutionSender(row: InstanceSendRow): Sender {
   const name = row.instance_name;
   if (!name) throw new Error("Instância indisponível");
+  // P13: número com servidor Evolution próprio usa as credenciais dele (mesma regra do webhook).
+  const configFor = async (global: () => Promise<{ url: string; apikey: string }>) =>
+    row.evolution_url && row.evolution_apikey
+      ? { url: String(row.evolution_url).replace(/\/$/, ""), apikey: String(row.evolution_apikey) }
+      : global();
   const run = async (fn: (ev: typeof import("@/lib/evolution.server").evolution, cfg: any) => Promise<any>) => {
     const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
     try {
-      const res = await fn(evolution, await getEvolutionConfig());
+      const res = await fn(evolution, await configFor(getEvolutionConfig));
       return { remoteId: (res?.key?.id ?? res?.messageId ?? null) as string | null };
     } catch (e) {
       throw new Error(translateEvolutionError(e));
@@ -91,7 +99,7 @@ function evolutionSender(row: InstanceSendRow): Sender {
     async checkNumber(to) {
       const { evolution, getEvolutionConfig } = await import("@/lib/evolution.server");
       try {
-        const res = await evolution.checkNumbers(await getEvolutionConfig(), name, [to]);
+        const res = await evolution.checkNumbers(await configFor(getEvolutionConfig), name, [to]);
         const entry = Array.isArray(res)
           ? res.find((r) => (r?.number ?? "").replace(/\D/g, "") === to || (r?.jid ?? "").startsWith(to)) ?? res[0]
           : null;
