@@ -348,6 +348,8 @@ function CampaignForm({
   const [delayMin, setDelayMin] = useState(10);
   const [delayMax, setDelayMax] = useState(30);
   const [dailyLimit, setDailyLimit] = useState(500);
+  const [windowStart, setWindowStart] = useState("08:00");
+  const [windowEnd, setWindowEnd] = useState("20:00");
   const [contactSearch, setContactSearch] = useState("");
 
   const filteredContacts = contacts.filter((contact) => {
@@ -371,6 +373,8 @@ function CampaignForm({
       delay_min: delayMin,
       delay_max: delayMax,
       daily_limit: dailyLimit,
+      allowed_start_time: windowStart || null,
+      allowed_end_time: windowEnd || null,
     });
   }
 
@@ -483,7 +487,19 @@ function CampaignForm({
               <Label>Intervalo máximo (min.)</Label>
               <Input type="number" min={0} value={delayMax} onChange={(e) => setDelayMax(Number(e.target.value))} />
             </div>
+            <div className="space-y-2">
+              <Label>Enviar a partir de</Label>
+              <Input type="time" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Enviar até</Label>
+              <Input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />
+            </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Fora desse horário ou depois do limite diário, os envios continuam no dia seguinte. Deixe os horários em
+            branco para enviar a qualquer hora.
+          </p>
           <Button disabled={loading} className="w-full" onClick={submit}>
             <Send className="mr-2 h-4 w-4" /> {loading ? "Criando..." : "Criar campanha"}
           </Button>

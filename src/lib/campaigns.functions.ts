@@ -17,9 +17,15 @@ const campaignSchema = z
     delay_min: z.number().int().min(0).max(3600).default(10),
     delay_max: z.number().int().min(0).max(7200).default(30),
     daily_limit: z.number().int().min(1).max(10000).default(500),
+    allowed_start_time: z.string().regex(/^\d{2}:\d{2}$/).optional().nullable(),
+    allowed_end_time: z.string().regex(/^\d{2}:\d{2}$/).optional().nullable(),
   })
   .refine((v) => !!v.template_id || !!v.message?.trim(), "Selecione um modelo ou digite uma mensagem")
   .refine((v) => v.delay_max >= v.delay_min, "Intervalo máximo deve ser maior ou igual ao mínimo")
+  .refine(
+    (v) => !v.allowed_start_time || !v.allowed_end_time || v.allowed_end_time > v.allowed_start_time,
+    "O fim da janela de envio deve ser depois do início",
+  )
   .refine((v) => v.recipient_type !== "tag" || !!v.recipient_tag_id, "Selecione uma tag")
   .refine((v) => v.recipient_type !== "manual" || !!v.contact_ids?.length, "Selecione contatos");
 
@@ -37,10 +43,6 @@ function resolveText(body: string, contact: { name: string | null; phone: string
     .replaceAll("{{phone}}", contact.phone ?? "");
 }
 
-function nextScheduleAt(start: Date, index: number, minMinutes: number, maxMinutes: number) {
-  const avgMinutes = Math.max(minMinutes, Math.floor((minMinutes + maxMinutes) / 2));
-  return new Date(start.getTime() + index * avgMinutes * 60_000);
-}
 
 export const listCampaigns = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -160,6 +162,8 @@ export const createCampaign = createServerFn({ method: "POST" })
         delay_min: data.delay_min,
         delay_max: data.delay_max,
         daily_limit: data.daily_limit,
+        allowed_start_time: data.allowed_start_time || null,
+        allowed_end_time: data.allowed_end_time || null,
         total_recipients: uniqueContacts.length,
         scheduled_at: start.toISOString(),
         created_by: String(context.userId),
@@ -168,6 +172,14 @@ export const createCampaign = createServerFn({ method: "POST" })
       .single();
     if (campErr) throw new Error(campErr.message);
 
+    const { planCampaignSchedule } = await import("@/lib/campaign-plan");
+    const times = planCampaignSchedule(start, uniqueContacts.length, {
+      delayMin: data.delay_min,
+      delayMax: data.delay_max,
+      dailyLimit: data.daily_limit,
+      windowStart: data.allowed_start_time,
+      windowEnd: data.allowed_end_time,
+    });
     const schedules = uniqueContacts.map((contact, index) => ({
       company_id: profile.company_id,
       contact_id: contact.id,
@@ -181,7 +193,7 @@ export const createCampaign = createServerFn({ method: "POST" })
       weekly_days: null,
       monthly_day: null,
       status: "pending",
-      next_run_at: nextScheduleAt(start, index, data.delay_min, data.delay_max).toISOString(),
+      next_run_at: times[index].toISOString(),
       created_by: String(context.userId),
     }));
     const { data: insertedSchedules, error: schedErr } = await context.supabase

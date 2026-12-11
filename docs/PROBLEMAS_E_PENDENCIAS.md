@@ -16,7 +16,7 @@
 ### Média prioridade
 | # | Problema |
 |---|---|
-| P6 | Limites de campanha (`daily_limit`, janela de horário, pausa a cada N) são gravados mas **não aplicados** pelo `run-schedules`; só o delay aleatório é aplicado |
+| P6 | Limites de campanha (`daily_limit`, janela de horário, pausa a cada N) são gravados mas **não aplicados** pelo `run-schedules`; só o delay aleatório é aplicado **CORRIGIDO 11/12/2026** — `createCampaign` calcula os horários com `planCampaignSchedule` (`src/lib/campaign-plan.ts`, testado): intervalo aleatório entre mínimo e máximo, limite por dia e janela de horário (fuso de Brasília; padrão 08:00–20:00 no formulário). Pausa a cada N é suportada pelo cálculo, mas não tem campo na tela |
 | P7 | Gatilhos de chatbot `new_contact` e `out_of_hours` existem no CHECK/UI, mas o runtime não os trata |
 | P8 | Bloco `delay` do chatbot faz `setTimeout` de até 30 s **dentro da requisição do webhook**, que fica presa enquanto isso |
 | P9 | `keyword_responses.response_media_url` é enviado como **texto** (link), não como mídia |
