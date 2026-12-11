@@ -237,14 +237,21 @@ export async function runChatbot(ctx: {
   const { data: contact } = await supabase.from("contacts").select("name").eq("id", contact_id).maybeSingle();
   const contactName = contact?.name ?? null;
 
-  // Try to resume active session
-  const { data: activeSession } = await supabase
+  // Try to resume active session. Pode haver mais de uma (corrida entre webhooks):
+  // usa a mais recente e encerra as outras, em vez de maybeSingle() que daria erro e pararia o bot.
+  const { data: activeRows } = await supabase
     .from("chatbot_sessions")
     .select("*")
     .eq("contact_id", contact_id)
     .eq("company_id", instance.company_id)
     .eq("status", "active")
-    .maybeSingle();
+    .order("updated_at", { ascending: false })
+    .limit(5);
+  const activeSession = activeRows?.[0] ?? null;
+  const staleIds = (activeRows ?? []).slice(1).map((r: any) => r.id);
+  if (staleIds.length) {
+    await supabase.from("chatbot_sessions").update({ status: "completed" }).in("id", staleIds);
+  }
 
   let flowId: string | null = null;
   let currentBlockId: string | null = null;
@@ -720,21 +727,26 @@ export async function storeInbound(
   await supabase.from("conversations").update(convPatch).eq("id", convId);
 
   // Chatbot runner: only for inbound text-like content, and never for groups.
+  // Roda em segundo plano (EdgeRuntime.waitUntil) para o webhook responder logo, mesmo com bloco "Aguardar".
   if (!m.fromMe && !m.isGroup && m.message_type !== "reaction") {
     const userText = (m.content ?? m.caption ?? "").trim();
-    try {
-      await runChatbot({
-        instance,
-        contact_id: contactId,
-        conversation_id: convId,
-        phone: m.phone,
-        user_text: userText,
-        remote_jid: m.remoteJid,
-      });
-    } catch (e) {
-      console.error("chatbot runner error:", e);
-    }
+    const job = runChatbot({
+      instance,
+      contact_id: contactId,
+      conversation_id: convId,
+      phone: m.phone,
+      user_text: userText,
+      remote_jid: m.remoteJid,
+    }).catch((e) => console.error("chatbot runner error:", e));
+    runInBackground(job);
   }
+}
+
+/** Mantém a tarefa viva depois da resposta HTTP; sem EdgeRuntime (testes/local), apenas aguarda. */
+function runInBackground(job: Promise<unknown>): void {
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === "function") rt.waitUntil(job);
+  else void job;
 }
 
 const STATUS_RANK: Record<string, number> = { pending: 0, received: 0, sent: 1, delivered: 2, read: 3 };

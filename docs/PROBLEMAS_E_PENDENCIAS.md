@@ -18,9 +18,9 @@
 |---|---|
 | P6 | Limites de campanha (`daily_limit`, janela de horário, pausa a cada N) são gravados mas **não aplicados** pelo `run-schedules`; só o delay aleatório é aplicado **CORRIGIDO 11/12/2026** — `createCampaign` calcula os horários com `planCampaignSchedule` (`src/lib/campaign-plan.ts`, testado): intervalo aleatório entre mínimo e máximo, limite por dia e janela de horário (fuso de Brasília; padrão 08:00–20:00 no formulário). Pausa a cada N é suportada pelo cálculo, mas não tem campo na tela |
 | P7 | Gatilhos de chatbot `new_contact` e `out_of_hours` existem no CHECK/UI, mas o runtime não os trata |
-| P8 | Bloco `delay` do chatbot faz `setTimeout` de até 30 s **dentro da requisição do webhook**, que fica presa enquanto isso |
+| P8 | Bloco `delay` do chatbot faz `setTimeout` de até 30 s **dentro da requisição do webhook**, que fica presa enquanto isso  **CORRIGIDO 11/12/2026** — o chatbot roda em segundo plano (`EdgeRuntime.waitUntil` em `_shared/inbound.ts`); o webhook responde na hora e o "Aguardar" segue funcionando |
 | P9 | `keyword_responses.response_media_url` é enviado como **texto** (link), não como mídia |
-| P10 | `runChatbot` usa `maybeSingle()` em `chatbot_sessions` ativas: com 2 sessões ativas para o mesmo contato dá erro e o bot para (o próprio código evita esse padrão em `findConversation`) |
+| P10 | `runChatbot` usa `maybeSingle()` em `chatbot_sessions` ativas: com 2 sessões ativas para o mesmo contato dá erro e o bot para (o próprio código evita esse padrão em `findConversation`)  **CORRIGIDO 11/12/2026** — usa a sessão ativa mais recente (`updated_at`) e encerra as demais como `completed` |
 | P11 | Cadastro público em `/auth` cria uma **empresa nova com o usuário como admin**. Qualquer pessoa com a URL cria um workspace. Pode ser intencional (SaaS), mas precisa de decisão |
 | P12 | `ai_config.default_model` tem default `gpt-4o-mini` no banco; o gateway espera nomes como `google/gemini-2.5-flash`. Linha criada sem modelo explícito pode falhar — PRECISA DE VALIDAÇÃO |
 | P13 | Credenciais Evolution por instância (`instances.evolution_url/apikey`) só são usadas pelo webhook; as server functions usam sempre a configuração global . **[04/12/2026]** Instâncias da Meta já têm credenciais próprias (`meta_*`); para a Evolution continua igual |
