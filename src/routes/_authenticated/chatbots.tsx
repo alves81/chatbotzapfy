@@ -27,6 +27,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Plus, Trash2, Save, ArrowLeft, MessageSquare, HelpCircle, GitBranch, Clock, Users, Play, Square, Pencil } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { HowItWorks } from "@/components/how-it-works";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -127,9 +128,22 @@ function FlowList() {
         title="Fluxos de chatbot"
         description="Automatize atendimentos com fluxos visuais."
         actions={
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" /> Novo fluxo
-          </Button>
+          <>
+            <HowItWorks
+              title="Como funciona o chatbot"
+              steps={[
+                <>Crie um fluxo e escolha o <b>gatilho</b>: palavra-chave, primeira mensagem do contato, qualquer mensagem ou fora do horário.</>,
+                <>No editor, ligue os blocos a partir do <b>Início</b>: enviar mensagem, pergunta, condição, aguardar, transferir para fila e fim.</>,
+                <>Na <b>Condição</b>, o texto de cada ligação é a palavra que o cliente precisa digitar (ex.: "1", "boleto"). Uma ligação sem texto vale para qualquer outra resposta.</>,
+                <>Use <b>Transferir p/ fila</b> para passar a conversa a um atendente. Depois disso o bot para de responder.</>,
+                <>Deixe o fluxo como <b>Ativo</b> para ele começar a responder.</>,
+              ]}
+              note="As respostas do bot aparecem na conversa com o rótulo “Bot”."
+            />
+            <Button size="sm" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" /> Novo fluxo
+            </Button>
+          </>
         }
       />
 

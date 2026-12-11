@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { HowItWorks } from "@/components/how-it-works";
 import { plural } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,6 +129,16 @@ function Page() {
           description="Segmente contatos, aplique modelos e acompanhe cada envio agendado."
           actions={
             <>
+            <HowItWorks
+              title="Como funciona uma campanha"
+              steps={[
+                <>Clique em <b>Nova campanha</b>, escolha o número que vai enviar e um <b>modelo</b> ou uma mensagem própria.</>,
+                <>Escolha os destinatários: todos os contatos, os de uma <b>tag</b> ou uma seleção manual.</>,
+                <>Defina quando enviar, o <b>intervalo</b> entre mensagens e o <b>limite por dia</b>. Intervalos maiores protegem o número de bloqueio.</>,
+                <>Acompanhe em <b>Detalhes</b> quem recebeu, quem leu e quem deu erro. Dá para cancelar enquanto ainda houver envios pendentes.</>,
+              ]}
+              note="Números na API oficial da Meta só enviam campanhas com modelos aprovados pela Meta."
+            />
             <Button variant="outline" size="sm" onClick={() => void campaignsQuery.refetch()}>
               <RefreshCcw className="mr-2 h-4 w-4" /> Atualizar
             </Button>
