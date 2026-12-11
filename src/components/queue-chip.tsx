@@ -2,13 +2,13 @@ import { cn } from "@/lib/utils";
 
 type QueueLike = { name: string; color?: string | null };
 
-/** Fila como um tubo colorido do código de fibras, sempre com o nome escrito. */
+/** Fila: ponto colorido + nome (a cor nunca aparece sozinha). */
 export function QueueChip({ queue, className }: { queue: QueueLike; className?: string }) {
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground", className)}>
       <span
         aria-hidden="true"
-        className="h-2 w-3.5 shrink-0 rounded-full ring-1 ring-inset ring-black/10"
+        className="h-2 w-2 shrink-0 rounded-full ring-1 ring-inset ring-black/10"
         style={{ backgroundColor: queue.color || "var(--color-muted-foreground)" }}
       />
       <span className="truncate">{queue.name}</span>
@@ -16,7 +16,7 @@ export function QueueChip({ queue, className }: { queue: QueueLike; className?: 
   );
 }
 
-/** Faixa segmentada com a proporção de conversas por fila, como fibras dentro de um tubo. */
+/** Faixa segmentada com a proporção de conversas por fila. */
 export function QueueFiberBar({
   segments,
   className,

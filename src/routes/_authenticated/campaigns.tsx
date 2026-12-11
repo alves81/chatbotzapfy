@@ -53,7 +53,7 @@ const statusMap: Record<string, { label: string; className: string; icon: typeof
   scheduled: { label: "Agendada", className: "bg-accent text-accent-foreground dark:text-primary", icon: CalendarClock },
   running: { label: "Enviando", className: "bg-primary/10 text-primary", icon: Send },
   completed: { label: "Concluída", className: "bg-muted text-muted-foreground", icon: CheckCircle2 },
-  paused: { label: "Pausada", className: "bg-warning/15 text-[#a14e0a] dark:text-warning", icon: PauseCircle },
+  paused: { label: "Pausada", className: "bg-warning/15 text-[#b45309] dark:text-warning", icon: PauseCircle },
   cancelled: { label: "Cancelada", className: "bg-destructive/15 text-destructive", icon: XCircle },
 };
 

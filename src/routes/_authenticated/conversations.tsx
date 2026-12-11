@@ -1129,7 +1129,7 @@ function Page() {
                     }
                   }}
                   className={`group flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
-                    active ? "bg-accent" : ""
+                    active ? "bg-accent shadow-[inset_3px_0_0_var(--color-primary)]" : ""
                   } ${waiting ? "border-l-4 border-l-destructive" : ""}`}
                 >
                   {convSelectMode && (
@@ -1189,7 +1189,7 @@ function Page() {
                         const tone = waitTone(ms);
                         return (
                           <span
-                            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${tone === "late" ? "text-destructive" : tone === "warn" ? "text-[#a14e0a] dark:text-warning" : "text-muted-foreground"}`}
+                            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${tone === "late" ? "text-destructive" : tone === "warn" ? "text-[#b45309] dark:text-warning" : "text-muted-foreground"}`}
                             title="Tempo desde a última mensagem do cliente"
                           >
                             <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(ms)}
@@ -1947,7 +1947,7 @@ function MessageBubble({
       <div
         className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? `bg-accent text-foreground dark:bg-[#1f3a63] dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
+            ? `border border-[#bbf7d0] bg-[#dcfce7] text-foreground dark:border-transparent dark:bg-[#14532d] dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
             : `bg-card text-foreground border border-border ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
         }`}
       >

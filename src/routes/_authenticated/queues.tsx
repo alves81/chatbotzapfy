@@ -117,7 +117,7 @@ function Page() {
                     <div>
                       <QueueChip queue={q} className="text-sm font-semibold" />
                       {qMembers.length === 0 ? (
-                        <p className="mt-1 text-xs font-medium text-[#a14e0a] dark:text-warning">Nenhum atendente nesta fila: conversas transferidas para ela ficarão sem dono.</p>
+                        <p className="mt-1 text-xs font-medium text-[#b45309] dark:text-warning">Nenhum atendente nesta fila: conversas transferidas para ela ficarão sem dono.</p>
                       ) : (
                         <p className="mt-1 text-xs text-muted-foreground">{plural(qMembers.length, "membro", "membros")}</p>
                       )}
@@ -168,8 +168,8 @@ function Page() {
                 <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </div>
               <div>
-                <Label>Cor da fibra</Label>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Cor da fibra">
+                <Label>Cor</Label>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Cor da fila">
                   {FIBER_COLORS.map((f) => (
                     <button
                       key={f.hex}

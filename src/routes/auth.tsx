@@ -80,7 +80,7 @@ function AuthPage() {
         <div className="mb-6 flex items-center justify-center gap-3">
           <ZapinMark className="h-11 w-11" />
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-wide">Zapin</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Zapin</h1>
             <p className="text-xs text-muted-foreground">Atendimento por WhatsApp para provedores</p>
           </div>
         </div>

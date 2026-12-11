@@ -127,8 +127,8 @@ export function AppSidebar() {
           <ZapinMark className="h-8 w-8 shrink-0" />
           {!collapsed && (
             <div className="flex flex-col leading-tight">
-              <span className="font-display text-lg font-bold tracking-wide text-white">Zapin</span>
-              <span className="text-xs text-sidebar-foreground/70">Atendimento para provedores</span>
+              <span className="text-lg font-bold text-foreground">Zapin</span>
+              <span className="text-xs text-muted-foreground">Atendimento para provedores</span>
             </div>
           )}
         </div>
