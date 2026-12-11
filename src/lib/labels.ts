@@ -57,3 +57,23 @@ export const recipientStatusLabel = pick(RECIPIENT_STATUS);
 export const flowStatusLabel = pick(FLOW_STATUS);
 export const triggerTypeLabel = pick(TRIGGER_TYPE);
 export const templateCategoryLabel = pick(TEMPLATE_CATEGORY);
+
+const ORIGIN: Record<string, string> = {
+  bot: "Bot",
+  automation: "Resposta automática",
+  ai: "IA",
+  campaign: "Campanha",
+  phone: "Celular",
+};
+
+/** Quem enviou uma mensagem nossa. Vazio para mensagens antigas, sem origem registrada. */
+export function messageOriginLabel(origin: string | null | undefined, senderName?: string | null): string {
+  if (!origin) return "";
+  if (origin === "agent") return senderName?.trim() || "Atendente";
+  return ORIGIN[origin] ?? "";
+}
+
+/** Envio automático (sem pessoa digitando): bot, resposta automática, IA ou campanha. */
+export function isAutomatedOrigin(origin: string | null | undefined): boolean {
+  return origin === "bot" || origin === "automation" || origin === "ai" || origin === "campaign";
+}

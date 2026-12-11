@@ -465,10 +465,10 @@ async function runKeywordResponses(ctx: {
     if (!matchKeyword(r.keyword, r.match_type, user_text)) continue;
 
     if (r.response_text) {
-      await sendText(instance, conversation_id, remote_jid, String(r.response_text));
+      await sendText(instance, conversation_id, remote_jid, String(r.response_text), "automation");
     }
     if (r.response_media_url) {
-      await sendText(instance, conversation_id, remote_jid, String(r.response_media_url));
+      await sendText(instance, conversation_id, remote_jid, String(r.response_media_url), "automation");
     }
     const { error: logErr } = await supabase.from("automation_logs").insert({
       company_id: instance.company_id,
@@ -564,7 +564,7 @@ async function runAIFallback(ctx: {
     const json = await res.json();
     const reply = String(json?.choices?.[0]?.message?.content ?? "").trim();
     if (!reply) return;
-    await sendText(instance, conversation_id, remote_jid, reply);
+    await sendText(instance, conversation_id, remote_jid, reply, "ai");
   } catch (e) {
     console.error("AI fallback error:", e);
   }
@@ -664,10 +664,26 @@ export async function storeInbound(
     if (!media_url && opts.fallbackMediaUrl) media_url = opts.fallbackMediaUrl;
   }
 
+  // Mensagem nossa que chegou pelo webhook (não foi gravada pelo Zapin): campanha ou celular.
+  let origin: string | null = null;
+  if (m.fromMe) {
+    origin = "phone";
+    if (m.remoteId) {
+      const { data: rec } = await supabase
+        .from("campaign_recipients")
+        .select("id")
+        .eq("remote_message_id", m.remoteId)
+        .limit(1)
+        .maybeSingle();
+      if (rec) origin = "campaign";
+    }
+  }
+
   const { error: msgErr } = await supabase.from("messages").insert({
     company_id: instance.company_id,
     conversation_id: convId,
     from_me: m.fromMe,
+    origin,
     message_type: m.message_type,
     content: m.content,
     media_url,

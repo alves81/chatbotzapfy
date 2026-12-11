@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
-import { conversationStatusLabel, messageStatusLabel } from "@/lib/labels";
+import { conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -156,6 +156,9 @@ type InboxMessage = {
   timestamp: string | null;
   participant_jid?: string | null;
   participant_name?: string | null;
+  origin?: string | null;
+  sent_by_user_id?: string | null;
+  sender?: { name: string | null } | null;
 };
 
 function isOutbound(value: unknown) {
@@ -1364,7 +1367,9 @@ function Page() {
                   const sameSender =
                     !!prev &&
                     isOutbound(prev.from_me) === isOutbound(m.from_me) &&
-                    (prev.participant_jid ?? null) === (m.participant_jid ?? null);
+                    (prev.participant_jid ?? null) === (m.participant_jid ?? null) &&
+                    (prev.origin ?? null) === (m.origin ?? null) &&
+                    (prev.sent_by_user_id ?? null) === (m.sent_by_user_id ?? null);
                   return (
                     <div key={m.id} id={`msg-${m.id}`}>
                     <MessageBubble
@@ -1907,6 +1912,8 @@ function MessageBubble({
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   const showAuthor = isGroup && !mine && !!m.participant_name && !grouped;
+  const originLabel = mine && !grouped ? messageOriginLabel(m.origin, m.sender?.name) : "";
+  const automated = mine && isAutomatedOrigin(m.origin);
   const quotable = (m.content ?? m.caption ?? "").toString();
   return (
     <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
@@ -1947,10 +1954,13 @@ function MessageBubble({
       <div
         className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
-            ? `border border-[#bbf7d0] bg-[#dcfce7] text-foreground dark:border-transparent dark:bg-[#14532d] dark:text-white ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
+            ? `${automated ? "border border-[#e0e7ff] bg-[#eef2ff] text-foreground dark:border-transparent dark:bg-[#1e2448] dark:text-white" : "border border-[#bbf7d0] bg-[#dcfce7] text-foreground dark:border-transparent dark:bg-[#14532d] dark:text-white"} ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
             : `bg-card text-foreground border border-border ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
         }`}
       >
+        {originLabel && (
+          <p className="mb-0.5 text-xs font-medium text-muted-foreground dark:text-white/70">{originLabel}</p>
+        )}
         {showAuthor && (
           <p className="mb-0.5 text-xs font-semibold text-primary">
             {m.participant_name}

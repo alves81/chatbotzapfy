@@ -103,6 +103,10 @@ erDiagram
 - `messages.message_type` aceita também `template, reaction, interactive, unknown`.
 - `campaign_recipients.remote_message_id`: id da mensagem enviada, usado para gravar entregue/lido vindos do webhook. Índices parciais novos em `campaign_recipients.remote_message_id` e `messages.remote_message_id`.
 
+- **Migration `0006_origem_mensagem_nome_empresa` (11/12/2026):**
+  - `messages.origin` (`agent`, `bot`, `automation`, `ai`, `campaign`, `phone`; nulo em mensagens antigas) e `messages.sent_by_user_id` (FK `users`, `ON DELETE SET NULL`). Gravados pelas server functions do inbox (atendente), por `_shared/send.ts` (bot/automação/IA) e por `_shared/inbound.ts` em mensagens nossas que chegam pelo webhook (campanha se o id bate com `campaign_recipients.remote_message_id`, senão celular). A tela mostra o rótulo acima da bolha.
+  - `handle_new_user()`: cadastro sem nome de empresa cria "Empresa de <nome>" (antes "<nome>'s Workspace"); as empresas existentes com o nome antigo foram renomeadas.
+
 ## 4. Índices relevantes (além das chaves primárias)
 
 - `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone.

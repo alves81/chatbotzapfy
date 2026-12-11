@@ -1366,6 +1366,8 @@ export type Database = {
           message_type: string
           participant_jid: string | null
           participant_name: string | null
+          origin: string | null
+          sent_by_user_id: string | null
           remote_message_id: string | null
           status: string
           timestamp: string | null
@@ -1386,6 +1388,8 @@ export type Database = {
           message_type?: string
           participant_jid?: string | null
           participant_name?: string | null
+          origin?: string | null
+          sent_by_user_id?: string | null
           remote_message_id?: string | null
           status?: string
           timestamp?: string | null
@@ -1405,12 +1409,21 @@ export type Database = {
           message_type?: string
           participant_jid?: string | null
           participant_name?: string | null
+          origin?: string | null
+          sent_by_user_id?: string | null
           remote_message_id?: string | null
           status?: string
           timestamp?: string | null
           transcript?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "messages_sent_by_user_id_fkey"
+            columns: ["sent_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "messages_company_id_fkey"
             columns: ["company_id"]

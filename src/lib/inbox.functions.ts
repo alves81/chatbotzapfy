@@ -130,7 +130,7 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select(
-        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name"
+        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name)"
       )
       .eq("conversation_id", data.conversation_id)
       .order("timestamp", { ascending: false })
@@ -178,6 +178,8 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
           company_id: (conv as any).company_id,
           conversation_id: data.conversation_id,
           from_me: true,
+          origin: "agent",
+          sent_by_user_id: String(context.userId),
           message_type: "text",
           content: data.text,
           status: "sent",
@@ -217,6 +219,8 @@ export const sendInboxTemplate = createServerFn({ method: "POST" })
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
       from_me: true,
+      origin: "agent",
+      sent_by_user_id: String(context.userId),
       message_type: "template",
       content: body,
       status: "sent",
@@ -300,6 +304,8 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
       from_me: true,
+      origin: "agent",
+      sent_by_user_id: String(context.userId),
       message_type: data.mediatype,
       content: null,
       caption: data.caption ?? null,
@@ -339,6 +345,8 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
         company_id: (conv as any).company_id,
         conversation_id: data.conversation_id,
         from_me: true,
+        origin: "agent",
+        sent_by_user_id: String(context.userId),
         message_type: "audio",
         content: null,
         media_url: signedUrl,
@@ -723,6 +731,8 @@ export const startNewConversation = createServerFn({ method: "POST" })
       company_id: profile.company_id,
       conversation_id: conversationId,
       from_me: true,
+      origin: "agent",
+      sent_by_user_id: String(context.userId),
       message_type: data.template_id ? "template" : "text",
       content,
       status: "sent",
@@ -914,6 +924,8 @@ export const forwardMessages = createServerFn({ method: "POST" })
           company_id: profile.company_id,
           conversation_id: conversationId,
           from_me: true,
+          origin: "agent",
+          sent_by_user_id: String(context.userId),
           message_type: isMedia ? type : "text",
           content: isMedia ? null : String(m.content ?? m.caption ?? ""),
           caption: isMedia ? m.caption ?? null : null,

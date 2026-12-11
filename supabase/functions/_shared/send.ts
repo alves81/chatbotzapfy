@@ -75,7 +75,15 @@ async function sendViaMeta(instance: any, to: string, text: string): Promise<str
 }
 
 /** `remoteJid` pode ser um JID da Evolution (5531…@s.whatsapp.net) ou o wa_id da Meta. */
-export async function sendText(instance: any, conversation_id: string, remoteJid: string, text: string) {
+export type SendOrigin = "bot" | "automation" | "ai";
+
+export async function sendText(
+  instance: any,
+  conversation_id: string,
+  remoteJid: string,
+  text: string,
+  origin: SendOrigin = "bot",
+) {
   const number = remoteJid.split("@")[0];
   const remoteId =
     instance.provider === "meta" ? await sendViaMeta(instance, number, text) : await sendViaEvolution(instance, number, text);
@@ -85,6 +93,7 @@ export async function sendText(instance: any, conversation_id: string, remoteJid
     company_id: instance.company_id,
     conversation_id,
     from_me: true,
+    origin,
     message_type: "text",
     content: text,
     status: "sent",
