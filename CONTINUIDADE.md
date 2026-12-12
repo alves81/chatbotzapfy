@@ -27,13 +27,13 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Pendências
 1. **Próximo passo:** testar pela tela o P17 (publicado em 12/12/2026): cadastrar e importar um número já existente em outro formato. Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
-   - Há um par de contatos duplicados antigo ("Isabela" e "Isabela Alves", empresa "Empresa de Administrador"): juntar só com o OK do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 12/12/2026 — Claude
+- Contatos duplicados "Isabela" e "Isabela Alves" unidos no banco com o OK do usuário: agendamento transferido e "Isabela" apagado. Não há outros duplicados conhecidos.
 - P17: webhook testado em banco temporário já apagado (formatos, empresas separadas, grupo, duplicado antigo). Importação, cadastro e "Nova conversa" usam a mesma regra, com testes só da lógica.
 - P15 e P16: testados com 567 eventos reais reprocessados (só leitura), gravação em banco temporário já apagado, e download real de 5 mídias de álbum. Teste real em produção às 10:42: agendamento gravado na conversa com origem `campaign` e reação ligada à mensagem. Também chegou um modelo de empresa, gravado como texto. Álbum de fotos ainda sem teste ponta a ponta.
 - Teste real de agendamento PESSOAL → BORA: enviado às 10:03, uma única vez, reserva liberada. O teste revelou P15 e P16, ainda sem correção.
