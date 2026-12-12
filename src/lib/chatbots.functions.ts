@@ -114,6 +114,7 @@ const connectionSchema = z.object({
   from_block_id: z.string().uuid(),
   to_block_id: z.string().uuid(),
   condition_value: z.string().max(200).optional().nullable(),
+  option_label: z.string().trim().max(60).optional().nullable(),
 });
 
 export const saveFlowGraph = createServerFn({ method: "POST" })
@@ -187,6 +188,7 @@ export const saveFlowGraph = createServerFn({ method: "POST" })
           from_block_id: idMap.get(c.from_block_id) ?? c.from_block_id,
           to_block_id: idMap.get(c.to_block_id) ?? c.to_block_id,
           condition_value: c.condition_value ?? null,
+          option_label: c.option_label || null,
         }))
         .filter((r) => keepIds.has(r.from_block_id) && keepIds.has(r.to_block_id));
       if (rows.length) {

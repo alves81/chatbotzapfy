@@ -514,6 +514,7 @@ export type Database = {
           flow_id: string
           from_block_id: string
           id: string
+          option_label: string | null
           to_block_id: string
         }
         ComputedFields: never
@@ -524,6 +525,7 @@ export type Database = {
           flow_id: string
           from_block_id: string
           id?: string
+          option_label?: string | null
           to_block_id: string
         }
         Update: {
@@ -533,6 +535,7 @@ export type Database = {
           flow_id?: string
           from_block_id?: string
           id?: string
+          option_label?: string | null
           to_block_id?: string
         }
         Relationships: [
@@ -1353,6 +1356,7 @@ export type Database = {
       }
       messages: {
         Row: {
+          bot_choice: string | null
           caption: string | null
           company_id: string
           content: string | null
@@ -1376,6 +1380,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bot_choice?: string | null
           caption?: string | null
           company_id: string
           content?: string | null
@@ -1398,6 +1403,7 @@ export type Database = {
           transcript?: string | null
         }
         Update: {
+          bot_choice?: string | null
           caption?: string | null
           company_id?: string
           content?: string | null

@@ -402,6 +402,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
       source: c.from_block_id,
       target: c.to_block_id,
       label: c.condition_value ?? undefined,
+      data: { option_label: c.option_label ?? "" },
     }));
     setNodes(ns);
     setEdges(es);
@@ -461,11 +462,15 @@ function FlowEditor({ flowId }: { flowId: string }) {
       // Workaround: send edges with the actual node ids we assigned; on server we accept only real UUIDs.
       // We do a two-phase: first save without new edges, then reload and rebuild edges keyed by new ids.
       // Simpler: post edges using node.id (temp for new) — server filters those out. Then reload flow.
-      const connections = edges.map((e) => ({
-        from_block_id: e.source,
-        to_block_id: e.target,
-        condition_value: (e.label as string) ?? null,
-      }));
+      // Ligações com blocos ainda sem UUID vão na segunda gravação (onSuccess); aqui o servidor as recusaria.
+      const connections = edges
+        .filter((e) => !e.source.startsWith("new-") && !e.target.startsWith("new-"))
+        .map((e) => ({
+          from_block_id: e.source,
+          to_block_id: e.target,
+          condition_value: (e.label as string) ?? null,
+          option_label: ((e.data as any)?.option_label as string) || null,
+        }));
       return saveFn({ data: { flow_id: flowId, blocks, connections } });
     },
     onSuccess: async () => {
@@ -499,6 +504,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
             from_block_id: tempToReal.get(e.source) ?? e.source,
             to_block_id: tempToReal.get(e.target) ?? e.target,
             condition_value: (e.label as string) ?? null,
+            option_label: ((e.data as any)?.option_label as string) || null,
           }))
           .filter((c) => freshIds.has(c.from_block_id) && freshIds.has(c.to_block_id));
         await saveFn({ data: { flow_id: flowId, blocks: blocks2, connections: connections2 } });
@@ -701,8 +707,9 @@ function FlowEditor({ flowId }: { flowId: string }) {
                   {edges
                     .filter((e) => e.source === selected)
                     .map((e) => (
-                      <div key={e.id} className="flex gap-1">
+                      <div key={e.id} className="space-y-1">
                         <Input
+                          aria-label="Condição da conexão"
                           placeholder="condição (opcional)"
                           value={(e.label as string) ?? ""}
                           onChange={(ev) => {
@@ -710,9 +717,27 @@ function FlowEditor({ flowId }: { flowId: string }) {
                             setDirty(true);
                           }}
                         />
+                        {selectedType === "condition" && !!e.label && (
+                          <Input
+                            aria-label={`Nome da opção ${e.label}`}
+                            placeholder="nome da opção, ex.: 2ª via do boleto"
+                            maxLength={60}
+                            value={((e.data as any)?.option_label as string) ?? ""}
+                            onChange={(ev) => {
+                              const option_label = ev.target.value;
+                              setEdges((eds) => eds.map((x) => (x.id === e.id ? { ...x, data: { ...x.data, option_label } } : x)));
+                              setDirty(true);
+                            }}
+                          />
+                        )}
                       </div>
                     ))}
                 </div>
+                {selectedType === "condition" && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Preencha a condição e dê um nome à opção: o atendente verá "Escolheu: …" na resposta do cliente.
+                  </p>
+                )}
               </div>
             )}
           </CardContent>

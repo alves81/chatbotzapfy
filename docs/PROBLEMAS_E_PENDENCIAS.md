@@ -60,8 +60,10 @@
 
 ### Interface (crítica de design, 08/12/2026: 21/40 → ~31/40)
 - **Feito em 11/12/2026:** rótulo de quem enviou cada mensagem (migration 0006), nome padrão "Empresa de <nome>", ações em massa em Contatos, Dashboard reorganizado, "Como funciona" em Chatbots e Campanhas, direção visual "padrão da categoria".
-- **"Escolheu: …" nas respostas a menus do bot — adiado por decisão (11/12/2026):** exigiria coluna nova e um campo de nome por ligação no editor; o ganho é pequeno porque a pergunta do bot com as opções fica logo acima da resposta do cliente na conversa.
-- **Celular — adiado por decisão (11/12/2026):** barra inferior de navegação só quando os atendentes passarem a usar o celular; hoje o uso é no desktop.
+- **"Escolheu: …" — feito em 12/12/2026 (migration 0009):** no bloco Condição do chatbot, cada conexão ganha um "nome da opção" opcional; quando a resposta do cliente casa com ela, o bot grava `messages.bot_choice` e o Atendimento mostra "Escolheu: …" na mensagem. Sem nome preenchido, nada muda.
+- **Celular — feito em 12/12/2026:** barra inferior (`src/components/mobile-nav.tsx`) com Atender, Contatos, Funil, Avisos e Menu; some com a conversa aberta.
+- **Corrigido junto:** no editor de chatbot, salvar um bloco novo já conectado era recusado pelo servidor (id temporário não é UUID); agora a ligação vai na segunda gravação.
+- **IA e transcrição dependem do Lovable AI Gateway** (`LOVABLE_API_KEY`). Estão desligadas no Zapin; sem o Lovable, ligá-las exige trocar de provedor (OpenAI, Gemini ou Anthropic direto).
 
 ## 4. Ainda a investigar (precisa de acesso ao ambiente real)
 - Estado real dos CHECKs de `chatbot_blocks` e `keyword_responses` no banco (P1, P2) e se há fluxos/respostas gravados.

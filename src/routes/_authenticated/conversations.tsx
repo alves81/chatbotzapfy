@@ -32,6 +32,7 @@ import {
   Clock,
   Smartphone,
   CalendarClock,
+  ListChecks,
   Reply,
   Forward,
   ChevronLeft,
@@ -160,6 +161,7 @@ type InboxMessage = {
   sent_by_user_id?: string | null;
   sender?: { name: string | null } | null;
   reply_to_message_id?: string | null;
+  bot_choice?: string | null;
 };
 
 function isOutbound(value: unknown) {
@@ -918,16 +920,16 @@ function Page() {
 
 
   return (
-    <AppShell title="Atendimento">
+    <AppShell title="Atendimento" hideMobileNav={!!selectedId}>
       <CollapseSidebarOnChat active={!!selectedId} />
-      <div className={`grid h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px]" : ""}`}>
+      <div className={`grid ${selectedId ? "h-[calc(100dvh-5.5rem)]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))]"} md:h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px]" : ""}`}>
 
         {/* LEFT — list */}
         {/* Celular: nova conversa no alcance do polegar */}
         {!selectedId && (
           <Button
             size="icon"
-            className="fixed bottom-5 right-5 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-5 z-30 h-14 w-14 rounded-full shadow-lg md:hidden"
             onClick={() => setNewConvOpen(true)}
             aria-label="Nova conversa"
           >
@@ -2022,6 +2024,11 @@ function MessageBubble({
           <img src={m.media_url} alt="" className="mb-1 h-24 w-24" />
         )}
         {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.content ?? m.caption}</p>}
+        {!mine && m.bot_choice && (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" title="Opção do menu do bot">
+            <ListChecks className="h-3 w-3 shrink-0" aria-hidden /> Escolheu: <span className="font-medium text-foreground">{m.bot_choice}</span>
+          </p>
+        )}
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}

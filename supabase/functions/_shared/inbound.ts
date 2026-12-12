@@ -231,8 +231,10 @@ export async function runChatbot(ctx: {
   phone: string;
   user_text: string;
   remote_jid: string;
+  message_id?: string | null;
 }) {
   const { instance, contact_id, conversation_id, user_text, remote_jid } = ctx;
+  let choiceSaved = false;
 
   // Load contact for name
   const { data: contact } = await supabase.from("contacts").select("name").eq("id", contact_id).maybeSingle();
@@ -436,7 +438,12 @@ export async function runChatbot(ctx: {
     }
     if (block.type === "condition") {
       // Route depends on user_text — pick matching outgoing edge
-      currentBlockId = await pickNextBlock(block, user_text);
+      currentBlockId = await pickNextBlock(block, user_text, async (label) => {
+        if (choiceSaved || !ctx.message_id) return;
+        choiceSaved = true;
+        const { error } = await supabase.from("messages").update({ bot_choice: label }).eq("id", ctx.message_id);
+        if (error) console.error("bot_choice update failed:", error.message);
+      });
       continue;
     }
     if (block.type === "transfer") {
@@ -618,16 +625,24 @@ async function runAIFallback(ctx: {
 
 
 
-async function pickNextBlock(block: { id: string; flow_id: string; type: string }, userText: string): Promise<string | null> {
+async function pickNextBlock(
+  block: { id: string; flow_id: string; type: string },
+  userText: string,
+  /** Chamado quando a resposta casou com uma opção que tem nome ("Escolheu: …" no Atendimento). */
+  onChoice?: (label: string) => Promise<void>,
+): Promise<string | null> {
   const { data: conns } = await supabase
     .from("chatbot_connections")
-    .select("to_block_id, condition_value")
+    .select("to_block_id, condition_value, option_label")
     .eq("from_block_id", block.id);
   if (!conns?.length) return null;
   if (block.type === "condition") {
     const t = userText.toLowerCase();
     const match = conns.find((c: any) => c.condition_value && t.includes(String(c.condition_value).toLowerCase()));
-    if (match) return match.to_block_id;
+    if (match) {
+      if (match.option_label) await onChoice?.(match.option_label);
+      return match.to_block_id;
+    }
     const fallback = conns.find((c: any) => !c.condition_value);
     return (fallback ?? conns[0]).to_block_id;
   }
@@ -739,7 +754,7 @@ export async function storeInbound(
     reply_to_message_id = q?.id ?? null;
   }
 
-  const { error: msgErr } = await supabase.from("messages").insert({
+  const { data: inserted, error: msgErr } = await supabase.from("messages").insert({
     company_id: instance.company_id,
     conversation_id: convId,
     from_me: m.fromMe,
@@ -756,7 +771,7 @@ export async function storeInbound(
     timestamp: m.timestamp,
     participant_jid: m.participantJid ?? null,
     participant_name: m.participantName ?? null,
-  });
+  }).select("id").maybeSingle();
   if (msgErr) {
     console.error("insert message failed:", msgErr.message);
     return;
@@ -791,6 +806,7 @@ export async function storeInbound(
       phone: m.phone,
       user_text: userText,
       remote_jid: m.remoteJid,
+      message_id: inserted?.id ?? null,
     }).catch((e) => console.error("chatbot runner error:", e));
     runInBackground(job);
   }

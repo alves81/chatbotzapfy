@@ -130,7 +130,7 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select(
-        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name), reply_to_message_id"
+        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, bot_choice, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name), reply_to_message_id"
       )
       .eq("conversation_id", data.conversation_id)
       .order("timestamp", { ascending: false })
