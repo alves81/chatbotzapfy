@@ -28,6 +28,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Pendências
 1. **Próximo passo:** publicar a `fix/permissao-apagar` (com o OK do usuário) e conferir com um login de atendente. Testar também pela tela o P17: cadastrar e importar um número já existente em outro formato. Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo depende de resposta do usuário.
+   - P18: usuário desativado continua com acesso ao sistema. Corrigir depende do OK do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
