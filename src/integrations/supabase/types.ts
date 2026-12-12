@@ -1683,6 +1683,7 @@ export type Database = {
           created_by: string | null
           id: string
           instance_id: string | null
+          locked_until: string | null
           message: string | null
           monthly_day: number | null
           next_run_at: string | null
@@ -1703,6 +1704,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           instance_id?: string | null
+          locked_until?: string | null
           message?: string | null
           monthly_day?: number | null
           next_run_at?: string | null
@@ -1722,6 +1724,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           instance_id?: string | null
+          locked_until?: string | null
           message?: string | null
           monthly_day?: number | null
           next_run_at?: string | null

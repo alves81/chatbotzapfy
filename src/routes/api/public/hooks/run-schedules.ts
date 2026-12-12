@@ -1,5 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+/** Tempo máximo de uma rodada; menor que o intervalo do cron (1 min). */
+const RUN_BUDGET_MS = 45_000;
+/** Validade da reserva: se o processo cair no meio do envio, o agendamento volta a ficar disponível depois disso. */
+const LOCK_MS = 15 * 60_000;
+
 /**
  * Called by pg_cron every minute.
  * Fetches all pending schedules whose next_run_at <= now() and sends them via the instance provider
@@ -37,12 +42,12 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
         const nowIso = new Date().toISOString();
         const { data: due, error } = await supabaseAdmin
           .from("schedules")
-          .select(
-            "id, company_id, contact_id, campaign_id, instance_id, template_id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, status, next_run_at"
-          )
+          .select("id, instance_id")
           .eq("status", "pending")
           .not("next_run_at", "is", null)
           .lte("next_run_at", nowIso)
+          .or(`locked_until.is.null,locked_until.lt.${nowIso}`)
+          .order("next_run_at")
           .limit(50);
 
         if (error) {
@@ -69,8 +74,32 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
 
         let ok = 0;
         let fail = 0;
+        const startedAt = Date.now();
 
-        for (const s of due) {
+        for (const candidate of due) {
+          // O cron roda a cada minuto: o que sobrar fica para a próxima rodada.
+          if (Date.now() - startedAt > RUN_BUDGET_MS) break;
+
+          // Reserva atômica: outra rodada pode ter lido o mesmo agendamento; só quem reserva envia.
+          const claimedAt = Date.now();
+          const claimIso = new Date(claimedAt).toISOString();
+          const { data: s, error: claimErr } = await supabaseAdmin
+            .from("schedules")
+            .update({ locked_until: new Date(claimedAt + LOCK_MS).toISOString() })
+            .eq("id", candidate.id)
+            .eq("status", "pending")
+            .lte("next_run_at", claimIso)
+            .or(`locked_until.is.null,locked_until.lt.${claimIso}`)
+            .select(
+              "id, company_id, contact_id, campaign_id, instance_id, template_id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, status, next_run_at"
+            )
+            .maybeSingle();
+          if (claimErr) {
+            console.error("run-schedules: falha ao reservar", candidate.id, claimErr.message);
+            continue;
+          }
+          if (!s) continue;
+
           let sendError: string | null = null;
           let sentText = "";
           let remoteId: string | null = null;
@@ -83,7 +112,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
                 : Promise.resolve({ data: null, error: null } as any),
             ]);
             const contact = contactRes.data;
-            const inst = instById.get(s.instance_id!) as any;
+            const inst = instById.get(candidate.instance_id!) as any;
             const tpl = tplRes.data as { body: string; source: string } | null;
             if (!contact?.phone) throw new Error("Contato sem telefone");
             if (!inst) throw new Error("Instância não encontrada");
@@ -133,6 +162,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
               .update({
                 status: sendError ? "error" : "sent",
                 next_run_at: null,
+                locked_until: null,
               })
               .eq("id", s.id);
           } else {
@@ -148,6 +178,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
               .from("schedules")
               .update({
                 next_run_at: next ? next.toISOString() : null,
+                locked_until: null,
                 status: "pending",
               })
               .eq("id", s.id);
@@ -198,7 +229,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
           }
         }
 
-        return new Response(JSON.stringify({ processed: due.length, ok, fail }), {
+        return new Response(JSON.stringify({ processed: ok + fail, ok, fail }), {
           headers: { "Content-Type": "application/json" },
         });
       },
