@@ -99,6 +99,13 @@
       "when": 1797163200000,
       "tag": "0013_usuario_desativado_sem_acesso",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797249600000,
+      "tag": "0014_ninguem_muda_o_proprio_cargo",
+      "breakpoints": true
     }
   ]
 }

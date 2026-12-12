@@ -135,7 +135,7 @@ Views: **nenhuma**.
 | `app_private.get_role(uuid)` | SECURITY DEFINER | Papel do usuário |
 | `app_private.has_role(uuid, text)` / `has_any_role(uuid, text[])` | SECURITY DEFINER | Checagem de papel nas políticas |
 | `public.handle_new_user()` | trigger em `auth.users` (`on_auth_user_created`) | Cria `public.users` e uma empresa própria ("<nome>'s Workspace") como `admin` para cada novo cadastro. Ignora `role`/`company_id` vindos do metadata do cliente (proteção contra escalonamento). Usuários criados pela tela Usuários são depois reatribuídos pelo servidor. |
-| `public.prevent_user_self_privilege_escalation()` | trigger em `users` | Impede que o usuário altere o próprio papel/empresa |
+| `public.prevent_user_self_privilege_escalation()` | trigger em `users` | Pela API, ninguém altera o próprio `role`, `company_id`, `is_active` ou `created_by`, nem admin ou super_admin (migration 0014). Chamadas do servidor (sem `auth.uid()`) passam |
 | `public.set_updated_at()` | trigger | Atualiza `updated_at` |
 | `public.verify_cron_secret(text)` | SECURITY DEFINER | Valida o segredo enviado pelo pg_cron às rotas `/api/public/hooks/*`. **[REVISÃO]** compara com o segredo do **Supabase Vault** `cron_run_schedules` (não há variável de ambiente `CRON_SECRET`). Execução revogada de anon/authenticated; chamada pelo servidor com service role |
 | `app_private.log_conversation_received()` | trigger `trg_conversation_received` em `conversations` (AFTER INSERT OR UPDATE OF status) | Grava `activity_logs.action = 'conversation_received'` quando a conversa entra ou quando passa de `closed` para `pending` |
