@@ -78,6 +78,13 @@
       "when": 1796904000000,
       "tag": "0010_indices_e_reserva_envio",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796990400000,
+      "tag": "0011_conversa_criada_por_envio",
+      "breakpoints": true
     }
   ]
 }

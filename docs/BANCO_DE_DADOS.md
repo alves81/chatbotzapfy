@@ -112,6 +112,7 @@ erDiagram
 - **Migration `0008_resposta_citada` (11/12/2026):** `messages.reply_to_message_id` (FK `messages`, `ON DELETE SET NULL`): mensagem que responde a outra, enviada pelo Zapin ou recebida com citação.
 - **Migration `0009_escolha_do_menu` (12/12/2026):** `chatbot_connections.option_label` (nome da opção do menu) e `messages.bot_choice` (opção escolhida pelo cliente, gravada pelo bot).
 - **Migration `0010_indices_e_reserva_envio` (12/12/2026):** `schedules.locked_until` (reserva de 15 min feita pelo `run-schedules` antes de enviar) e índices em `messages`, `conversations`, `internal_notes` e tabelas do chatbot.
+- **Migration `0011_conversa_criada_por_envio` (12/12/2026):** `log_conversation_received` não registra conversa que nasce `closed` (criada por campanha/agendamento); o registro é feito quando o cliente responde.
 
 ## 4. Índices relevantes (além das chaves primárias)
 

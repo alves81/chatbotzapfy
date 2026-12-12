@@ -62,7 +62,7 @@ const ORIGIN: Record<string, string> = {
   bot: "Bot",
   automation: "Resposta automática",
   ai: "IA",
-  campaign: "Campanha",
+  campaign: "Campanha ou agendamento",
   phone: "Celular",
 };
 

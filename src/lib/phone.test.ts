@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactDisplayName, formatPhoneDisplay } from "./phone";
+import { contactDisplayName, formatPhoneDisplay, phoneVariants } from "./phone";
 
 describe("formatPhoneDisplay", () => {
   it("formata celular e fixo do Brasil com e sem DDI", () => {
@@ -33,5 +33,18 @@ describe("contactDisplayName", () => {
     expect(contactDisplayName("Ana Paula", "5531900000001")).toBe("Ana Paula");
     expect(contactDisplayName("553384043810", "553384043810")).toBe("+55 (33) 8404-3810");
     expect(contactDisplayName(null, "5531900000001")).toBe("+55 (31) 90000-0001");
+  });
+});
+
+describe("phoneVariants", () => {
+  it("cobre +, 55 e nono dígito", () => {
+    const v = phoneVariants("+5533999990000");
+    expect(v).toEqual(expect.arrayContaining(["+5533999990000", "5533999990000", "33999990000", "553399990000", "3399990000"]));
+    expect(phoneVariants("553399990000")).toContain("5533999990000");
+  });
+  it("não inventa nono dígito em telefone fixo nem em outro país", () => {
+    expect(phoneVariants("553332710000")).not.toContain("5533932710000");
+    expect(phoneVariants("+15614184138")).toEqual(["+15614184138", "15614184138"]);
+    expect(phoneVariants("")).toEqual([]);
   });
 });

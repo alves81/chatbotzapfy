@@ -7,7 +7,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 
 ## Estado atual (12/12/2026)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `3869930`, já na `main` (depois dele, só documentação).
-- **Banco:** migrations aplicadas até `0010_indices_e_reserva_envio`.
+- **Banco:** migrations aplicadas até `0010_indices_e_reserva_envio`. A `0011_conversa_criada_por_envio` **ainda não foi aplicada**; o instalador aplica ao publicar.
+- **Branch `fix/mensagens-no-atendimento`:** P15 e P16 corrigidos, aguardando o OK para publicar e juntar na `main`.
 - **Lovable:** não é mais usado.
 
 ## Exige autorização do usuário
@@ -26,13 +27,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** corrigir P15 e P16 (`docs/PROBLEMAS_E_PENDENCIAS.md`), na branch `fix/mensagens-no-atendimento`; aguarda o OK do usuário. Depois, seguir a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário (onde guardar; o que o atendente pode fazer).
+1. **Próximo passo:** publicar a `fix/mensagens-no-atendimento` (com o OK do usuário) e testar um agendamento e uma reação reais. Depois: P17 (contato duplicado por formato de telefone, exige autorização) e a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 12/12/2026 — Claude
+- P15 e P16: testados com 567 eventos reais reprocessados (só leitura), gravação em banco temporário já apagado, e download real de 5 mídias de álbum. Falta o teste pela tela após publicar.
 - Teste real de agendamento PESSOAL → BORA: enviado às 10:03, uma única vez, reserva liberada. O teste revelou P15 e P16, ainda sem correção.
 - Envio duplicado: `run-schedules.ts` reserva cada agendamento antes de enviar, com rodada de até 45 s. Se o processo cair entre enviar e gravar, o agendamento é reenviado depois de 15 min (risco aceito para não perder envios). Publicado em 12/12/2026.
 - Índices (migration 0010). Testado num banco temporário, já apagado: 30 tentativas simultâneas geram 1 reserva.

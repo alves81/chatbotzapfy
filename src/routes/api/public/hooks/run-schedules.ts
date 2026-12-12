@@ -38,6 +38,7 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
         const { getSender } = await import("@/lib/whatsapp/sender.server");
         const { sendApprovedTemplate } = await import("@/lib/whatsapp/templates.server");
         const { computeNextRunAt } = await import("@/lib/schedules.functions");
+        const { recordScheduledMessage } = await import("@/lib/scheduled-message.server");
 
         const nowIso = new Date().toISOString();
         const { data: due, error } = await supabaseAdmin
@@ -142,6 +143,15 @@ export const Route = createFileRoute("/api/public/hooks/run-schedules")({
               ({ remoteId } = await sender.sendText(number, text));
             }
             ok++;
+            await recordScheduledMessage(supabaseAdmin, {
+              company_id: s.company_id,
+              instance_id: candidate.instance_id!,
+              contact_id: s.contact_id!,
+              phone: contact.phone,
+              message_type: tpl?.source === "meta" ? "template" : "text",
+              content: sentText,
+              remote_message_id: remoteId,
+            });
           } catch (e) {
             sendError = e instanceof Error ? e.message : String(e);
             fail++;

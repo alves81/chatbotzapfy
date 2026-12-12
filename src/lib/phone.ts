@@ -94,6 +94,19 @@ export function toWaNumber(stored: string | null | undefined): string {
   return digits;
 }
 
+/**
+ * Formas em que o mesmo número pode estar gravado: com e sem "+", sem o 55 e, no Brasil,
+ * com e sem o nono dígito (o WhatsApp identifica muitos números sem ele).
+ */
+export function phoneVariants(stored: string | null | undefined): string[] {
+  const wa = toWaNumber(stored);
+  if (!wa) return [];
+  const forms = [wa];
+  if (/^55\d{2}9\d{8}$/.test(wa)) forms.push(wa.slice(0, 4) + wa.slice(5));
+  else if (/^55\d{2}[6-9]\d{7}$/.test(wa)) forms.push(`${wa.slice(0, 4)}9${wa.slice(4)}`);
+  return [...new Set([String(stored).trim(), ...forms.flatMap((f) => [f, `+${f}`, ...(f.startsWith("55") ? [f.slice(2)] : [])])])];
+}
+
 /** Telefone para exibição: "+55 (31) 90000-0001"; outros países: "+1 5614184138". */
 export function formatPhoneDisplay(stored: string | null | undefined): string {
   const raw = String(stored ?? "").trim();
