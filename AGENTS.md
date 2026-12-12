@@ -1,3 +1,4 @@
+- **Antes de começar, leia `CONTINUIDADE.md` (estado atual e próximo passo) e `CLAUDE.md` (regras, valem para qualquer agente). Ao terminar, atualize `CONTINUIDADE.md`.**
 - Chat media signed URLs use MEDIA_SIGNED_URL_TTL_SECONDS (src/lib/media.ts), kept equal to the webhook's SIGNED_URL_TTL — stored links must outlive the message history.
 - Audio transcription uses @lovable.dev/ai-gateway (openai/gpt-transcribe) in src/lib/transcribe.server.ts, saved to messages.transcript so search covers it.
 - Conversation open/close/transfer/forward actions write activity_logs (conversation_opened/closed/transferred, messages_forwarded) via logConvEvent in src/lib/inbox.functions.ts — /metrics counts these rows.

@@ -33,4 +33,4 @@ Instruções permanentes para qualquer trabalho neste repositório. Responder se
 - Segredos nunca no `.env` versionado; use `.env.local` ou os segredos do Supabase.
 
 ## Fluxo de trabalho
-1. Entender e citar os arquivos afetados → 2. Propor a mudança se ela tocar em regra de negócio, banco ou dependência, e aguardar o OK → 3. Implementar o mínimo → 4. Testar → 5. Atualizar a documentação → 6. Commit na branch da tarefa → 7. Reportar o que foi feito, o que foi testado e o que não foi.
+1. Entender e citar os arquivos afetados → 2. Propor a mudança se ela tocar em regra de negócio, banco ou dependência, e aguardar o OK → 3. Implementar o mínimo → 4. Testar → 5. Atualizar a documentação e o `CONTINUIDADE.md` → 6. Commit na branch da tarefa → 7. Reportar o que foi feito, o que foi testado e o que não foi.
