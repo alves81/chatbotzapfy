@@ -1,9 +1,22 @@
 import type { ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./app-sidebar";
+import { MobileNav } from "./mobile-nav";
+import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 
-export function AppShell({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+export function AppShell({
+  title,
+  actions,
+  hideMobileNav = false,
+  children,
+}: {
+  title: string;
+  actions?: ReactNode;
+  /** Esconde a barra inferior do celular (ex.: conversa aberta, para sobrar espaço ao campo de resposta). */
+  hideMobileNav?: boolean;
+  children: ReactNode;
+}) {
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full bg-background">
@@ -17,8 +30,16 @@ export function AppShell({ title, actions, children }: { title: string; actions?
               <ThemeToggle />
             </div>
           </header>
-          <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+          <main
+            className={cn(
+              "min-w-0 flex-1 p-4 md:p-6",
+              !hideMobileNav && "max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))]",
+            )}
+          >
+            {children}
+          </main>
         </div>
+        {!hideMobileNav && <MobileNav />}
       </div>
     </SidebarProvider>
   );

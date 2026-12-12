@@ -309,7 +309,7 @@ function ContactsList({ canManage }: { canManage: boolean }) {
             <div
               role="toolbar"
               aria-label="Ações nos contatos selecionados"
-              className="fixed bottom-4 left-1/2 z-40 flex w-[min(760px,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-background px-4 py-2 text-sm shadow-lg"
+              className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-40 md:bottom-4 flex w-[min(760px,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-lg border bg-background px-4 py-2 text-sm shadow-lg"
             >
               <span className="font-medium">{plural(n)} selecionado{n === 1 ? "" : "s"}</span>
               <Select value={bulkTag || undefined} onValueChange={setBulkTag}>
