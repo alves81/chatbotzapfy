@@ -64,6 +64,7 @@ docs/                      documentação
 - Recuperação: `/forgot-password` → e-mail → `/reset-password`.
 - `auth-provider.tsx` carrega sessão e perfil (`users.role`, `company_id`); `hasAnyRole()` é usado no menu.
 - Server functions: `requireSupabaseAuth` (`integrations/supabase/auth-middleware.ts`) valida o Bearer e cria um cliente Supabase **com o JWT do usuário** (RLS vale). `auth-attacher.ts` anexa o token nas chamadas.
+- **Usuário desativado:** o login é bloqueado no Auth (`ban_duration`, em `updateUser`), a RLS deixa de reconhecer a empresa dele e `requireSupabaseAuth` responde `ACCESS_DISABLED_MSG` (`lib/access.ts`); o `AuthProvider` encerra a sessão ao receber essa mensagem.
 - `supabaseAdmin` (`client.server.ts`, service role) é usado só depois de checar o papel no código: usuários, empresas, visões entre empresas, cron, transcrição.
 - Papéis: `super_admin` > `admin` > `supervisor` > `operator`. Admin só gerencia usuários `operator/supervisor` que **ele mesmo criou** (`users.created_by`).
 - **Atenção:** o controle por papel das telas é feito **no menu**. RLS isola por empresa, não por papel (ver `PROBLEMAS_E_PENDENCIAS.md`).

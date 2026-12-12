@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { banDuration } from "@/lib/access";
 
 const roleSchema = z.enum(["super_admin", "admin", "supervisor", "operator"]);
 const SUB_ROLES = ["operator", "supervisor"] as const;
@@ -173,6 +174,12 @@ export const updateUser = createServerFn({ method: "POST" })
       patch.company_id = data.company_id;
     }
 
+    if (data.is_active !== undefined) {
+      const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(data.id, {
+        ban_duration: banDuration(data.is_active),
+      });
+      if (banError) throw new Error(banError.message);
+    }
     const { error } = await supabaseAdmin.from("users").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

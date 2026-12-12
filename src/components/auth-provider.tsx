@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ACCESS_DISABLED_MSG, isAccessDisabled } from "@/lib/access";
 
 export type AppRole = "super_admin" | "admin" | "supervisor" | "operator";
 
@@ -42,12 +45,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const queryClient = useQueryClient();
+
+  const endDisabledSession = () => {
+    toast.error(ACCESS_DISABLED_MSG, { id: "access-disabled" });
+    setProfile(null);
+    void supabase.auth.signOut({ scope: "local" });
+  };
+
   const loadProfile = async (uid: string | undefined) => {
     if (!uid) {
       setProfile(null);
       return;
     }
     const p = await fetchProfile(uid);
+    if (p && !p.is_active) return endDisabledSession();
     setProfile(p);
   };
 
@@ -67,6 +79,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // Com o sistema aberto, a primeira consulta recusada encerra a sessão.
+  useEffect(
+    () =>
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type === "updated" && event.action.type === "failed" && isAccessDisabled(event.action.error))
+          endDisabledSession();
+      }),
+    [queryClient],
+  );
 
   const value: AuthContextValue = {
     session,

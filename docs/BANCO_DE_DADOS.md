@@ -131,7 +131,7 @@ Views: **nenhuma**.
 
 | Função | Tipo | Finalidade |
 |---|---|---|
-| `app_private.get_company_id(uuid)` | SECURITY DEFINER | Empresa do usuário; usada em todas as políticas RLS. **[REVISÃO]** criadas em `public` e movidas para `app_private` por migration posterior (`ALTER FUNCTION … SET SCHEMA`) |
+| `app_private.get_company_id(uuid)` | SECURITY DEFINER | Empresa do usuário **ativo** (nulo para desativado, migration 0013); usada em todas as políticas RLS. **[REVISÃO]** criadas em `public` e movidas para `app_private` por migration posterior (`ALTER FUNCTION … SET SCHEMA`) |
 | `app_private.get_role(uuid)` | SECURITY DEFINER | Papel do usuário |
 | `app_private.has_role(uuid, text)` / `has_any_role(uuid, text[])` | SECURITY DEFINER | Checagem de papel nas políticas |
 | `public.handle_new_user()` | trigger em `auth.users` (`on_auth_user_created`) | Cria `public.users` e uma empresa própria ("<nome>'s Workspace") como `admin` para cada novo cadastro. Ignora `role`/`company_id` vindos do metadata do cliente (proteção contra escalonamento). Usuários criados pela tela Usuários são depois reatribuídos pelo servidor. |

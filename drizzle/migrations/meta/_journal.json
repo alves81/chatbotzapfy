@@ -92,6 +92,13 @@
       "when": 1797076800000,
       "tag": "0012_apagar_por_papel",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797163200000,
+      "tag": "0013_usuario_desativado_sem_acesso",
+      "breakpoints": true
     }
   ]
 }
