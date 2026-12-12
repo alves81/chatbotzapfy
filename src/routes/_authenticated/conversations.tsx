@@ -2023,7 +2023,7 @@ function MessageBubble({
         {m.message_type === "sticker" && m.media_url && (
           <img src={m.media_url} alt="" className="mb-1 h-24 w-24" />
         )}
-        {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.content ?? m.caption}</p>}
+        {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction" ? `Reagiu com ${m.content}` : (m.content ?? m.caption)}</p>}
         {!mine && m.bot_choice && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" title="Opção do menu do bot">
             <ListChecks className="h-3 w-3 shrink-0" aria-hidden /> Escolheu: <span className="font-medium text-foreground">{m.bot_choice}</span>

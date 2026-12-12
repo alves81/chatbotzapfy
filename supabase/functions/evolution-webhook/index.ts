@@ -16,63 +16,12 @@ import {
   updateMessageStatus,
 } from "../_shared/inbound.ts";
 import { getGlobalEvolution } from "../_shared/send.ts";
+import { downloadRef, extractMessage, quotedIdOf } from "../_shared/evolution-parse.ts";
 
 function phoneFromJid(jid: string | undefined | null): string {
   if (!jid) return "";
   const left = jid.split("@")[0] ?? "";
   return digitsOnly(left.split(":")[0]);
-}
-
-/** stanzaId da mensagem citada: a Evolution põe o contextInfo na raiz ou dentro do nó do tipo. */
-function quotedIdOf(msg: any): string | null {
-  const direct = msg?.contextInfo?.stanzaId;
-  if (direct) return String(direct);
-  for (const node of Object.values(msg?.message ?? {})) {
-    const id = (node as any)?.contextInfo?.stanzaId;
-    if (id) return String(id);
-  }
-  return null;
-}
-
-function extractMessage(msg: any): {
-  message_type: string;
-  content: string | null;
-  media_mime_type: string | null;
-  file_name: string | null;
-  caption: string | null;
-  remote_url: string | null;
-  inline_b64: string | null;
-} {
-  const m = msg?.message ?? {};
-  if (m.conversation) {
-    return { message_type: "text", content: m.conversation, media_mime_type: null, file_name: null, caption: null, remote_url: null, inline_b64: null };
-  }
-  if (m.extendedTextMessage?.text) {
-    return { message_type: "text", content: m.extendedTextMessage.text, media_mime_type: null, file_name: null, caption: null, remote_url: null, inline_b64: null };
-  }
-  // Evolution v2 with webhookBase64=true may attach base64 either at message root
-  // or inside the specific media node. Capture both.
-  const rootB64: string | null = m.base64 ?? msg.base64 ?? null;
-  if (m.imageMessage) {
-    return { message_type: "image", content: null, media_mime_type: m.imageMessage.mimetype ?? "image/jpeg", file_name: null, caption: m.imageMessage.caption ?? null, remote_url: m.imageMessage.url ?? null, inline_b64: m.imageMessage.base64 ?? rootB64 };
-  }
-  if (m.videoMessage) {
-    return { message_type: "video", content: null, media_mime_type: m.videoMessage.mimetype ?? "video/mp4", file_name: null, caption: m.videoMessage.caption ?? null, remote_url: m.videoMessage.url ?? null, inline_b64: m.videoMessage.base64 ?? rootB64 };
-  }
-  if (m.audioMessage) {
-    return { message_type: "audio", content: null, media_mime_type: m.audioMessage.mimetype ?? "audio/ogg", file_name: null, caption: null, remote_url: m.audioMessage.url ?? null, inline_b64: m.audioMessage.base64 ?? rootB64 };
-  }
-  if (m.documentMessage) {
-    return { message_type: "document", content: null, media_mime_type: m.documentMessage.mimetype ?? null, file_name: m.documentMessage.fileName ?? null, caption: m.documentMessage.caption ?? null, remote_url: m.documentMessage.url ?? null, inline_b64: m.documentMessage.base64 ?? rootB64 };
-  }
-  if (m.stickerMessage) {
-    return { message_type: "sticker", content: null, media_mime_type: m.stickerMessage.mimetype ?? "image/webp", file_name: null, caption: null, remote_url: m.stickerMessage.url ?? null, inline_b64: m.stickerMessage.base64 ?? rootB64 };
-  }
-  if (m.locationMessage) {
-    const lm = m.locationMessage;
-    return { message_type: "location", content: `${lm.degreesLatitude},${lm.degreesLongitude}`, media_mime_type: null, file_name: null, caption: lm.name ?? null, remote_url: null, inline_b64: null };
-  }
-  return { message_type: "unknown", content: JSON.stringify(m).slice(0, 1000), media_mime_type: null, file_name: null, caption: null, remote_url: null, inline_b64: null };
 }
 
 function mapStatus(s: string | number | undefined): string | null {
@@ -113,7 +62,7 @@ async function fetchBase64FromEvolution(instance: any, msg: any): Promise<string
       {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey },
-        body: JSON.stringify({ message: { key: msg.key }, convertToMp4: false }),
+        body: JSON.stringify({ message: downloadRef(msg), convertToMp4: false }),
       },
     );
     if (!res.ok) {
@@ -161,6 +110,8 @@ async function handleMessagesUpsert(instance: any, data: any) {
     // (digitsOnly on a group JID would collapse timestamps and lose uniqueness).
     const phone = isGroup ? remoteJid : phoneFromJid(remoteJid);
     if (!phone) continue;
+    const ext = extractMessage(msg);
+    if (!ext) continue;
     const pushName: string | null = msg.pushName ?? null;
     // The real group subject only ever comes from groupMetadata.subject.
     // msg.pushName in group messages is the PARTICIPANT's name, never the group name,
@@ -172,7 +123,6 @@ async function handleMessagesUpsert(instance: any, data: any) {
     }
     const groupFallback = isGroup ? `Grupo ${remoteJid.split("@")[0].slice(-6)}` : null;
 
-    const ext = extractMessage(msg);
     const tsSec: number | undefined = msg.messageTimestamp;
     const ts = tsSec ? new Date(Number(tsSec) * 1000).toISOString() : new Date().toISOString();
 

@@ -777,7 +777,9 @@ export async function storeInbound(
     return;
   }
 
-  const preview = (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 200);
+  const preview = (
+    m.message_type === "reaction" ? `Reagiu com ${m.content}` : (m.content ?? m.caption ?? `[${m.message_type}]`)
+  ).slice(0, 200);
   const convPatch: any = { last_message: preview, last_message_at: m.timestamp };
   if (!m.fromMe) {
     const { data: cur } = await supabase
