@@ -2,9 +2,9 @@
 
 Plataforma multiempresa de atendimento por WhatsApp (via Evolution API): inbox compartilhado, chatbot visual, respostas automáticas, IA, campanhas, agendamentos, contatos/CRM, funil de vendas, métricas e auditoria.
 
-Criado no [Lovable](https://lovable.dev) (app publicado: https://chatbotzapfy.lovable.app). **Desde 04/12/2026 o desenvolvimento continua no Claude Code.** Regras de trabalho em [`CLAUDE.md`](CLAUDE.md).
+Criado no [Lovable](https://lovable.dev). **Desde 04/12/2026 o desenvolvimento continua no Claude Code.** Regras de trabalho em [`CLAUDE.md`](CLAUDE.md).
 
-> Atenção: o repositório ainda está ligado ao projeto Lovable. Um push na `main` sincroniza com o Lovable e pode publicar.
+> O Lovable não é mais usado desde 12/12/2026. Produção: https://zapin.superitelecom.com.br (veja `docs/INSTALACAO_DEPLOY.md`). Enquanto o projeto Lovable continuar ligado ao GitHub, ele ainda recebe os pushes da `main`.
 
 ## Documentação
 

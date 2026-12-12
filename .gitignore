@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Impeccable: só a configuração do projeto é versionada
+.impeccable/*
+!.impeccable/config.json

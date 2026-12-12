@@ -133,7 +133,6 @@ docs/                      documentação
 | `transcribe.server.ts` | baixa o áudio do bucket `media` e transcreve pelo AI Gateway |
 | `media.ts` | `MEDIA_SIGNED_URL_TTL_SECONDS` (5 anos) e `planForward` |
 | `conversation-dedupe.ts`, `retry.ts`, `conversation-rename.ts` | lógica pura testada |
-| `api/example.functions.ts`, `config.server.ts` | sobras do template (sem uso funcional) |
 
 ## 7. Fluxos principais
 

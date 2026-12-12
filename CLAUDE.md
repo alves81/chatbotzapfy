@@ -6,7 +6,7 @@ Instruções permanentes para qualquer trabalho neste repositório. Responder se
 - Projeto criado no Lovable; desde 04/12/2026 o **Claude Code é o ambiente principal**.
 - Antes de mexer, leia `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md` e `docs/PROBLEMAS_E_PENDENCIAS.md`. As notas do `AGENTS.md` continuam válidas.
 - Stack: TanStack Start (React 19, Vite 8, rotas por arquivo), Supabase (RLS multiempresa), Edge Function Deno `evolution-webhook`, Evolution API, Lovable AI Gateway.
-- O repositório está sincronizado com o Lovable: **push na `main` = deploy no Lovable**. Não fazer push sem autorização.
+- **O Lovable não é mais usado** (decisão de 12/12/2026). Produção: https://zapin.superitelecom.com.br, publicada com `deploy/build-local.ps1` + `deploy/install-zapin.sh`, só com autorização. Push na `main` também só com autorização; o GitHub Actions (`.github/workflows/ci.yml`) confere tipos, testes e build.
 
 ## Regras obrigatórias
 1. **Preservar todas as funcionalidades existentes.**

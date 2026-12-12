@@ -28,7 +28,7 @@
 
 ### Baixa prioridade / higiene
 - `README.md` original tinha texto residual ("Implement exactly the screenshot and nothing else").
-- `src/lib/api/example.functions.ts` e `src/lib/config.server.ts` são sobras do template.
+- ~~`src/lib/api/example.functions.ts` e `src/lib/config.server.ts` eram sobras do template~~ **removidos em 12/12/2026.**
 - Tabelas `automations` e `ai_knowledge_docs` e buckets `knowledge`/`imports` sem uso.
 - Sem script `test` nem CI; tipos (`tsc`) e testes não foram executados nesta análise.
 - `.env` está versionado. Hoje só tem chave pública, mas **nunca** coloque segredos nele (use `.env.local`).
@@ -50,7 +50,7 @@
 | Bloco 1 — dashboard com dados reais | implementado (`dashboard.functions.ts`) |
 | Bloco 1b/1c — casos de contatos específicos | sem evidência no código; investigar com dados |
 | Bloco 2 — Pendente/Aberto/Fechado | implementado (webhook, `claimConversation`, abas) |
-| Bloco 3a — responder com citação real | **parcial** (só texto, P14) |
+| Bloco 3a — responder com citação real | **feito** em 11/12/2026 (P14) |
 | Bloco 3b/3c — encaminhar, agendar pelo chat | implementado |
 | Bloco 4 — `/audit` | implementado |
 | Bloco 5 — `docs/testes-manuais.md` | **não existe** |

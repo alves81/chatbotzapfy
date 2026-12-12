@@ -109,7 +109,7 @@ supabase secrets set EVOLUTION_WEBHOOK_TOKEN=... LOVABLE_API_KEY=...
 ### 2.3 App (TanStack Start)
 - `bun run build` gera a saída do **nitro**. O preset padrão do `@lovable.dev/vite-tanstack-config` é **Cloudflare** ⚠. Para Node/VPS, Vercel etc. é preciso trocar o preset do nitro em `vite.config.ts` (mudança de configuração: pedir aprovação).
 - Variáveis no servidor: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `EVOLUTION_WEBHOOK_TOKEN`, opcionais `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `LOVABLE_API_KEY`. No build: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`.
-- Leia `process.env` **dentro** dos handlers (ver `src/lib/config.server.ts`): em Workers, leituras no topo do módulo resultam em `undefined`.
+- Leia `process.env` **dentro** dos handlers: em Workers, leituras no topo do módulo resultam em `undefined`.
 
 ### 2.4 pg_cron
 Recriar os dois jobs com a URL nova da app (o segredo vem do Vault `cron_run_schedules`):
