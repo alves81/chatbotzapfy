@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { phoneKey, phoneVariants, pickByPhone } from "./phone";
 
 export function normalizePhone(input: string): string {
   const s = String(input || "").trim();
@@ -183,6 +184,13 @@ export const createContact = createServerFn({ method: "POST" })
     const profile = await getProfile(context.supabase, String(context.userId));
     const { tag_ids, custom_values, ...rest } = data;
     const payload = emptyToNull({ ...rest, company_id: profile.company_id });
+    const { data: same } = await context.supabase
+      .from("contacts")
+      .select("name")
+      .eq("company_id", profile.company_id)
+      .in("phone", phoneVariants(rest.phone))
+      .limit(1);
+    if (same?.length) throw new Error(`Já existe um contato com este telefone: ${same[0].name}`);
     const { data: inserted, error } = await context.supabase
       .from("contacts")
       .insert(payload)
@@ -318,11 +326,12 @@ export const bulkImportContacts = createServerFn({ method: "POST" })
         invalid++;
         continue;
       }
-      if (seen.has(phone)) {
+      const key = phoneKey(phone);
+      if (seen.has(key)) {
         duplicatedInFile++;
         continue;
       }
-      seen.add(phone);
+      seen.add(key);
       const birth =
         r.birth_date && /^\d{4}-\d{2}-\d{2}$/.test(r.birth_date) ? r.birth_date : null;
       cleaned.push(
@@ -344,15 +353,22 @@ export const bulkImportContacts = createServerFn({ method: "POST" })
     if (cleaned.length === 0)
       return { created: 0, updated: 0, skipped: invalid + duplicatedInFile, invalid, duplicatedInFile };
 
-    // Check existing
-    const phones = cleaned.map((c) => c.phone);
-    const { data: existing } = await context.supabase
-      .from("contacts")
-      .select("id, phone")
-      .eq("company_id", profile.company_id)
-      .in("phone", phones);
+    // Check existing, em qualquer formato do mesmo número. Em lotes: a lista vai na URL da consulta.
     const existingMap = new Map<string, string>();
-    for (const e of existing ?? []) existingMap.set((e as any).phone, (e as any).id);
+    for (let i = 0; i < cleaned.length; i += 60) {
+      const batch = cleaned.slice(i, i + 60);
+      const { data: found, error } = await context.supabase
+        .from("contacts")
+        .select("id, phone")
+        .eq("company_id", profile.company_id)
+        .in("phone", batch.flatMap((c) => phoneVariants(c.phone)))
+        .order("created_at", { ascending: true });
+      if (error) throw new Error(error.message);
+      for (const c of batch) {
+        const match = pickByPhone((found ?? []).filter((f) => phoneKey(f.phone) === phoneKey(c.phone)), c.phone);
+        if (match) existingMap.set(c.phone, match.id);
+      }
+    }
 
     const toInsert = cleaned.filter((c) => !existingMap.has(c.phone));
     const toUpdate = data.update_existing ? cleaned.filter((c) => existingMap.has(c.phone)) : [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactDisplayName, formatPhoneDisplay, phoneVariants } from "./phone";
+import { contactDisplayName, formatPhoneDisplay, phoneKey, phoneVariants, pickByPhone } from "./phone";
 
 describe("formatPhoneDisplay", () => {
   it("formata celular e fixo do Brasil com e sem DDI", () => {
@@ -46,5 +46,27 @@ describe("phoneVariants", () => {
     expect(phoneVariants("553332710000")).not.toContain("5533932710000");
     expect(phoneVariants("+15614184138")).toEqual(["+15614184138", "15614184138"]);
     expect(phoneVariants("")).toEqual([]);
+  });
+});
+
+describe("phoneKey e pickByPhone", () => {
+  it("dá a mesma chave para todos os formatos do número", () => {
+    for (const p of ["+5533999990000", "5533999990000", "33999990000", "553399990000", "+553399990000", "3399990000"]) {
+      expect(phoneKey(p)).toBe("553399990000");
+      for (const v of phoneVariants(p)) expect(phoneKey(v)).toBe("553399990000");
+    }
+  });
+  it("não confunde números diferentes, fixos, outros países e grupos", () => {
+    expect(phoneKey("553332710000")).toBe("553332710000");
+    expect(phoneKey("+15614184138")).toBe("15614184138");
+    expect(phoneKey("5533999990001")).not.toBe(phoneKey("5533999990000"));
+    expect(phoneKey("120363407485857714@g.us")).toBe("120363407485857714@g.us");
+    expect(phoneVariants("120363407485857714@g.us")).toEqual(["120363407485857714@g.us"]);
+  });
+  it("prefere o telefone idêntico", () => {
+    const rows = [{ phone: "+5533999990000" }, { phone: "553399990000" }];
+    expect(pickByPhone(rows, "553399990000")).toBe(rows[1]);
+    expect(pickByPhone(rows, "33999990000")).toBe(rows[0]);
+    expect(pickByPhone([], "1")).toBeNull();
   });
 });

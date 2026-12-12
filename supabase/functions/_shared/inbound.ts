@@ -2,6 +2,7 @@
 // Movida do evolution-webhook sem alterar as regras: contato, conversa, dedupe, mídia, chatbot,
 // respostas automáticas e IA.
 import { supabase } from "./db.ts";
+import { phoneVariants, pickByPhone } from "./phone-match.ts";
 import { sendMediaUrl, sendText } from "./send.ts";
 import { isOutOfHours } from "./business-hours.ts";
 
@@ -105,18 +106,21 @@ export async function ensureContact(
   opts?: { forceUpdateName?: boolean },
 ) {
   if (!phone) return null;
-  const { data: existing } = await supabase
+  // O número pode ter sido cadastrado em outro formato (com +, sem 55, com o nono dígito).
+  const { data: matches } = await supabase
     .from("contacts")
-    .select("id, name")
+    .select("id, name, phone")
     .eq("company_id", company_id)
-    .eq("phone", phone)
-    .maybeSingle();
+    .in("phone", phoneVariants(phone))
+    .order("created_at", { ascending: true });
+  const existing = pickByPhone<{ id: string; name: string | null; phone: string | null }>(matches, phone);
   if (existing) {
     const shouldUpdate =
       !!name &&
       (
         !existing.name ||
         existing.name === phone ||
+        existing.name === existing.phone ||
         (opts?.forceUpdateName === true && existing.name !== name)
       );
     if (shouldUpdate) {

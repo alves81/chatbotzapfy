@@ -116,7 +116,7 @@ erDiagram
 
 ## 4. Índices relevantes (além das chaves primárias)
 
-- `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone.
+- `contacts (company_id, phone)` **UNIQUE** — deduplicação de contatos por telefone. O índice só compara o texto exato; formatos diferentes do mesmo número são reconhecidos no código (`_shared/phone-match.ts`).
 - `conversations (company_id, instance_id, contact_id)` **UNIQUE** (`conversations_unique_contact_instance`) — impede conversas duplicadas; o código trata a corrida com select→insert→reselect (`src/lib/conversation-dedupe.ts` e `ensureConversation` no webhook).
 - `conversations (company_id, is_group)`.
 - `messages (participant_jid)`; `messages USING gin (transcript gin_trgm_ops) WHERE transcript IS NOT NULL` — busca em transcrições.

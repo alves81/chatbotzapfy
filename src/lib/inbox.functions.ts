@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { toWaNumber } from "@/lib/phone";
+import { phoneVariants, pickByPhone, toWaNumber } from "@/lib/phone";
 import { computeUndoTarget } from "@/lib/conversation-rename";
 import { withRetry } from "@/lib/retry";
 import { MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
@@ -684,12 +684,13 @@ export const startNewConversation = createServerFn({ method: "POST" })
         throw new Error("Este número não possui WhatsApp. Verifique o número e o código do país.");
       }
 
-      const { data: existing } = await context.supabase
+      const { data: matches } = await context.supabase
         .from("contacts")
-        .select("id")
+        .select("id, phone")
         .eq("company_id", profile.company_id)
-        .eq("phone", storedPhone)
-        .maybeSingle();
+        .in("phone", phoneVariants(storedPhone))
+        .order("created_at", { ascending: true });
+      const existing = pickByPhone(matches, storedPhone);
       if (existing) {
         contactId = (existing as any).id;
       } else {

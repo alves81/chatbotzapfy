@@ -7,6 +7,9 @@
 //     10 or 11 digits (e.g. "11987654321"). We keep them working by
 //     assuming Brazil at send time.
 
+// Mesma regra no webhook e no app: fica em _shared.
+export { phoneKey, phoneVariants, pickByPhone, toWaNumber } from "../../supabase/functions/_shared/phone-match";
+
 export type Country = {
   code: string; // ISO2
   name: string;
@@ -82,29 +85,6 @@ export function isLegacyBrazilian(stored: string | null | undefined): boolean {
   if (s.startsWith("+")) return false;
   const digits = s.replace(/\D/g, "");
   return digits.length === 10 || digits.length === 11;
-}
-
-/** Full international digits (no "+") suitable for the WhatsApp API. */
-export function toWaNumber(stored: string | null | undefined): string {
-  const s = String(stored ?? "").trim();
-  const digits = s.replace(/\D/g, "");
-  if (s.startsWith("+")) return digits;
-  // Legacy retro-compat: 10/11 digits = Brazilian
-  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
-  return digits;
-}
-
-/**
- * Formas em que o mesmo número pode estar gravado: com e sem "+", sem o 55 e, no Brasil,
- * com e sem o nono dígito (o WhatsApp identifica muitos números sem ele).
- */
-export function phoneVariants(stored: string | null | undefined): string[] {
-  const wa = toWaNumber(stored);
-  if (!wa) return [];
-  const forms = [wa];
-  if (/^55\d{2}9\d{8}$/.test(wa)) forms.push(wa.slice(0, 4) + wa.slice(5));
-  else if (/^55\d{2}[6-9]\d{7}$/.test(wa)) forms.push(`${wa.slice(0, 4)}9${wa.slice(4)}`);
-  return [...new Set([String(stored).trim(), ...forms.flatMap((f) => [f, `+${f}`, ...(f.startsWith("55") ? [f.slice(2)] : [])])])];
 }
 
 /** Telefone para exibição: "+55 (31) 90000-0001"; outros países: "+1 5614184138". */
