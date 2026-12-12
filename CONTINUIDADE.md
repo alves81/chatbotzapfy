@@ -6,9 +6,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (12/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `f44e433`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `5237c0d`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0011_conversa_criada_por_envio`.
-- **Branch `fix/contato-mesmo-numero`:** P17 corrigido, sem migration, aguardando o OK para publicar e juntar na `main`.
 - **Lovable:** não é mais usado.
 
 ## Exige autorização do usuário
@@ -27,7 +26,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** publicar a `fix/contato-mesmo-numero` (com o OK do usuário). Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
+1. **Próximo passo:** testar pela tela o P17 (publicado em 12/12/2026): cadastrar e importar um número já existente em outro formato. Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
    - Há um par de contatos duplicados antigo ("Isabela" e "Isabela Alves", empresa "Empresa de Administrador"): juntar só com o OK do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
