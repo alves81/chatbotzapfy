@@ -26,14 +26,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** testar pela tela um agendamento e uma reação reais (P15 e P16, publicados em 12/12/2026). Depois: P17 (contato duplicado por formato de telefone, exige autorização) e a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
+1. **Próximo passo:** P17 (contato duplicado por formato de telefone); aguarda o OK do usuário, porque muda a deduplicação de contato. Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 12/12/2026 — Claude
-- P15 e P16: testados com 567 eventos reais reprocessados (só leitura), gravação em banco temporário já apagado, e download real de 5 mídias de álbum. Falta o teste pela tela após publicar.
+- P15 e P16: testados com 567 eventos reais reprocessados (só leitura), gravação em banco temporário já apagado, e download real de 5 mídias de álbum. Teste real em produção às 10:42: agendamento gravado na conversa com origem `campaign` e reação ligada à mensagem. Também chegou um modelo de empresa, gravado como texto. Álbum de fotos ainda sem teste ponta a ponta.
 - Teste real de agendamento PESSOAL → BORA: enviado às 10:03, uma única vez, reserva liberada. O teste revelou P15 e P16, ainda sem correção.
 - Envio duplicado: `run-schedules.ts` reserva cada agendamento antes de enviar, com rodada de até 45 s. Se o processo cair entre enviar e gravar, o agendamento é reenviado depois de 15 min (risco aceito para não perder envios). Publicado em 12/12/2026.
 - Índices (migration 0010). Testado num banco temporário, já apagado: 30 tentativas simultâneas geram 1 reserva.
