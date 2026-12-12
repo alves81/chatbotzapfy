@@ -85,6 +85,13 @@
       "when": 1796990400000,
       "tag": "0011_conversa_criada_por_envio",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797076800000,
+      "tag": "0012_apagar_por_papel",
+      "breakpoints": true
     }
   ]
 }

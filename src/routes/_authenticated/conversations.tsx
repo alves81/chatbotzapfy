@@ -200,7 +200,7 @@ function Page() {
   const claimFn = useServerFn(claimConversation);
 
 
-  const { profile } = useAuth();
+  const { profile, hasAnyRole } = useAuth();
   const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
@@ -248,6 +248,7 @@ function Page() {
   const closeConvsFn = useServerFn(closeConversations);
   const deleteConvsFn = useServerFn(deleteConversations);
   const isSuperAdmin = (profile as any)?.role === "super_admin";
+  const canDeleteConvs = hasAnyRole(["super_admin", "admin", "supervisor"]);
   const renameFn = useServerFn(renameConversation);
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -266,7 +267,7 @@ function Page() {
   const friendlyBulkError = (e: any, fallback: string) => {
     const msg = String(e?.message ?? "");
     if (/sem permiss|permission denied|unauthorized|forbidden|403|401/i.test(msg))
-      return "Você não tem permissão para apagar conversas. Apenas o super admin pode fazer isso.";
+      return "Você não tem permissão para esta ação. Peça a um supervisor ou administrador.";
     return msg || fallback;
   };
   const handleCloseSelected = async () => {
@@ -285,8 +286,8 @@ function Page() {
   };
   const handleDeleteSelected = async () => {
     if (bulkBusy || selectedConvIds.size === 0) return;
-    if (!isSuperAdmin) {
-      toast.error("Você não tem permissão para apagar conversas. Apenas o super admin pode fazer isso.");
+    if (!canDeleteConvs) {
+      toast.error("Você não tem permissão para apagar conversas. Peça a um supervisor ou administrador.");
       setDeleteConvsOpen(false);
       return;
     }
@@ -1074,7 +1075,7 @@ function Page() {
                     {bulkAction === "close" && <Loader2 className="h-4 w-4 animate-spin" />}
                     {bulkAction === "close" ? "Fechando..." : "Fechar selecionadas"}
                   </Button>
-                  {isSuperAdmin && (
+                  {canDeleteConvs && (
                     <Button
                       size="sm"
                       variant="destructive"

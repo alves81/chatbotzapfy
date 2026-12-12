@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { MANAGER_ROLES, requireRole } from "@/lib/authz";
 import { phoneVariants, pickByPhone, toWaNumber } from "@/lib/phone";
 import { computeUndoTarget } from "@/lib/conversation-rename";
 import { withRetry } from "@/lib/retry";
@@ -1009,8 +1010,7 @@ export const deleteConversations = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const profile = await getProfile(context.supabase, String(context.userId));
-    if (profile.role !== "super_admin") throw new Error("Sem permissão");
+    const profile = await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
 
     const { data: convs, error: selErr } = await context.supabase
       .from("conversations")

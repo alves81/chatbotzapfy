@@ -9,12 +9,13 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `5237c0d`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0011_conversa_criada_por_envio`.
 - **Lovable:** não é mais usado.
+- **Branch `fix/permissao-apagar`:** apagar contatos e conversas só para supervisor, admin e super admin (migration 0012). Aguarda o OK para publicar e juntar na `main`.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (77 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (90 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -26,13 +27,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** testar pela tela o P17 (publicado em 12/12/2026): cadastrar e importar um número já existente em outro formato. Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
+1. **Próximo passo:** publicar a `fix/permissao-apagar` (com o OK do usuário) e conferir com um login de atendente. Testar também pela tela o P17: cadastrar e importar um número já existente em outro formato. Depois, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo depende de resposta do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 12/12/2026 — Claude
+- Permissão para apagar (autorizada): testada por cargo em banco temporário já apagado, antes e depois da migration. Telas só com tipos e build, sem teste no navegador. Apagar mensagens avulsas pela tela continua só para super admin.
 - Contatos duplicados "Isabela" e "Isabela Alves" unidos no banco com o OK do usuário: agendamento transferido e "Isabela" apagado. Não há outros duplicados conhecidos.
 - P17: webhook testado em banco temporário já apagado (formatos, empresas separadas, grupo, duplicado antigo). Importação, cadastro e "Nova conversa" usam a mesma regra, com testes só da lógica.
 - P15 e P16: testados com 567 eventos reais reprocessados (só leitura), gravação em banco temporário já apagado, e download real de 5 mídias de álbum. Teste real em produção às 10:42: agendamento gravado na conversa com origem `campaign` e reação ligada à mensagem. Também chegou um modelo de empresa, gravado como texto. Álbum de fotos ainda sem teste ponta a ponta.

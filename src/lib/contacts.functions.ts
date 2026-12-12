@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { MANAGER_ROLES, requireRole } from "@/lib/authz";
 import { phoneKey, phoneVariants, pickByPhone } from "./phone";
 
 export function normalizePhone(input: string): string {
@@ -230,7 +231,7 @@ export const deleteContact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
-    const profile = await getProfile(context.supabase, String(context.userId));
+    const profile = await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { error } = await context.supabase
       .from("contacts")
       .delete()
@@ -280,7 +281,7 @@ export const bulkDeleteContacts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ ids: bulkIdsSchema }).parse(input))
   .handler(async ({ data, context }) => {
-    const profile = await getProfile(context.supabase, String(context.userId));
+    const profile = await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
     const { data: removed, error } = await context.supabase
       .from("contacts")
       .delete()

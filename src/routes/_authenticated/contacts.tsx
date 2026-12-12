@@ -119,6 +119,7 @@ const CANONICAL_FIELDS = [
 function ContactsPage() {
   const { hasAnyRole } = useAuth();
   const canManage = hasAnyRole(["super_admin", "admin", "supervisor", "operator"]);
+  const canDelete = hasAnyRole(["super_admin", "admin", "supervisor"]);
 
   return (
     <AppShell title="Contatos">
@@ -149,7 +150,7 @@ function ContactsPage() {
         />
 
         <TabsContent value="list" className="space-y-4">
-          <ContactsList canManage={canManage} />
+          <ContactsList canManage={canManage} canDelete={canDelete} />
         </TabsContent>
         <TabsContent value="tags" className="space-y-4">
           <TagsManager />
@@ -167,7 +168,7 @@ function ContactsPage() {
 
 /* -------------------- LIST + CRUD -------------------- */
 
-function ContactsList({ canManage }: { canManage: boolean }) {
+function ContactsList({ canManage, canDelete }: { canManage: boolean; canDelete: boolean }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listContacts);
   const tagsFn = useServerFn(listTags);
@@ -330,7 +331,7 @@ function ContactsList({ canManage }: { canManage: boolean }) {
               <Button size="sm" variant="outline" disabled={!bulkTag || tagMut.isPending} onClick={() => tagMut.mutate("remove")}>
                 Retirar tag
               </Button>
-              {canManage && (
+              {canDelete && (
                 <ConfirmAction
                   title={`Excluir ${plural(n)}?`}
                   description="Esta ação não pode ser desfeita. As tags e os campos personalizados desses contatos também serão removidos."
@@ -413,7 +414,7 @@ function ContactsList({ canManage }: { canManage: boolean }) {
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      {canManage && (
+                      {canDelete && (
                         <Button
                           size="icon"
                           variant="ghost"
