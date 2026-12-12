@@ -6,10 +6,9 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (12/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `dda7489`, já na `main` (depois dele, só documentação).
-- **Banco:** migrations aplicadas até `0012_apagar_por_papel`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c70fc95`, já na `main` (depois dele, só documentação).
+- **Banco:** migrations aplicadas até `0013_usuario_desativado_sem_acesso`.
 - **Lovable:** não é mais usado.
-- **Branch `fix/usuario-desativado`:** P18 corrigido (migration 0013). Aguarda o OK para publicar e juntar na `main`.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
@@ -27,14 +26,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** publicar a `fix/usuario-desativado` (com o OK do usuário). Depois, P19 (administrador pode virar super admin pela API), que também precisa do OK e deve ser feito antes de criar o primeiro usuário `admin`. Em seguida, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo depende de resposta do usuário.
+1. **Próximo passo:** P19 (administrador pode virar super admin pela API), com o OK do usuário e antes de criar o primeiro usuário `admin`. Em seguida, a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo depende de resposta do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 12/12/2026 — Claude
-- P18: testado numa cópia isolada do sistema (banco, login e telas), já apagada: entrar, renovar a sessão, token antigo, tela aberta (cai em ~4 s) e reativar. Na mesma cópia passaram pela tela: atendente sem a lixeira em Contatos, supervisor apagando conversa e aviso de telefone repetido (P17). O teste revelou o P19. Importação de lista em outro formato segue sem teste pela tela.
+- P18: testado numa cópia isolada do sistema (banco, login e telas), já apagada: entrar, renovar a sessão, token antigo, tela aberta (cai em ~4 s) e reativar. Na mesma cópia passaram pela tela: atendente sem a lixeira em Contatos, supervisor apagando conversa e aviso de telefone repetido (P17). O teste revelou o P19. Importação de lista em outro formato segue sem teste pela tela. Publicado em 12/12/2026 às 11:58.
 - Permissão para apagar (autorizada): testada por cargo em banco temporário já apagado, antes e depois da migration. Telas só com tipos e build, sem teste no navegador. Apagar mensagens avulsas pela tela continua só para super admin. Publicado em 12/12/2026 às 11:37; em produção, o banco recusou a exclusão com o perfil de atendente (teste desfeito).
 - Contatos duplicados "Isabela" e "Isabela Alves" unidos no banco com o OK do usuário: agendamento transferido e "Isabela" apagado. Não há outros duplicados conhecidos.
 - P17: webhook testado em banco temporário já apagado (formatos, empresas separadas, grupo, duplicado antigo). Importação, cadastro e "Nova conversa" usam a mesma regra, com testes só da lógica.
