@@ -6,9 +6,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (12/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `62c8320`, igual à `main`.
-- **Banco:** migrations aplicadas até `0009_escolha_do_menu`. A `0010_indices_e_reserva_envio` **ainda não foi aplicada**; o instalador aplica ao publicar.
-- **Branch `fix/indices-envio-duplicado`:** correção pronta e enviada ao GitHub, aguardando o OK para publicar e juntar na `main`. Inclui a `docs/continuidade-avaliacao`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `3869930`, já na `main` (depois dele, só documentação).
+- **Banco:** migrations aplicadas até `0010_indices_e_reserva_envio`.
 - **Lovable:** não é mais usado.
 
 ## Exige autorização do usuário
@@ -27,14 +26,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** publicar a `fix/indices-envio-duplicado` (com o OK do usuário) e testar um agendamento real entre PESSOAL e BORA. Depois, seguir a ordem da `docs/AVALIACAO_ARQUITETURA.md`.
+1. **Próximo passo:** testar um agendamento real do PESSOAL para o BORA e conferir que chegou uma única vez. Depois, seguir a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário (onde guardar; o que o atendente pode fazer).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 12/12/2026 — Claude
-- Envio duplicado: `run-schedules.ts` reserva cada agendamento antes de enviar, com rodada de até 45 s. Se o processo cair entre enviar e gravar, o agendamento é reenviado depois de 15 min (risco aceito para não perder envios).
+- Envio duplicado: `run-schedules.ts` reserva cada agendamento antes de enviar, com rodada de até 45 s. Se o processo cair entre enviar e gravar, o agendamento é reenviado depois de 15 min (risco aceito para não perder envios). Publicado em 12/12/2026.
 - Índices (migration 0010). Testado num banco temporário, já apagado: 30 tentativas simultâneas geram 1 reserva. Falta o teste com envio real.
 - Avaliação da arquitetura, só leitura no servidor, e criação deste arquivo.
 - "Escolheu: …" nos menus do bot (migration 0009): testado com WhatsApp real.
