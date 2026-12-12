@@ -6,9 +6,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (12/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `3869930`, já na `main` (depois dele, só documentação).
-- **Banco:** migrations aplicadas até `0010_indices_e_reserva_envio`. A `0011_conversa_criada_por_envio` **ainda não foi aplicada**; o instalador aplica ao publicar.
-- **Branch `fix/mensagens-no-atendimento`:** P15 e P16 corrigidos, aguardando o OK para publicar e juntar na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `f44e433`, já na `main` (depois dele, só documentação).
+- **Banco:** migrations aplicadas até `0011_conversa_criada_por_envio`.
 - **Lovable:** não é mais usado.
 
 ## Exige autorização do usuário
@@ -27,7 +26,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** publicar a `fix/mensagens-no-atendimento` (com o OK do usuário) e testar um agendamento e uma reação reais. Depois: P17 (contato duplicado por formato de telefone, exige autorização) e a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
+1. **Próximo passo:** testar pela tela um agendamento e uma reação reais (P15 e P16, publicados em 12/12/2026). Depois: P17 (contato duplicado por formato de telefone, exige autorização) e a ordem da `docs/AVALIACAO_ARQUITETURA.md`. Backup externo e permissões por papel dependem de respostas do usuário.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
