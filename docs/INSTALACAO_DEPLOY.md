@@ -35,7 +35,7 @@ ssh root@189.91.128.237 'bash /opt/zapin/deploy/install-zapin.sh'   # idempotent
 `install-zapin.sh` aplica migrations novas (`supabase/migrations` e `drizzle/migrations`, registradas em `supabase_migrations.schema_migrations`), publica a edge function e reinicia o app. Nunca rode o `install-nexop.sh` achando que atualiza o Zapin: são instalações separadas.
 
 ### Backup
-`deploy/zapin-backup.sh` fica instalado em `/usr/local/sbin/zapin-backup` e roda pelo timer `zapin-backup.timer` (diário às 03:30, guarda 7 de cada tipo) em `/var/backups/zapin` (0700). Ele gera:
+`deploy/zapin-backup.sh` fica instalado em `/usr/local/sbin/zapin-backup` e roda pelo timer `zapin-backup.timer` (diário às 03:30, guarda 7 de cada banco e 2 dos arquivos, que são cópias inteiras) em `/var/backups/zapin` (0700). Ele gera:
 - `zapin-db-AAAA-MM-DD.dump`: `pg_dump -Fc` do banco `postgres` (app, auth, storage, cron, vault);
 - `zapin-evolution-AAAA-MM-DD.dump`: banco `evolution` (sessões do WhatsApp);
 - `zapin-storage-AAAA-MM-DD.tar.gz`: arquivos dos buckets.

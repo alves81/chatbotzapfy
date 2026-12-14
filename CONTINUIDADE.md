@@ -27,14 +27,15 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** com OK do usuário, reduzir as cópias locais dos arquivos (item abaixo). Depois, também com OK: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
-   - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia e o backup local guarda 7 cópias inteiras. Com 33 GB livres, pode encher em cerca de 2 meses. Proposta, aguardando OK: guardar localmente só 2 cópias dos arquivos, já que o externo guarda o histórico.
+1. **Próximo passo:** juntar `fix/backup-local-menor` na `main` (com OK; já está em uso no servidor) e conferir se o backup automático rodou em 15/12/2026. Depois, com OK: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
+   - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 14/12/2026 — Claude
+- Backup local dos arquivos reduzido de 7 para 2 cópias (autorizado), depois de ler a cópia externa inteira sem erros e confirmar que ela contém todos os arquivos das cópias apagadas. Os bancos continuam com 7.
 - Backup externo: primeiro envio de 228 MB, segundo de 55 KB. Restauração testada do zero em contêiner sem rede, já apagado: arquivos, contagens, donos, permissões, cofre e sessões da Evolution iguais. O procedimento antigo de restauração (`--no-owner`) expunha chaves ao usuário logado; trocado por `restaurar-banco.sh`. O envio pelo timer ainda não rodou sozinho (o serviço foi testado à mão); conferir em 15/12/2026.
 - Backup externo: `destino.sh` testado em contêiner Ubuntu 24.04 descartável, com o mesmo firewall do servidor de e-mail: só transfere arquivos, sem terminal, sem túnel e preso na pasta. O backup atual não inclui a chave do cofre do banco (`pgsodium_root.key`) nem os segredos; o externo inclui.
 ### 12/12/2026 — Claude

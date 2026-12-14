@@ -8,6 +8,8 @@
 set -Eeuo pipefail
 DEST=${ZAPIN_BACKUP_DIR:-/var/backups/zapin}
 KEEP=${ZAPIN_BACKUP_KEEP:-7}
+# Arquivos: cópias inteiras e grandes; o histórico fica na cópia externa (backup-externo/).
+KEEP_STORAGE=${ZAPIN_BACKUP_KEEP_STORAGE:-2}
 SB_DIR=/opt/supabase-zapin
 DAY=$(date +%F)
 
@@ -31,6 +33,8 @@ mv "$DEST/zapin-storage-$DAY.tar.gz.tmp" "$DEST/zapin-storage-$DAY.tar.gz"
 
 # Limpeza: mantém os $KEEP backups mais recentes de cada tipo
 for kind in db evolution storage; do
-  ls -1t "$DEST"/zapin-"$kind"-* 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
+  keep=$KEEP
+  [ "$kind" != storage ] || keep=$KEEP_STORAGE
+  ls -1t "$DEST"/zapin-"$kind"-* 2>/dev/null | tail -n +$((keep + 1)) | xargs -r rm -f
 done
 echo "Backup Zapin $DAY: $(du -ch "$DEST"/*-"$DAY"* | tail -1 | cut -f1) em $DEST"
