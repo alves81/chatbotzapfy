@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (14/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `96f6ff4`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c4b15c9`, já na `main` (depois dele, só documentação e script de envio).
 - **Banco:** migrations aplicadas até `0015_mensagem_sem_duplicar`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
