@@ -83,6 +83,8 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AudioPlayer } from "@/components/audio-player";
+import { ImageViewer, type ViewerImage } from "@/components/image-viewer";
+import { isForwardableMedia } from "@/lib/media";
 import {
   SaveContactModal,
   TransferModal,
@@ -162,6 +164,8 @@ type InboxMessage = {
   sender?: { name: string | null } | null;
   reply_to_message_id?: string | null;
   bot_choice?: string | null;
+  edited_at?: string | null;
+  original_text?: string | null;
 };
 
 function isOutbound(value: unknown) {
@@ -236,6 +240,8 @@ function Page() {
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [newConvOpen, setNewConvOpen] = useState(false);
   const [forwardText, setForwardText] = useState<string | null>(null);
+  const [forwardOneId, setForwardOneId] = useState<string | null>(null);
+  const [viewerId, setViewerId] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
@@ -368,6 +374,20 @@ function Page() {
     if (!q) return { text: "Mensagem anterior", mine: false };
     return { text: String(q.content ?? q.caption ?? `[${q.message_type}]`), mine: isOutbound(q.from_me) };
   };
+
+  const viewerImages = useMemo<ViewerImage[]>(
+    () =>
+      (messages as InboxMessage[])
+        .filter((x) => x.message_type === "image" && x.media_url)
+        .map((x) => ({
+          id: x.id,
+          src: x.media_url!,
+          caption: x.caption,
+          author: isOutbound(x.from_me) ? "Você" : (x.participant_name ?? contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone)),
+          when: x.timestamp ? new Date(x.timestamp).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "",
+        })),
+    [messages, conv],
+  );
 
   const { data: notes = [] } = useQuery({
     queryKey: ["inbox-notes", selectedId],
@@ -1394,7 +1414,8 @@ function Page() {
                         setReplyTo({ id: m.id, text: quoted, mine: isOutbound(m.from_me) });
                         requestAnimationFrame(() => composerRef.current?.focus());
                       }}
-                      onForward={(t) => setForwardText(t)}
+                      onForward={(t) => (isForwardableMedia(m) ? setForwardOneId(m.id) : setForwardText(t))}
+                      onOpenImage={() => setViewerId(m.id)}
                       selectable={selectMode}
                       selected={selectedMsgIds.has(m.id)}
                       onToggleSelect={() => toggleMsgSelected(m.id)}
@@ -1782,10 +1803,22 @@ function Page() {
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         }}
       />
+      <ImageViewer
+        images={viewerImages}
+        openId={viewerId}
+        onOpenIdChange={setViewerId}
+        onForward={(id) => {
+          setViewerId(null);
+          setForwardOneId(id);
+        }}
+      />
       <ForwardMessagesModal
-        open={forwardMsgsOpen}
-        onOpenChange={setForwardMsgsOpen}
-        messageIds={Array.from(selectedMsgIds)}
+        open={forwardMsgsOpen || !!forwardOneId}
+        onOpenChange={(o) => {
+          setForwardMsgsOpen(o);
+          if (!o) setForwardOneId(null);
+        }}
+        messageIds={forwardOneId ? [forwardOneId] : Array.from(selectedMsgIds)}
         defaultInstanceId={(conv as any)?.instance_id ?? null}
         onDone={() => {
           setSelectMode(false);
@@ -1922,6 +1955,7 @@ function MessageBubble({
   grouped = false,
   onReply,
   onForward,
+  onOpenImage,
   quote = null,
   selectable = false,
   selected = false,
@@ -1933,6 +1967,7 @@ function MessageBubble({
   onReply?: (quoted: string) => void;
   quote?: { text: string; mine: boolean } | null;
   onForward?: (text: string) => void;
+  onOpenImage?: () => void;
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
@@ -1943,6 +1978,24 @@ function MessageBubble({
   const originLabel = mine && !grouped ? messageOriginLabel(m.origin, m.sender?.name) : "";
   const automated = mine && isAutomatedOrigin(m.origin);
   const quotable = (m.content ?? m.caption ?? "").toString();
+  const edited = !!m.edited_at;
+  const canReply = !!onReply && !!quotable;
+  const canForward = !!onForward && (!!quotable || isForwardableMedia(m));
+  const actionClass = "rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10";
+  const actions = (canReply || canForward) && (
+    <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+      {canReply && (
+        <button type="button" onClick={() => onReply(quotable)} className={actionClass} title="Responder" aria-label="Responder">
+          <Reply className="h-3.5 w-3.5" />
+        </button>
+      )}
+      {canForward && (
+        <button type="button" onClick={() => onForward(quotable)} className={actionClass} title="Encaminhar" aria-label="Encaminhar">
+          <Forward className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
   return (
     <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
       {selectable && (
@@ -1953,32 +2006,7 @@ function MessageBubble({
           className="shrink-0 bg-background"
         />
       )}
-      {mine && quotable && (onReply || onForward) && (
-        <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          {onReply && (
-            <button
-              type="button"
-              onClick={() => onReply(quotable)}
-              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
-              title="Responder"
-              aria-label="Responder"
-            >
-              <Reply className="h-3.5 w-3.5" />
-            </button>
-          )}
-          {onForward && (
-            <button
-              type="button"
-              onClick={() => onForward(quotable)}
-              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
-              title="Encaminhar"
-              aria-label="Encaminhar"
-            >
-              <Forward className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
+      {mine && actions}
       <div
         className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
@@ -2005,7 +2033,14 @@ function MessageBubble({
 
 
         {m.message_type === "image" && m.media_url && (
-          <img src={m.media_url} alt={m.caption ?? ""} className="mb-1 max-h-56 rounded" />
+          <button
+            type="button"
+            onClick={selectable ? onToggleSelect : onOpenImage}
+            aria-label={selectable ? "Selecionar mensagem" : "Ampliar foto"}
+            className={`mb-1 block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectable ? "" : "cursor-zoom-in"}`}
+          >
+            <img src={m.media_url} alt={m.caption ?? "Foto"} className="max-h-56 rounded" />
+          </button>
         )}
         {m.message_type === "audio" && m.media_url && (
           <div className="mb-1">
@@ -2033,38 +2068,35 @@ function MessageBubble({
         {m.message_type !== "text" && !m.media_url && !m.content && (
           <p className="italic opacity-75">[{m.message_type}]</p>
         )}
+        {edited && m.original_text == null && (
+          <p className="mt-1 text-xs italic text-muted-foreground dark:text-white/75">Editada: veja o texto novo no celular</p>
+        )}
         <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-muted-foreground dark:text-white/75" : "text-muted-foreground"}`}>
+          {edited && m.original_text != null && <EditedMark original={m.original_text} />}
           {time}
           {mine && m.status && <span>· {messageStatusLabel(m.status)}</span>}
         </div>
       </div>
-      {!mine && quotable && (onReply || onForward) && (
-        <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          {onReply && (
-            <button
-              type="button"
-              onClick={() => onReply(quotable)}
-              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
-              title="Responder"
-              aria-label="Responder"
-            >
-              <Reply className="h-3.5 w-3.5" />
-            </button>
-          )}
-          {onForward && (
-            <button
-              type="button"
-              onClick={() => onForward(quotable)}
-              className="rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
-              title="Encaminhar"
-              aria-label="Encaminhar"
-            >
-              <Forward className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      )}
+      {!mine && actions}
     </div>
+  );
+}
+
+/** "Editada": ao clicar, mostra o primeiro texto. */
+function EditedMark({ original }: { original: string }) {
+  return (
+    <>
+      <Popover>
+        <PopoverTrigger className="rounded underline decoration-dotted underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Editada
+        </PopoverTrigger>
+        <PopoverContent className="max-h-60 w-72 overflow-y-auto text-sm">
+          <p className="mb-1 font-medium">Antes da edição</p>
+          <p className="whitespace-pre-wrap break-words text-muted-foreground">{original || "Sem texto"}</p>
+        </PopoverContent>
+      </Popover>
+      <span aria-hidden>·</span>
+    </>
   );
 }
 

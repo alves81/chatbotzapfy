@@ -3,6 +3,8 @@ import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { Check } from "lucide-react";
+import { contactDisplayName, formatPhoneDisplay } from "@/lib/phone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -306,7 +308,7 @@ export function ForwardMessagesModal({
         },
       }),
     onSuccess: () => {
-      toast.success("Mensagens encaminhadas");
+      toast.success(messageIds.length === 1 ? "Mensagem encaminhada" : "Mensagens encaminhadas");
       onOpenChange(false);
       onDone?.();
     },
@@ -317,7 +319,7 @@ export function ForwardMessagesModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Encaminhar {messageIds.length} mensagem(ns)</DialogTitle>
+          <DialogTitle>Encaminhar {messageIds.length === 1 ? "mensagem" : `${messageIds.length} mensagens`}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           {(instances as any[]).length > 1 && (
@@ -356,13 +358,17 @@ export function ForwardMessagesModal({
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => toggle(c.id)}
                   className={`flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm hover:bg-accent ${
                     on ? "bg-accent" : ""
                   }`}
                 >
-                  <span className="truncate">{c.name ?? c.phone}</span>
-                  <span className="ml-2 shrink-0 text-xs text-muted-foreground">{c.phone}</span>
+                  <span className="truncate">{contactDisplayName(c.name, c.phone)}</span>
+                  <span className="ml-2 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                    {String(c.phone ?? "").endsWith("@g.us") ? "Grupo" : formatPhoneDisplay(c.phone)}
+                    <Check className={`h-4 w-4 text-primary ${on ? "" : "invisible"}`} aria-hidden />
+                  </span>
                 </button>
               );
             })}

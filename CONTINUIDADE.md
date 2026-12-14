@@ -27,7 +27,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** em 15/12/2026, conferir se o backup automático (local 03:30 e externo 04:30 UTC) rodou.
+1. **Próximo passo:** com OK do usuário, publicar `feat/editadas-encaminhar-ampliar` (migration 0016, app e funções) e juntar na `main`. Depois do deploy: incluir `MESSAGES_EDITED` no webhook das instâncias da Evolution (botão "Reconfigurar webhook" em Instâncias) e, se o usuário quiser, reenviar ao webhook as edições guardadas em `webhook_events` para corrigir as antigas.
+   - Em 15/12/2026, conferir se o backup automático (local 03:30 e externo 04:30 UTC) rodou.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
@@ -35,6 +36,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 14/12/2026 — Claude
+- Edição, encaminhamento e foto ampliada (branch `feat/editadas-encaminhar-ampliar`, não publicado):
+  - Edição: testada com os 25 avisos reais guardados, numa cópia isolada: 23 com texto trocado, 1 igual, 1 ilegível. Todos menos 1 são de grupos; edição de cliente em conversa direta só foi testada em simulação.
+  - Encaminhar: o botão agora aparece em foto, vídeo, áudio e documento e envia o arquivo (antes só texto; em foto com legenda, ia só a legenda). Corrigido o envio para grupos antigos, cujo id tem hífen (`toWaNumber`). Testado na tela com WhatsApp falso, não com o real.
+  - Foto: `image-viewer.tsx`, tela cheia com zoom, arrastar, setas, miniaturas, baixar e encaminhar. Conferido em computador e em tela de celular (zoom por pinça não existe; usar toque ou botões).
+  - 102 testes, tipos e build OK. Cópia de teste apagada.
 - Mensagem sem duplicar (migration 0015, publicada em 14/12/2026 às 19:31 UTC): testado numa cópia isolada do banco, já apagada. A mesma mensagem 8 vezes ao mesmo tempo gerava 6 cópias e 6 respostas do robô; agora gera 1 de cada. Também passaram: envio do atendente e da campanha antes ou depois do webhook, e junção de conversas. 96 testes, tipos e build OK; as telas não foram testadas no navegador. Em produção: 4 mensagens recebidas, uma com foto, e 2 enviadas por atendente logo depois; comparado com a Evolution, nenhuma se perdeu na troca.
 - Deploy: chamado pelo Git Bash, o `build-local.ps1` usava o `tar` GNU, falhava ao empacotar e reenviou o pacote antigo de 12/12 (corrigido em minutos, sem perda). O script agora usa o `tar` do Windows por caminho fixo e para se empacotar ou enviar falhar. Testado só o empacotamento.
 - Regras de acesso com `(select …)`: 2.703 combinações de usuário, tabela e ação com resultado igual, mas ganho pequeno. Ficou na branch `feat/regras-de-acesso-mais-rapidas`, sem publicar. Quem publicar deve renumerar a migration.

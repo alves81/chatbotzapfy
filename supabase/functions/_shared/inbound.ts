@@ -827,6 +827,38 @@ function runInBackground(job: Promise<unknown>): void {
   else void job;
 }
 
+/** Troca o texto de uma mensagem editada no WhatsApp. `readText` só roda se a mensagem existir; null = não deu para ler. */
+export async function storeEdit(
+  instance: { id: string; company_id: string },
+  remoteId: string,
+  at: string,
+  readText: (originalCreatedAt: string) => Promise<string | null>,
+) {
+  const { data: msg } = await supabase
+    .from("messages")
+    .select("id, message_type, content, caption, original_text, edited_at, created_at, conversation_id, conversations!inner(instance_id, last_message)")
+    .eq("company_id", instance.company_id)
+    .eq("remote_message_id", remoteId)
+    .eq("conversations.instance_id", instance.id)
+    .limit(1)
+    .maybeSingle();
+  if (!msg) return;
+  if (msg.edited_at && new Date(msg.edited_at) > new Date(at)) return; // Chegou fora de ordem.
+
+  const text = await readText(msg.created_at);
+  const field = MEDIA_TYPES.includes(msg.message_type) ? "caption" : "content";
+  const before: string = msg[field] ?? "";
+  if (text === null) console.warn("mensagem editada, mas o texto novo não pôde ser lido:", remoteId);
+  const patch = text === null ? { edited_at: at } : { edited_at: at, [field]: text, original_text: msg.original_text ?? before };
+  const { error } = await supabase.from("messages").update(patch).eq("id", msg.id);
+  if (error) throw new Error(error.message);
+
+  const last = (msg.conversations as any)?.last_message;
+  if (text && before && last === before.slice(0, 200)) {
+    await supabase.from("conversations").update({ last_message: text.slice(0, 200) }).eq("id", msg.conversation_id);
+  }
+}
+
 const STATUS_RANK: Record<string, number> = { pending: 0, received: 0, sent: 1, delivered: 2, read: 3 };
 
 /** Atualiza status da mensagem e do destinatário de campanha (sem regredir: lido não volta a entregue). */

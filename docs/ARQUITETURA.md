@@ -147,6 +147,7 @@ docs/                      documentação
 7. Trigger `log_conversation_received` grava `activity_logs` (métricas/notificações).
 8. Inbound individual → **runChatbot**: retoma sessão ativa ou procura fluxo ativo (`any_message`, `keyword`, `first_message`); sem fluxo → **respostas por palavra-chave** → **IA** (se `ai_config.enabled` e `LOVABLE_API_KEY`).
 9. `MESSAGES_UPDATE` → status (delivered/read, sem regredir; também em `campaign_recipients` pelo `remote_message_id`); `CONNECTION_UPDATE` → status/telefone da instância; `QRCODE_UPDATED` → `connecting`.
+   - **Mensagem editada:** o texto novo chega no próprio `MESSAGES_UPSERT`, criptografado (`secretEncryptedMessage`, tipo 2). `_shared/edited-message.ts` abre com o segredo que veio na mensagem original, buscado em `webhook_events` perto da hora dela: **apagar esses eventos com menos de 1 dia impede ler a edição**. Edição sem criptografia vem em `MESSAGES_EDITED`. Os dois caminhos usam `storeEdit`, que não dispara o robô. Sem o segredo (mensagem enviada pelo Zapin e editada no celular), só marca como editada.
 10. Sempre grava `webhook_events` e `instances.webhook_last_event_at`.
 
 ### 7.2 Mensagem enviada pelo atendente

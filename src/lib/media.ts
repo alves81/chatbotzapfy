@@ -23,6 +23,13 @@ export type ForwardPlan =
   | { kind: "text"; text: string }
   | null;
 
+const FORWARDABLE_MEDIA = ["image", "video", "audio", "document"];
+
+/** Mídia que vai inteira (o arquivo, não só a legenda) ao encaminhar. */
+export function isForwardableMedia(m: { message_type: string | null; media_url?: string | null }): boolean {
+  return FORWARDABLE_MEDIA.includes(String(m.message_type)) && !!m.media_url;
+}
+
 /** Decides how a stored message is re-sent when forwarded. Media keeps its original stored link. */
 export function planForward(m: ForwardableMessage): ForwardPlan {
   const type = String(m.message_type ?? "text");

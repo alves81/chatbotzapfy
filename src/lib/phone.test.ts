@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactDisplayName, formatPhoneDisplay, phoneKey, phoneVariants, pickByPhone } from "./phone";
+import { contactDisplayName, formatPhoneDisplay, phoneKey, phoneVariants, pickByPhone, toWaNumber } from "./phone";
 
 describe("formatPhoneDisplay", () => {
   it("formata celular e fixo do Brasil com e sem DDI", () => {
@@ -69,4 +69,9 @@ describe("phoneKey e pickByPhone", () => {
     expect(pickByPhone(rows, "33999990000")).toBe(rows[0]);
     expect(pickByPhone([], "1")).toBeNull();
   });
+});
+
+it("mantém o id do grupo inteiro ao enviar", () => {
+  expect(toWaNumber("553387271847-1542054674@g.us")).toBe("553387271847-1542054674@g.us");
+  expect(toWaNumber("120363423632755198@g.us")).toBe("120363423632755198@g.us");
 });

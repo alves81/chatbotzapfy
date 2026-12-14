@@ -103,6 +103,7 @@ erDiagram
 - `messages.message_type` aceita também `template, reaction, interactive, unknown`.
 - `campaign_recipients.remote_message_id`: id da mensagem enviada, usado para gravar entregue/lido vindos do webhook. Índices parciais novos em `campaign_recipients.remote_message_id` e `messages.remote_message_id`.
 - `messages_conversation_remote_uidx` (migration 0015): índice único `(conversation_id, remote_message_id)`. A mesma mensagem entra uma vez por conversa; em conversas diferentes pode repetir (grupo com dois números da empresa). Quem grava mensagem enviada usa `saveSentMessage` (`_shared/save-sent.ts`), que completa a origem se o webhook gravou antes.
+- **Migration `0016_mensagem_editada`:** `messages.edited_at` e `messages.original_text` (primeiro texto). `edited_at` preenchido com `original_text` nulo = editada, mas o texto novo não pôde ser lido.
 
 - **Migration `0006_origem_mensagem_nome_empresa` (11/12/2026):**
   - `messages.origin` (`agent`, `bot`, `automation`, `ai`, `campaign`, `phone`; nulo em mensagens antigas) e `messages.sent_by_user_id` (FK `users`, `ON DELETE SET NULL`). Gravados pelas server functions do inbox (atendente), por `_shared/send.ts` (bot/automação/IA) e por `_shared/inbound.ts` em mensagens nossas que chegam pelo webhook (campanha se o id bate com `campaign_recipients.remote_message_id`, senão celular). A tela mostra o rótulo acima da bolha.

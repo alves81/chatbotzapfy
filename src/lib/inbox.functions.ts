@@ -7,7 +7,7 @@ import { computeUndoTarget } from "@/lib/conversation-rename";
 import { withRetry } from "@/lib/retry";
 import { moveConversationMessages } from "@/lib/conversation-dedupe";
 import { saveSentMessage } from "../../supabase/functions/_shared/save-sent";
-import { MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
+import { isForwardableMedia, MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
 import { canSendFreeform, WINDOW_CLOSED_MSG } from "@/lib/whatsapp/window";
 
 
@@ -133,7 +133,7 @@ export const getMessages = createServerFn({ method: "GET" })
     const { data: rows, error } = await context.supabase
       .from("messages")
       .select(
-        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, bot_choice, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name), reply_to_message_id"
+        "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, bot_choice, edited_at, original_text, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name), reply_to_message_id"
       )
       .eq("conversation_id", data.conversation_id)
       .order("timestamp", { ascending: false })
@@ -933,7 +933,7 @@ export const forwardMessages = createServerFn({ method: "POST" })
                   mimeType: plan.mimetype,
                 })
               : await sender.sendText(number, plan.text);
-        const isMedia = ["image", "video", "document", "audio"].includes(type) && !!m.media_url;
+        const isMedia = isForwardableMedia(m);
         lastPreview = isMedia
           ? (m.caption ? String(m.caption).slice(0, 200) : `[${type}]`)
           : String(m.content ?? m.caption ?? "").slice(0, 200);

@@ -149,6 +149,7 @@ export const evolution = {
     const events = [
       "MESSAGES_UPSERT",
       "MESSAGES_UPDATE",
+      "MESSAGES_EDITED",
       "CONNECTION_UPDATE",
       "QRCODE_UPDATED",
     ];

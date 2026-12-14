@@ -2,6 +2,7 @@
 // Events handled:
 //   - MESSAGES_UPSERT      → upsert contact + conversation, download media to Storage, insert message
 //   - MESSAGES_UPDATE      → update message status (sent/delivered/read)
+//   - MESSAGES_EDITED      → texto novo de mensagem editada (as criptografadas chegam no MESSAGES_UPSERT)
 //   - CONNECTION_UPDATE    → update instances.status / phone_number
 //   - QRCODE_UPDATED       → update instances.status = 'connecting' (QR available)
 // Regras de negócio (contato, conversa, chatbot…) ficam em ../_shared/inbound.ts.
@@ -11,12 +12,14 @@ import {
   digitsOnly,
   INSTANCE_COLUMNS,
   json,
+  storeEdit,
   storeInbound,
   supabase,
   updateMessageStatus,
 } from "../_shared/inbound.ts";
 import { getGlobalEvolution } from "../_shared/send.ts";
 import { downloadRef, extractMessage, quotedIdOf } from "../_shared/evolution-parse.ts";
+import { authorCandidates, decryptEdit, type EncryptedEdit, encryptedEditOf } from "../_shared/edited-message.ts";
 
 function phoneFromJid(jid: string | undefined | null): string {
   if (!jid) return "";
@@ -96,7 +99,37 @@ async function fetchGroupSubject(instance: any, groupJid: string): Promise<strin
   }
 }
 
-async function handleMessagesUpsert(instance: any, data: any) {
+async function handleEncryptedEdit(instance: any, msg: any, edit: EncryptedEdit, sender: string | null) {
+  const sent = Number(msg.messageTimestamp) || Date.now() / 1000;
+  const at = new Date(sent * 1000).toISOString();
+  await storeEdit(instance, edit.targetId, at, async (originalCreatedAt) => {
+    // O segredo veio no aviso da mensagem original, guardado em webhook_events na mesma hora.
+    const created = new Date(originalCreatedAt).getTime();
+    const { data } = await supabase
+      .from("webhook_events")
+      .select("secret:payload->data->message->messageContextInfo->messageSecret")
+      .eq("instance_id", instance.id)
+      .eq("event_type", "MESSAGES_UPSERT")
+      .eq("payload->data->key->>id", edit.targetId)
+      .gte("created_at", new Date(created - 5 * 60_000).toISOString())
+      .lte("created_at", new Date(created + 30 * 60_000).toISOString())
+      .limit(5);
+    const secret = (data as any[] | null)?.find((r) => r.secret)?.secret;
+    if (!secret) return null;
+    return (await decryptEdit(edit, secret, authorCandidates(msg.key, sender)))?.text ?? null;
+  });
+}
+
+/** Edição sem criptografia (aparelhos antigos): `data` é o protocolMessage. Também chega aqui "apagar para todos", ignorado. */
+async function handleMessagesEdited(instance: any, data: any) {
+  const id = data?.key?.id;
+  if (!id || !data.editedMessage) return;
+  const ext = extractMessage({ message: data.editedMessage });
+  const ms = Number(data.timestampMs) || Date.now();
+  await storeEdit(instance, String(id), new Date(ms).toISOString(), async () => (ext ? (ext.content ?? ext.caption ?? "") : null));
+}
+
+async function handleMessagesUpsert(instance: any, data: any, sender: string | null) {
   const items: any[] = Array.isArray(data?.messages) ? data.messages : [data];
   for (const msg of items) {
     if (!msg?.key) continue;
@@ -110,6 +143,11 @@ async function handleMessagesUpsert(instance: any, data: any) {
     // (digitsOnly on a group JID would collapse timestamps and lose uniqueness).
     const phone = isGroup ? remoteJid : phoneFromJid(remoteJid);
     if (!phone) continue;
+    const edit = encryptedEditOf(msg.message);
+    if (edit) {
+      await handleEncryptedEdit(instance, msg, edit, sender);
+      continue;
+    }
     const ext = extractMessage(msg);
     if (!ext) continue;
     const pushName: string | null = msg.pushName ?? null;
@@ -228,7 +266,10 @@ Deno.serve(async (req) => {
   try {
     switch (event) {
       case "MESSAGES_UPSERT":
-        await handleMessagesUpsert(instance as any, data);
+        await handleMessagesUpsert(instance as any, data, payload?.sender ?? null);
+        break;
+      case "MESSAGES_EDITED":
+        await handleMessagesEdited(instance, data);
         break;
       case "MESSAGES_UPDATE":
         await handleMessagesUpdate(instance as any, data);

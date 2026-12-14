@@ -3,6 +3,7 @@
 /** Full international digits (no "+") suitable for the WhatsApp API. */
 export function toWaNumber(stored: string | null | undefined): string {
   const s = String(stored ?? "").trim();
+  if (s.endsWith("@g.us")) return s; // Grupo: o id antigo tem hífen, que não pode sair.
   const digits = s.replace(/\D/g, "");
   if (s.startsWith("+")) return digits;
   // Legacy retro-compat: 10/11 digits = Brazilian

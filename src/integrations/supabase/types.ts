@@ -1357,6 +1357,8 @@ export type Database = {
       messages: {
         Row: {
           bot_choice: string | null
+          edited_at: string | null
+          original_text: string | null
           caption: string | null
           company_id: string
           content: string | null
@@ -1381,6 +1383,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           bot_choice?: string | null
+          edited_at?: string | null
+          original_text?: string | null
           caption?: string | null
           company_id: string
           content?: string | null
@@ -1404,6 +1408,8 @@ export type Database = {
         }
         Update: {
           bot_choice?: string | null
+          edited_at?: string | null
+          original_text?: string | null
           caption?: string | null
           company_id?: string
           content?: string | null
