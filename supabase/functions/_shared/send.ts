@@ -1,6 +1,7 @@
 // Envio de texto pelo provedor da instância (chatbot, respostas automáticas, IA) + espelho na conversa.
 import { supabase } from "./db.ts";
 import { fileNameFromUrl, mediaKindFromUrl } from "./media-kind.ts";
+import { saveSentMessage } from "./save-sent.ts";
 
 export async function getGlobalEvolution(): Promise<{ url: string; apikey: string } | null> {
   const { data } = await supabase
@@ -140,7 +141,7 @@ export async function sendMediaUrl(instance: any, conversation_id: string, remot
   }
   const kind = mediaKindFromUrl(url);
   const ts = new Date().toISOString();
-  await supabase.from("messages").insert({
+  await saveSentMessage(supabase, {
     company_id: instance.company_id,
     conversation_id,
     from_me: true,
@@ -171,7 +172,7 @@ export async function sendText(
     instance.provider === "meta" ? await sendViaMeta(instance, number, text) : await sendViaEvolution(instance, number, text);
   // Mirror the outgoing message into our DB so it appears in the inbox
   const ts = new Date().toISOString();
-  await supabase.from("messages").insert({
+  await saveSentMessage(supabase, {
     company_id: instance.company_id,
     conversation_id,
     from_me: true,

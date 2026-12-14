@@ -1998,6 +1998,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      move_conversation_messages: { Args: { p_keep: string; p_from: string }; Returns: number }
       verify_cron_secret: { Args: { p_secret: string }; Returns: boolean }
     }
     Enums: {

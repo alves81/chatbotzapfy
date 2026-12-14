@@ -66,3 +66,10 @@ export async function ensureConversation(
   if (again) return { id: again, created: false };
   throw new Error((error as { message?: string } | null)?.message ?? "Falha ao criar conversa");
 }
+
+/** Passa as mensagens para a conversa mantida, sem repetir. Lança erro: apagar a conversa antiga sem mover perderia mensagens. */
+export async function moveConversationMessages(client: { rpc: any }, keepId: string, fromId: string): Promise<number> {
+  const { data, error } = await client.rpc("move_conversation_messages", { p_keep: keepId, p_from: fromId });
+  if (error) throw new Error(error.message);
+  return data ?? 0;
+}

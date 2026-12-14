@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireRole, ADMIN_ROLES } from "@/lib/authz";
+import { moveConversationMessages } from "@/lib/conversation-dedupe";
 
 async function getProfile(supabase: any, userId: string) {
   const { data } = await supabase
@@ -94,13 +95,7 @@ export const consolidateGroupConversations = createServerFn({ method: "POST" })
       const keeper = list[0];
       const dupes = list.slice(1);
       for (const d of dupes) {
-        const { count } = await context.supabase
-          .from("messages")
-          .select("id", { count: "exact", head: true })
-          .eq("conversation_id", d.id);
-        movedMessages += count ?? 0;
-
-        await context.supabase.from("messages").update({ conversation_id: keeper.id }).eq("conversation_id", d.id);
+        movedMessages += await moveConversationMessages(context.supabase, keeper.id, d.id);
         await context.supabase.from("internal_notes").update({ conversation_id: keeper.id }).eq("conversation_id", d.id);
         await context.supabase.from("deals").update({ conversation_id: keeper.id }).eq("conversation_id", d.id);
         await context.supabase.from("conversations").delete().eq("id", d.id);

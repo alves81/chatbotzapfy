@@ -5,6 +5,8 @@ import { MANAGER_ROLES, requireRole } from "@/lib/authz";
 import { phoneVariants, pickByPhone, toWaNumber } from "@/lib/phone";
 import { computeUndoTarget } from "@/lib/conversation-rename";
 import { withRetry } from "@/lib/retry";
+import { moveConversationMessages } from "@/lib/conversation-dedupe";
+import { saveSentMessage } from "../../supabase/functions/_shared/save-sent";
 import { MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
 import { canSendFreeform, WINDOW_CLOSED_MSG } from "@/lib/whatsapp/window";
 
@@ -188,20 +190,10 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
     const { remoteId } = await sender.sendText(number, data.text, quoted);
 
     // Insert immediately so the UI shows it; webhook dedupes by remote_message_id.
-    // Idempotent + retried: if the webhook already stored this remote id, we skip.
     let retries = 0;
     await withRetry(
       async () => {
-        if (remoteId) {
-          const { data: ex } = await context.supabase
-            .from("messages")
-            .select("id")
-            .eq("conversation_id", data.conversation_id)
-            .eq("remote_message_id", remoteId)
-            .limit(1);
-          if ((ex ?? []).length) return;
-        }
-        const { error: insErr } = await context.supabase.from("messages").insert({
+        const { error: insErr } = await saveSentMessage(context.supabase, {
           company_id: (conv as any).company_id,
           conversation_id: data.conversation_id,
           from_me: true,
@@ -243,7 +235,7 @@ export const sendInboxTemplate = createServerFn({ method: "POST" })
       telefone: c.phone ?? null,
     });
     const now = new Date().toISOString();
-    await context.supabase.from("messages").insert({
+    await saveSentMessage(context.supabase, {
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
       from_me: true,
@@ -328,7 +320,7 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
       fileName: data.file_name,
       mimeType: data.mime_type,
     });
-    await context.supabase.from("messages").insert({
+    await saveSentMessage(context.supabase, {
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
       from_me: true,
@@ -367,29 +359,25 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
     const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
     const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
     const { remoteId } = await sender.sendAudio(number, signedUrl);
-    const { data: inserted } = await context.supabase
-      .from("messages")
-      .insert({
-        company_id: (conv as any).company_id,
-        conversation_id: data.conversation_id,
-        from_me: true,
-        origin: "agent",
-        sent_by_user_id: String(context.userId),
-        message_type: "audio",
-        content: null,
-        media_url: signedUrl,
-        media_mime_type: data.mime_type ?? null,
-        status: "sent",
-        remote_message_id: remoteId,
-        timestamp: new Date().toISOString(),
-      })
-      .select("id")
-      .single();
+    const { id: messageId } = await saveSentMessage(context.supabase, {
+      company_id: (conv as any).company_id,
+      conversation_id: data.conversation_id,
+      from_me: true,
+      origin: "agent",
+      sent_by_user_id: String(context.userId),
+      message_type: "audio",
+      content: null,
+      media_url: signedUrl,
+      media_mime_type: data.mime_type ?? null,
+      status: "sent",
+      remote_message_id: remoteId,
+      timestamp: new Date().toISOString(),
+    });
     await context.supabase
       .from("conversations")
       .update({ last_message: "[audio]", last_message_at: new Date().toISOString() })
       .eq("id", data.conversation_id);
-    return { ok: true, message_id: (inserted as any)?.id ?? null };
+    return { ok: true, message_id: messageId };
   });
 
 export const assignConversation = createServerFn({ method: "POST" })
@@ -756,7 +744,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
       ({ remoteId } = await sender.sendText(number, data.text));
     }
 
-    await context.supabase.from("messages").insert({
+    await saveSentMessage(context.supabase, {
       company_id: profile.company_id,
       conversation_id: conversationId,
       from_me: true,
@@ -949,7 +937,7 @@ export const forwardMessages = createServerFn({ method: "POST" })
         lastPreview = isMedia
           ? (m.caption ? String(m.caption).slice(0, 200) : `[${type}]`)
           : String(m.content ?? m.caption ?? "").slice(0, 200);
-        await context.supabase.from("messages").insert({
+        await saveSentMessage(context.supabase, {
           company_id: profile.company_id,
           conversation_id: conversationId,
           from_me: true,
@@ -1223,19 +1211,8 @@ export const mergeDuplicateGroup = createServerFn({ method: "POST" })
     const targets = ids.filter((id) => ownedIds.has(id));
     if (targets.length === 0) return { merged: 0, messages_moved: 0 };
 
-    const { data: msgs } = await context.supabase
-      .from("messages")
-      .select("id")
-      .eq("company_id", profile.company_id)
-      .in("conversation_id", targets);
-    const messagesMoved = (msgs ?? []).length;
-
-    const { error: moveErr } = await context.supabase
-      .from("messages")
-      .update({ conversation_id: data.keep_id })
-      .eq("company_id", profile.company_id)
-      .in("conversation_id", targets);
-    if (moveErr) throw new Error(moveErr.message);
+    let messagesMoved = 0;
+    for (const from of targets) messagesMoved += await moveConversationMessages(context.supabase, data.keep_id, from);
 
     await context.supabase
       .from("internal_notes")

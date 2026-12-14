@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { moveConversationMessages } from "@/lib/conversation-dedupe";
 
 /**
  * Called hourly by pg_cron.
@@ -60,12 +61,7 @@ export const Route = createFileRoute("/api/public/hooks/consolidate-groups")({
           const dupes = list.slice(1);
           const bump = perCompany.get(keeper.company_id) ?? { merged: 0, moved: 0, removed: 0 };
           for (const d of dupes) {
-            const { count } = await supabaseAdmin
-              .from("messages")
-              .select("id", { count: "exact", head: true })
-              .eq("conversation_id", d.id);
-            const moved = count ?? 0;
-            await supabaseAdmin.from("messages").update({ conversation_id: keeper.id }).eq("conversation_id", d.id);
+            const moved = await moveConversationMessages(supabaseAdmin, keeper.id, d.id);
             await supabaseAdmin.from("internal_notes").update({ conversation_id: keeper.id }).eq("conversation_id", d.id);
             await supabaseAdmin.from("deals").update({ conversation_id: keeper.id }).eq("conversation_id", d.id);
             await supabaseAdmin.from("conversations").delete().eq("id", d.id);

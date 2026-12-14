@@ -102,6 +102,7 @@ erDiagram
 - `conversations.last_inbound_at`: última mensagem recebida do cliente, usada pela janela de 24h. Preenchida retroativamente a partir de `messages`.
 - `messages.message_type` aceita também `template, reaction, interactive, unknown`.
 - `campaign_recipients.remote_message_id`: id da mensagem enviada, usado para gravar entregue/lido vindos do webhook. Índices parciais novos em `campaign_recipients.remote_message_id` e `messages.remote_message_id`.
+- `messages_conversation_remote_uidx` (migration 0015): índice único `(conversation_id, remote_message_id)`. A mesma mensagem entra uma vez por conversa; em conversas diferentes pode repetir (grupo com dois números da empresa). Quem grava mensagem enviada usa `saveSentMessage` (`_shared/save-sent.ts`), que completa a origem se o webhook gravou antes.
 
 - **Migration `0006_origem_mensagem_nome_empresa` (11/12/2026):**
   - `messages.origin` (`agent`, `bot`, `automation`, `ai`, `campaign`, `phone`; nulo em mensagens antigas) e `messages.sent_by_user_id` (FK `users`, `ON DELETE SET NULL`). Gravados pelas server functions do inbox (atendente), por `_shared/send.ts` (bot/automação/IA) e por `_shared/inbound.ts` em mensagens nossas que chegam pelo webhook (campanha se o id bate com `campaign_recipients.remote_message_id`, senão celular). A tela mostra o rótulo acima da bolha.
@@ -136,6 +137,7 @@ Views: **nenhuma**.
 | `app_private.has_role(uuid, text)` / `has_any_role(uuid, text[])` | SECURITY DEFINER | Checagem de papel nas políticas |
 | `public.handle_new_user()` | trigger em `auth.users` (`on_auth_user_created`) | Cria `public.users` e uma empresa própria ("<nome>'s Workspace") como `admin` para cada novo cadastro. Ignora `role`/`company_id` vindos do metadata do cliente (proteção contra escalonamento). Usuários criados pela tela Usuários são depois reatribuídos pelo servidor. |
 | `public.prevent_user_self_privilege_escalation()` | trigger em `users` | Pela API, ninguém altera o próprio `role`, `company_id`, `is_active` ou `created_by`, nem admin ou super_admin (migration 0014). Chamadas do servidor (sem `auth.uid()`) passam |
+| `public.move_conversation_messages(p_keep, p_from)` | SECURITY INVOKER | Junta conversas: passa as mensagens para a mantida e descarta a repetida, religando as respostas (migration 0015). Nunca mover com `UPDATE messages SET conversation_id` direto: o índice único recusaria e a conversa antiga seria apagada com as mensagens. |
 | `public.set_updated_at()` | trigger | Atualiza `updated_at` |
 | `public.verify_cron_secret(text)` | SECURITY DEFINER | Valida o segredo enviado pelo pg_cron às rotas `/api/public/hooks/*`. **[REVISÃO]** compara com o segredo do **Supabase Vault** `cron_run_schedules` (não há variável de ambiente `CRON_SECRET`). Execução revogada de anon/authenticated; chamada pelo servidor com service role |
 | `app_private.log_conversation_received()` | trigger `trg_conversation_received` em `conversations` (AFTER INSERT OR UPDATE OF status) | Grava `activity_logs.action = 'conversation_received'` quando a conversa entra ou quando passa de `closed` para `pending` |

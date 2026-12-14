@@ -4,6 +4,7 @@
 import { supabase } from "./db.ts";
 import { phoneVariants, pickByPhone } from "./phone-match.ts";
 import { sendMediaUrl, sendText } from "./send.ts";
+import { isDuplicate } from "./save-sent.ts";
 import { isOutOfHours } from "./business-hours.ts";
 
 export { supabase };
@@ -776,6 +777,7 @@ export async function storeInbound(
     participant_jid: m.participantJid ?? null,
     participant_name: m.participantName ?? null,
   }).select("id").maybeSingle();
+  if (isDuplicate(msgErr)) return; // O mesmo aviso chegou duas vezes ao mesmo tempo: o outro já cuidou dela.
   if (msgErr) {
     console.error("insert message failed:", msgErr.message);
     return;

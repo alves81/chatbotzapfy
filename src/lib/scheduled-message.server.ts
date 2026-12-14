@@ -1,5 +1,6 @@
 import { ensureConversation, type MinimalClient } from "./conversation-dedupe";
 import { phoneVariants } from "./phone";
+import { saveSentMessage } from "../../supabase/functions/_shared/save-sent";
 
 export type ScheduledMessage = {
   company_id: string;
@@ -20,20 +21,7 @@ export async function recordScheduledMessage(client: MinimalClient, m: Scheduled
     const conversationId = await conversationFor(client, m);
     const now = new Date().toISOString();
 
-    if (m.remote_message_id) {
-      const { data: ex } = await client
-        .from("messages")
-        .select("id")
-        .eq("conversation_id", conversationId)
-        .eq("remote_message_id", m.remote_message_id)
-        .limit(1);
-      if (ex?.length) {
-        // O webhook chegou antes e não sabia a origem.
-        await client.from("messages").update({ origin: "campaign" }).eq("id", ex[0].id);
-        return;
-      }
-    }
-    const { error } = await client.from("messages").insert({
+    const { duplicated, error } = await saveSentMessage(client, {
       company_id: m.company_id,
       conversation_id: conversationId,
       from_me: true,
@@ -45,6 +33,7 @@ export async function recordScheduledMessage(client: MinimalClient, m: Scheduled
       timestamp: now,
     });
     if (error) throw new Error(error.message);
+    if (duplicated) return; // O webhook chegou antes e já atualizou a conversa.
     await client
       .from("conversations")
       .update({ last_message: m.content.slice(0, 200), last_message_at: now })

@@ -27,7 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** políticas com `(select …)` e índice único contra mensagem recebida duplicada (em andamento). Conferir também se o backup automático rodou em 15/12/2026.
+1. **Próximo passo:** com OK do usuário, publicar a branch `feat/banco-mais-rapido-sem-duplicar` (migration 0015, app e funções) e juntar na `main`. Antes, confirmar que ainda não há mensagem repetida na mesma conversa: se houver, o índice único não é criado e o deploy para. Conferir também se o backup automático rodou em 15/12/2026.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
@@ -35,6 +35,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 14/12/2026 — Claude
+- Mensagem sem duplicar (não publicado): testado numa cópia isolada do banco, já apagada. A mesma mensagem 8 vezes ao mesmo tempo gerava 6 cópias e 6 respostas do robô; agora gera 1 de cada. Também passaram: envio do atendente e da campanha antes ou depois do webhook, e junção de conversas. 96 testes, tipos e build OK; as telas não foram testadas no navegador.
+- Regras de acesso com `(select …)`: 2.703 combinações de usuário, tabela e ação com resultado igual, mas ganho pequeno. Ficou na branch `feat/regras-de-acesso-mais-rapidas`, sem publicar. Quem publicar deve renumerar a migration.
 - Backup local dos arquivos reduzido de 7 para 2 cópias (autorizado), depois de ler a cópia externa inteira sem erros e confirmar que ela contém todos os arquivos das cópias apagadas. Os bancos continuam com 7.
 - Backup externo: primeiro envio de 228 MB, segundo de 55 KB. Restauração testada do zero em contêiner sem rede, já apagado: arquivos, contagens, donos, permissões, cofre e sessões da Evolution iguais. O procedimento antigo de restauração (`--no-owner`) expunha chaves ao usuário logado; trocado por `restaurar-banco.sh`. O envio pelo timer ainda não rodou sozinho (o serviço foi testado à mão); conferir em 15/12/2026.
 - Backup externo: `destino.sh` testado em contêiner Ubuntu 24.04 descartável, com o mesmo firewall do servidor de e-mail: só transfere arquivos, sem terminal, sem túnel e preso na pasta. O backup atual não inclui a chave do cofre do banco (`pgsodium_root.key`) nem os segredos; o externo inclui.

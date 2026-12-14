@@ -106,6 +106,13 @@
       "when": 1797249600000,
       "tag": "0014_ninguem_muda_o_proprio_cargo",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797336000000,
+      "tag": "0015_mensagem_sem_duplicar",
+      "breakpoints": true
     }
   ]
 }
