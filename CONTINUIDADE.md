@@ -9,7 +9,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `96f6ff4`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0014_ninguem_muda_o_proprio_cargo`.
 - **Lovable:** não é mais usado.
-- **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. Código na branch `feat/backup-externo`, ainda fora da `main`; não mexe no app.
+- **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
@@ -27,7 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** o usuário guardar a senha do backup (`/etc/zapin/backup-senha.txt`) fora do servidor e autorizar juntar `feat/backup-externo` na `main`. Depois, com OK dele: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
+1. **Próximo passo:** com OK do usuário, reduzir as cópias locais dos arquivos (item abaixo). Depois, também com OK: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia e o backup local guarda 7 cópias inteiras. Com 33 GB livres, pode encher em cerca de 2 meses. Proposta, aguardando OK: guardar localmente só 2 cópias dos arquivos, já que o externo guarda o histórico.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
