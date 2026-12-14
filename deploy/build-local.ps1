@@ -37,7 +37,12 @@ if ($LASTEXITCODE) { throw 'build falhou' }
 
 # Dois pacotes: o código (sem node_modules) e o .output inteiro — o bsdtar do Windows
 # aplica --exclude em qualquer nível e cortaria .output/server/node_modules (deps do nitro).
-tar -czf "$env:TEMP\zapin-src.tgz" --exclude=node_modules --exclude=.output --exclude=.env --exclude=.git .
-tar -czf "$env:TEMP\zapin-output.tgz" .output
+# Caminho fixo: a partir do Git Bash, `tar` seria o GNU, que falha com C:\ e deixaria subir o pacote antigo.
+$Tar = "$env:SystemRoot\System32\tar.exe"
+& $Tar -czf "$env:TEMP\zapin-src.tgz" --exclude=node_modules --exclude=.output --exclude=.env --exclude=.git .
+if ($LASTEXITCODE) { throw 'falha ao empacotar o código' }
+& $Tar -czf "$env:TEMP\zapin-output.tgz" .output
+if ($LASTEXITCODE) { throw 'falha ao empacotar o .output' }
 scp -i $Key "$env:TEMP\zapin-src.tgz" "$env:TEMP\zapin-output.tgz" "${Server}:/root/"
+if ($LASTEXITCODE) { throw 'envio ao servidor falhou' }
 ssh -i $Key $Server "mkdir -p /opt/zapin && rm -rf /opt/zapin/.output && tar xzf /root/zapin-src.tgz -C /opt/zapin --no-same-permissions --no-same-owner && tar xzf /root/zapin-output.tgz -C /opt/zapin --no-same-permissions --no-same-owner && chmod -R u=rwX,go=rX /opt/zapin && sed -i 's/\r$//' /opt/zapin/deploy/*.sh && test -d /opt/zapin/.output/server/node_modules && echo enviado"

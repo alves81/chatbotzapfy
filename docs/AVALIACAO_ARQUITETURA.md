@@ -28,7 +28,7 @@ Pergunta: começando do zero, o Zapin seria feito do mesmo jeito? Base: leitura 
 4. **Atendente tem poder demais no banco.** `tenant_all` libera todas as operações em `messages`, `conversations`, `contacts` e `instances` para qualquer usuário da empresa. Pela API, um atendente pode apagar conversas, mesmo sem botão na tela. Solução: políticas por papel. **PARTE CORRIGIDA no código em 12/12/2026** (migration 0012): só supervisor, admin e super admin apagam contatos, conversas e mensagens. Falta restringir `instances`.
 
 ### Média
-5. **Mensagem recebida pode duplicar.** A deduplicação é consultar e depois inserir, sem índice único. Não há duplicatas hoje. Solução: índice único `(conversation_id, remote_message_id)`. **PRONTO em 14/12/2026, falta publicar** (migration 0015).
+5. **Mensagem recebida pode duplicar.** A deduplicação é consultar e depois inserir, sem índice único. Não há duplicatas hoje. Solução: índice único `(conversation_id, remote_message_id)`. **CORRIGIDO em 14/12/2026** (migration 0015).
 6. **RLS recalculado por linha.** As políticas chamam `get_company_id(auth.uid())` sem `(select …)`; a tabela `users`, com 4 linhas, já teve ~313 mil buscas por índice. Solução: envolver a chamada em `(select …)`. **MEDIDO em 14/12/2026: o ganho é pequeno.** Nas consultas das telas o banco já usa o índice e quase não repete a conferência: abrir conversa, listar conversas e listar contatos ficaram em torno de 1 ms antes e depois; só contagens em 50 mil mensagens caíram (cerca de 21 para 15 ms). A migration está pronta e testada na branch `feat/regras-de-acesso-mais-rapidas`, mas a recomendação é não publicar agora.
 7. **Outros índices ausentes** em `conversations`, `chatbot_blocks`, `chatbot_connections`, `chatbot_sessions` e `internal_notes`. **CORRIGIDO no código em 12/12/2026** (migration 0010). O de `schedules` (status, próxima execução) já existia; a primeira versão deste documento errou ao listá-lo.
 8. **SSH aceita senha.** O root só entra por chave e o fail2ban está ativo, mas os outros usuários podem usar senha. Solução: só chave, depois de conferir quem usa.
@@ -45,7 +45,7 @@ Banco de 25 MB, 8 CPUs e cerca de 4,5 GB de memória livre, divididos com NEXOP 
 
 ## Ordem sugerida
 1. Políticas com `(select …)` (6): adiado, porque o ganho medido foi pequeno. Rever com 100 mil mensagens ou mais.
-2. Índice único contra mensagem recebida duplicada (5): pronto, falta publicar.
+2. Índice único contra mensagem recebida duplicada (5): publicado em 14/12/2026.
 3. Backup externo (3).
 4. Permissões por papel (4): exige definir o que cada papel pode fazer.
 5. Menos consultas repetidas no Atendimento.
