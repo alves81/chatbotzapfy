@@ -6,8 +6,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (14/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c4b15c9`, já na `main` (depois dele, só documentação e script de envio).
-- **Banco:** migrations aplicadas até `0015_mensagem_sem_duplicar`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `818e16e`, já na `main` (depois dele, só documentação).
+- **Banco:** migrations aplicadas até `0016_mensagem_editada`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
@@ -27,8 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** com OK do usuário, publicar `feat/editadas-encaminhar-ampliar` (migration 0016, app e funções) e juntar na `main`. Depois do deploy: incluir `MESSAGES_EDITED` no webhook das instâncias da Evolution (botão "Reconfigurar webhook" em Instâncias) e, se o usuário quiser, reenviar ao webhook as edições guardadas em `webhook_events` para corrigir as antigas.
-   - Em 15/12/2026, conferir se o backup automático (local 03:30 e externo 04:30 UTC) rodou.
+1. **Próximo passo:** em 15/12/2026, conferir se o backup automático (local 03:30 e externo 04:30 UTC) rodou. O usuário vai testar com o WhatsApp real: cliente editar mensagem em conversa direta e encaminhar foto, vídeo e áudio.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
@@ -36,7 +35,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 14/12/2026 — Claude
-- Edição, encaminhamento e foto ampliada (branch `feat/editadas-encaminhar-ampliar`, não publicado):
+- Edição, encaminhamento e foto ampliada (migration 0016), publicado em 14/12/2026 às 21:02 UTC. `MESSAGES_EDITED` incluído no webhook das duas instâncias da Evolution, e as 25 edições guardadas foram reenviadas: 24 com o texto novo, 1 ilegível. Mensagens reais entrando e saindo depois da troca, nenhuma perdida:
   - Edição: testada com os 25 avisos reais guardados, numa cópia isolada: 23 com texto trocado, 1 igual, 1 ilegível. Todos menos 1 são de grupos; edição de cliente em conversa direta só foi testada em simulação.
   - Encaminhar: o botão agora aparece em foto, vídeo, áudio e documento e envia o arquivo (antes só texto; em foto com legenda, ia só a legenda). Corrigido o envio para grupos antigos, cujo id tem hífen (`toWaNumber`). Testado na tela com WhatsApp falso, não com o real.
   - Foto: `image-viewer.tsx`, tela cheia com zoom, arrastar, setas, miniaturas, baixar e encaminhar. Conferido em computador e em tela de celular (zoom por pinça não existe; usar toque ou botões).
