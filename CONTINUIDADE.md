@@ -27,7 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** juntar `fix/backup-local-menor` na `main` (com OK; já está em uso no servidor) e conferir se o backup automático rodou em 15/12/2026. Depois, com OK: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
+1. **Próximo passo:** políticas com `(select …)` e índice único contra mensagem recebida duplicada (em andamento). Conferir também se o backup automático rodou em 15/12/2026.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
