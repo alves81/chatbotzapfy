@@ -9,7 +9,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `96f6ff4`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0014_ninguem_muda_o_proprio_cargo`.
 - **Lovable:** não é mais usado.
-- **Branch `feat/backup-externo` (em andamento):** cópia diária criptografada (restic) para o servidor de e-mail, 189.91.142.130, escolhido pelo usuário. Feito no servidor do Zapin: restic instalado e chaves em `/etc/zapin` (`backup_ed25519`, `backup_known_hosts`, `backup-senha.txt`). Falta, nesta ordem: o usuário rodar `sudo bash ~/preparar-backup-zapin.sh` no servidor de e-mail (é o `deploy/backup-externo/destino.sh`); primeiro envio com `zapin-backup-externo.sh`; teste de restauração; `instalar-no-zapin.sh` (timer 04:30); o usuário guardar a senha do backup fora do servidor.
+- **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. Código na branch `feat/backup-externo`, ainda fora da `main`; não mexe no app.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
@@ -27,14 +27,15 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** concluir o backup externo (ver a branch acima). Depois, com OK do usuário: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
-   - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia e o backup local guarda 7 cópias inteiras. Com 33 GB livres, pode encher em cerca de 2 meses. Depois do externo, propor guardar menos cópias locais dos arquivos.
+1. **Próximo passo:** o usuário guardar a senha do backup (`/etc/zapin/backup-senha.txt`) fora do servidor e autorizar juntar `feat/backup-externo` na `main`. Depois, com OK dele: políticas com `(select …)` e índice único contra mensagem recebida duplicada.
+   - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia e o backup local guarda 7 cópias inteiras. Com 33 GB livres, pode encher em cerca de 2 meses. Proposta, aguardando OK: guardar localmente só 2 cópias dos arquivos, já que o externo guarda o histórico.
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
 4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
 
 ## Histórico
 ### 14/12/2026 — Claude
+- Backup externo: primeiro envio de 228 MB, segundo de 55 KB. Restauração testada do zero em contêiner sem rede, já apagado: arquivos, contagens, donos, permissões, cofre e sessões da Evolution iguais. O procedimento antigo de restauração (`--no-owner`) expunha chaves ao usuário logado; trocado por `restaurar-banco.sh`. O envio pelo timer ainda não rodou sozinho (o serviço foi testado à mão); conferir em 15/12/2026.
 - Backup externo: `destino.sh` testado em contêiner Ubuntu 24.04 descartável, com o mesmo firewall do servidor de e-mail: só transfere arquivos, sem terminal, sem túnel e preso na pasta. O backup atual não inclui a chave do cofre do banco (`pgsodium_root.key`) nem os segredos; o externo inclui.
 ### 12/12/2026 — Claude
 - P19: testado em banco temporário já apagado, 18 casos antes e depois da migration: as trocas indevidas são barradas e as legítimas (próprio nome, admin gerindo subordinados, super admin, servidor) continuam. Publicado em 12/12/2026 às 12:08 e conferido em produção (teste desfeito).

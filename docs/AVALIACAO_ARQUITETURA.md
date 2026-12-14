@@ -24,7 +24,7 @@ Pergunta: começando do zero, o Zapin seria feito do mesmo jeito? Base: leitura 
 ### Alta
 1. **Envio duplicado possível.** `run-schedules.ts` lê até 50 agendamentos `pending` e só muda o status depois de enviar, sem reservar a linha. Se uma rodada passar de 1 minuto, a seguinte pode pegar os mesmos. Solução: reservar com `FOR UPDATE SKIP LOCKED` antes de enviar. **CORRIGIDO no código em 12/12/2026** (migration 0010): cada agendamento é reservado (`locked_until`) antes do envio.
 2. **`messages` sem índice por conversa.** Abrir uma conversa lê a tabela inteira (confirmado com `EXPLAIN`), e a tela repete isso a cada 3 s. Com ~900 mensagens leva cerca de 3 ms, mas cresce com a tabela. Solução: índice `(conversation_id, timestamp desc)`. **CORRIGIDO no código em 12/12/2026** (migration 0010): com 100 mil mensagens de teste, de 19 ms para 0,7 ms.
-3. **Backup só no mesmo servidor.** Se o disco falhar, perdem-se os dados e as cópias. Solução: cópia diária cifrada em outro local e teste de restauração.
+3. **Backup só no mesmo servidor.** Se o disco falhar, perdem-se os dados e as cópias. Solução: cópia diária cifrada em outro local e teste de restauração. **CORRIGIDO em 14/12/2026:** cópia diária criptografada no servidor de e-mail, com restauração testada (`INSTALACAO_DEPLOY.md`).
 4. **Atendente tem poder demais no banco.** `tenant_all` libera todas as operações em `messages`, `conversations`, `contacts` e `instances` para qualquer usuário da empresa. Pela API, um atendente pode apagar conversas, mesmo sem botão na tela. Solução: políticas por papel. **PARTE CORRIGIDA no código em 12/12/2026** (migration 0012): só supervisor, admin e super admin apagam contatos, conversas e mensagens. Falta restringir `instances`.
 
 ### Média

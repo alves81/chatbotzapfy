@@ -40,19 +40,27 @@ ssh root@189.91.128.237 'bash /opt/zapin/deploy/install-zapin.sh'   # idempotent
 - `zapin-evolution-AAAA-MM-DD.dump`: banco `evolution` (sessões do WhatsApp);
 - `zapin-storage-AAAA-MM-DD.tar.gz`: arquivos dos buckets.
 
-Rodar na hora: `systemctl start zapin-backup` (log: `journalctl -u zapin-backup`). Os arquivos ficam no mesmo servidor, então copie-os para fora periodicamente.
+Rodar na hora: `systemctl start zapin-backup` (log: `journalctl -u zapin-backup`).
 
-Restaurar (para o app antes):
-```bash
-systemctl stop zapin
-PG=$(cd /opt/supabase-zapin && docker compose config --format json | jq -r '.services.db.environment.POSTGRES_PASSWORD')
-docker cp /var/backups/zapin/zapin-db-AAAA-MM-DD.dump zapin-db:/tmp/r.dump
-docker exec -e PGPASSWORD="$PG" zapin-db pg_restore -h 127.0.0.1 -U supabase_admin -d postgres --clean --if-exists --no-owner /tmp/r.dump
-# Evolution: o mesmo com -d evolution e o arquivo zapin-evolution-*.dump (pare o container zapin-evolution antes)
-tar -xzf /var/backups/zapin/zapin-storage-AAAA-MM-DD.tar.gz -C /opt/supabase-zapin/volumes
-systemctl start zapin
-```
-O `pg_restore --clean` em schemas do Supabase gera avisos de permissão em objetos internos. Esses avisos são esperados. Confira o resultado nas telas.
+#### Cópia externa (desde 14/12/2026)
+`zapin-backup-externo.timer` envia todo dia, às 04:30 UTC (01:30 em Brasília), uma cópia criptografada e incremental (restic) para o servidor de e-mail, `189.91.142.130:/srv/backup-zapin/repo`. Guarda 14 dias, 8 semanas e 6 meses, e confere parte dos dados aos domingos. Para de enviar se o destino tiver menos de 20 GB livres.
+- **Inclui:** os dois bancos, os arquivos dos buckets, `/etc/zapin`, `/opt/supabase-zapin/.env`, `/opt/evolution`, o site do nginx, as instâncias da Evolution e a `pgsodium_root.key`, sem a qual o cofre (vault) não abre. NEXOP e OLT Manager **não** entram.
+- **Senha:** `/etc/zapin/backup-senha.txt`. **Guarde uma cópia fora do servidor:** sem ela, a cópia externa não abre.
+- **Usar:** `systemctl start zapin-backup-externo` (enviar já), `journalctl -u zapin-backup-externo` (log), `zapin-backup-externo restic snapshots` (listar).
+- **Scripts:** `deploy/backup-externo/`. `destino.sh` prepara o servidor que recebe; `instalar-no-zapin.sh` liga a rotina.
+- **Limite conhecido:** quem invadir o servidor do Zapin como root pode apagar também a cópia externa, porque a chave de envio permite apagar (a rotina precisa disso para descartar cópias antigas).
+
+#### Restaurar
+Testado em 14/12/2026 com a cópia externa: 550 arquivos idênticos, e contagens, donos, permissões e políticas do banco iguais aos de produção.
+1. Buscar os arquivos. No servidor do Zapin: `zapin-backup-externo restic restore latest --target /root/rest`. Se ele não existir mais, no servidor de e-mail, com a senha guardada: `apt-get install restic` e `restic -r /srv/backup-zapin/repo restore latest --target /root/rest`.
+2. Numa máquina nova, devolver `/etc/zapin`, `/opt/supabase-zapin/.env` e `/opt/evolution`, instalar com `install-zapin.sh` e devolver a `pgsodium_root.key` ao volume `zapin_db-config`.
+3. Parar o que grava ou envia mensagens: `systemctl stop zapin` e `docker stop zapin-evolution`.
+4. Banco principal: `bash deploy/backup-externo/restaurar-banco.sh zapin-db /root/rest/var/backups/zapin-externo/zapin-db.dump`.
+5. Banco da Evolution: `docker exec -i zapin-db pg_restore -U supabase_admin -d evolution --clean --if-exists < /root/rest/var/backups/zapin-externo/zapin-evolution.dump`.
+6. Arquivos: `rsync -a /root/rest/opt/supabase-zapin/volumes/storage/ /opt/supabase-zapin/volumes/storage/`.
+7. Ligar a Evolution e o app, conferir as telas e apagar `/root/rest`, que contém segredos.
+
+**Não use `pg_restore --no-owner` direto**, como este documento indicava antes: os dados voltam, mas o usuário logado passa a ler as chaves da Evolution e da Meta em `instances` e a da OpenAI em `ai_config`. O `restaurar-banco.sh` evita isso e confere no fim.
 
 ### Vigia de travamento (event loop)
 `src/lib/loop-watchdog.server.ts` é ligado por `LOOP_WATCHDOG=1` no `/etc/zapin/app.env` (o `install-zapin.sh` grava esse valor). Uma worker thread confere a cada 1 s se o processo principal está respondendo. Se ele ficar parado mais de 15 s, a worker pausa o processo por um instante pelo inspector do Node, grava a pilha (função, arquivo:linha) e o retoma. Quando o processo volta a responder, grava um aviso. Se o travamento continuar, repete o registro a cada 60 s. Só observa: não muda requisições nem regras. Fora do Node (Lovable/Cloudflare) ou sem a variável, não faz nada.
