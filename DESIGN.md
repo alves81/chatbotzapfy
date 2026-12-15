@@ -36,7 +36,9 @@ Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts
 
 ## Forma
 - Cantos 8px (`--radius: 0.5rem`), fios de 1px cinza-claro, sombra só em menus, diálogos e no botão flutuante.
-- Densidade: linhas da lista com ~64px; cabeçalho do chat em uma linha.
+- Densidade: linhas da lista com ~64px (mais uma linha quando há fila ou espera); cabeçalho do chat em uma linha.
+- Lista de conversas no estilo do WhatsApp Web: sem fios entre contatos; o realce é um bloco de cantos 8px (aberta: `primary` a 10–15%; mouse: `muted`). Não lida: horário e contador em verde. Mídia sem legenda: ícone + nome (`LastMessage`), nunca "[audio]".
+- Atendimento ocupa a altura toda, com 12px de margem (`AppShell compact`).
 
 ## Components — componentes próprios
 - `ZapinMark`: balão de conversa branco em quadrado verde de cantos suaves (menu e login).

@@ -9,12 +9,15 @@ export function AppShell({
   title,
   actions,
   hideMobileNav = false,
+  compact = false,
   children,
 }: {
   title: string;
   actions?: ReactNode;
   /** Esconde a barra inferior do celular (ex.: conversa aberta, para sobrar espaço ao campo de resposta). */
   hideMobileNav?: boolean;
+  /** Margens menores no computador, para telas que ocupam a altura toda (Atendimento). */
+  compact?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -32,7 +35,8 @@ export function AppShell({
           </header>
           <main
             className={cn(
-              "min-w-0 flex-1 p-4 md:p-6",
+              "min-w-0 flex-1 p-4",
+              compact ? "md:p-3" : "md:p-6",
               !hideMobileNav && "max-md:pb-[calc(4.5rem+env(safe-area-inset-bottom))]",
             )}
           >

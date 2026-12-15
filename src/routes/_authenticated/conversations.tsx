@@ -27,6 +27,7 @@ import {
   UserCog,
   ArrowRightLeft,
   Plus,
+  User,
   Users,
   ArrowDownUp,
   Clock,
@@ -82,6 +83,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LastMessage } from "@/components/last-message";
 import { AudioPlayer } from "@/components/audio-player";
 import { ImageViewer, type ViewerImage } from "@/components/image-viewer";
 import { isForwardableMedia } from "@/lib/media";
@@ -167,6 +169,8 @@ type InboxMessage = {
   edited_at?: string | null;
   original_text?: string | null;
 };
+
+const WAIT_COLOR = { late: "text-destructive", warn: "text-[#b45309] dark:text-warning", ok: "text-muted-foreground" };
 
 function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
@@ -687,15 +691,6 @@ function Page() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const WAITING_MS = 15 * 60 * 1000;
-  const isWaiting = (c: ConvRow) => {
-    if (c.status !== "open") return false;
-    if (!c.unread_count || c.unread_count <= 0) return false;
-    if (!c.last_message_at) return false;
-    return Date.now() - new Date(c.last_message_at).getTime() > WAITING_MS;
-  };
-
-
   // --- Attachment / audio helpers ------------------------------------------------
   const openPicker = (kind: "image" | "video" | "document" | "audio") => {
     pickKindRef.current = kind;
@@ -941,9 +936,9 @@ function Page() {
 
 
   return (
-    <AppShell title="Atendimento" hideMobileNav={!!selectedId}>
+    <AppShell title="Atendimento" hideMobileNav={!!selectedId} compact>
       <CollapseSidebarOnChat active={!!selectedId} />
-      <div className={`grid ${selectedId ? "h-[calc(100dvh-5.5rem)]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))]"} md:h-[calc(100vh-9rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px]" : ""}`}>
+      <div className={`grid ${selectedId ? "h-[calc(100dvh-5.5rem)]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))]"} md:h-[calc(100dvh-5rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px] xl:grid-cols-[360px_minmax(0,1fr)_280px]" : ""}`}>
 
         {/* LEFT — list */}
         {/* Celular: nova conversa no alcance do polegar */}
@@ -957,7 +952,7 @@ function Page() {
             <Plus className="h-6 w-6" />
           </Button>
         )}
-        <div className={`-mx-4 min-h-0 min-w-0 flex-col border-y bg-card md:mx-0 md:rounded-md md:border ${selectedId ? "hidden md:flex" : "flex"}`}>
+        <div className={`-mx-4 min-h-0 min-w-0 flex-col border-y bg-card md:mx-0 md:rounded-lg md:border ${selectedId ? "hidden md:flex" : "flex"}`}>
 
           <div className="space-y-2 border-b p-3">
             <div className="flex items-center gap-1.5">
@@ -1037,16 +1032,16 @@ function Page() {
             )}
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
               <TabsList className="flex w-full">
-                <TabsTrigger value="open" className="flex-auto px-1.5 text-xs">
+                <TabsTrigger value="open" className="flex-auto px-1 text-xs">
                   Abertas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.open}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="flex-auto px-1.5 text-xs">
+                <TabsTrigger value="pending" className="flex-auto px-1 text-xs">
                   Pendentes {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.pending}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="closed" className="flex-auto px-1.5 text-xs">
+                <TabsTrigger value="closed" className="flex-auto px-1 text-xs">
                   Fechadas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.closed}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="all" className="flex-auto px-1.5 text-xs">
+                <TabsTrigger value="all" className="flex-auto px-1 text-xs">
                   Todas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.all}</span> : null}
                 </TabsTrigger>
               </TabsList>
@@ -1115,7 +1110,7 @@ function Page() {
             {queueSegments.length > 1 && <QueueFiberBar segments={queueSegments} className="mt-3" />}
           </div>
           <div
-            className="flex-1 overflow-y-auto"
+            className="flex-1 space-y-0.5 overflow-y-auto p-2"
             role={convSelectMode ? "listbox" : undefined}
             aria-multiselectable={convSelectMode ? true : undefined}
             aria-label={convSelectMode ? "Conversas (modo de seleção)" : undefined}
@@ -1139,7 +1134,8 @@ function Page() {
             {sortedConvs.map((c) => {
               const active = c.id === selectedId;
               const name = contactDisplayName(c.contacts?.name, c.contacts?.phone) || "?";
-              const waiting = isWaiting(c);
+              const unread = c.unread_count > 0;
+              const wait = unread && c.status !== "closed" && c.last_message_at ? Date.now() - new Date(c.last_message_at).getTime() : null;
               const checked = selectedConvIds.has(c.id);
               const toggleConv = () =>
                 setSelectedConvIds((prev) => {
@@ -1164,15 +1160,16 @@ function Page() {
                       convSelectMode ? toggleConv() : setSelectedId(c.id);
                     }
                   }}
-                  className={`group flex w-full items-start gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
-                    active ? "bg-accent shadow-[inset_3px_0_0_var(--color-primary)]" : ""
-                  } ${waiting ? "border-l-4 border-l-destructive" : ""}`}
+                  aria-current={active || undefined}
+                  className={`group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                    active ? "bg-primary/10 dark:bg-primary/15" : "hover:bg-muted"
+                  }`}
                 >
                   {convSelectMode && (
                     <input
                       type="checkbox"
                       tabIndex={-1}
-                      className="mt-3 h-4 w-4 shrink-0"
+                      className="h-4 w-4 shrink-0"
                       checked={checked}
                       onClick={(e) => e.stopPropagation()}
                       onChange={toggleConv}
@@ -1180,25 +1177,22 @@ function Page() {
                     />
                   )}
 
-                  <Avatar className="h-9 w-9">
-                    <AvatarFallback className="text-xs">
-                      {c.is_group ? <Users className="h-4 w-4" /> : name.charAt(0).toUpperCase()}
+                  <Avatar className="h-11 w-11">
+                    <AvatarFallback className="bg-foreground/10 text-sm">
+                      {c.is_group ? <Users className="h-5 w-5" /> : /^\p{L}/u.test(name) ? name.charAt(0).toUpperCase() : <User className="h-5 w-5" />}
                     </AvatarFallback>
                   </Avatar>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1">
-                        {c.is_group && <Users className="h-3 w-3 shrink-0 text-muted-foreground" />}
-                        <span className="truncate text-sm font-medium">{name}</span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[15px] font-medium leading-6">{name}</span>
+                      <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${unread ? "font-medium text-primary" : "text-muted-foreground"}`}>
                         {!convSelectMode && (
                           <button
                             type="button"
                             aria-label={`Renomear ${c.is_group ? "grupo" : "contato"} ${name}`}
                             title="Renomear"
-                            className="rounded p-1 opacity-0 hover:bg-muted focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100"
+                            className="hidden rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-focus-within:block group-hover:block"
                             onClick={(e) => {
                               e.stopPropagation();
                               setRenameTarget({ id: c.id, name });
@@ -1212,30 +1206,29 @@ function Page() {
                           {formatListTime(c.last_message_at)}
                         </time>
                       </span>
-
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">{c.last_message ?? "—"}</p>
-                    <div className="mt-1 flex items-center gap-1">
-                      {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
-                      {c.unread_count > 0 && (
-                        <Badge className="h-5 px-1.5 text-xs" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
+                    <div className="flex items-center justify-between gap-2 text-[13px] leading-5 text-muted-foreground">
+                      <LastMessage text={c.last_message} />
+                      {unread && (
+                        <Badge className="h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs tabular-nums" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
                       )}
-                      {c.unread_count > 0 && c.status !== "closed" && c.last_message_at && (() => {
-                        const ms = Date.now() - new Date(c.last_message_at).getTime();
-                        const tone = waitTone(ms);
-                        return (
+                    </div>
+                    {(c.queues || wait !== null || c.status !== "open") && (
+                      <div className="mt-1 flex items-center gap-2">
+                        {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
+                        {wait !== null && (
                           <span
-                            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${tone === "late" ? "text-destructive" : tone === "warn" ? "text-[#b45309] dark:text-warning" : "text-muted-foreground"}`}
+                            className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums ${WAIT_COLOR[waitTone(wait)]}`}
                             title="Tempo desde a última mensagem do cliente"
                           >
-                            <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(ms)}
+                            <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(wait)}
                           </span>
-                        );
-                      })()}
-                      {c.status !== "open" && (
-                        <Badge variant="secondary" className="h-5 text-xs">{conversationStatusLabel(c.status)}</Badge>
-                      )}
-                    </div>
+                        )}
+                        {c.status !== "open" && (
+                          <Badge variant="secondary" className="h-5 text-xs">{conversationStatusLabel(c.status)}</Badge>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1246,7 +1239,7 @@ function Page() {
         </div>
 
         {/* CENTER — chat */}
-        <div className={`min-h-0 min-w-0 flex-col rounded-md border bg-card ${selectedId ? "flex" : "hidden md:flex"}`}>
+        <div className={`min-h-0 min-w-0 flex-col rounded-lg border bg-card ${selectedId ? "flex" : "hidden md:flex"}`}>
           {!selectedId ? (
             <div className="grid flex-1 place-items-center text-center text-sm text-muted-foreground">
               <div>
@@ -1687,7 +1680,7 @@ function Page() {
         </div>
 
         {/* RIGHT — context */}
-        <div className={`hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-md border bg-card p-3 ${selectedId ? "lg:flex" : ""}`}>
+        <div className={`hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-3 ${selectedId ? "lg:flex" : ""}`}>
           {!selectedId ? null : (
             <>
               <div>
