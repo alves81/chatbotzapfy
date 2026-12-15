@@ -3,7 +3,8 @@ import type { Session, User } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { ACCESS_DISABLED_MSG, isAccessDisabled } from "@/lib/access";
+import { ACCESS_DISABLED_MSG, SESSION_INCOMPLETE_MSG, isAccessDisabled, isSessionIncomplete } from "@/lib/access";
+import { needsCode } from "@/lib/mfa";
 
 export type AppRole = "super_admin" | "admin" | "supervisor" | "operator";
 
@@ -22,6 +23,8 @@ type AuthContextValue = {
   user: User | null;
   profile: AppUser | null;
   loading: boolean;
+  /** Senha certa, falta o código do celular. */
+  codePending: boolean;
   signOut: () => Promise<void>;
   hasRole: (role: AppRole) => boolean;
   hasAnyRole: (roles: AppRole[]) => boolean;
@@ -47,19 +50,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const queryClient = useQueryClient();
 
-  const endDisabledSession = () => {
-    toast.error(ACCESS_DISABLED_MSG, { id: "access-disabled" });
+  const endSession = (reason: string) => {
+    toast.error(reason, { id: "access-disabled" });
     setProfile(null);
     void supabase.auth.signOut({ scope: "local" });
   };
 
-  const loadProfile = async (uid: string | undefined) => {
-    if (!uid) {
+  const loadProfile = async (s: Session | null) => {
+    const uid = s?.user.id;
+    if (!uid || needsCode(s)) {
       setProfile(null);
       return;
     }
     const p = await fetchProfile(uid);
-    if (p && !p.is_active) return endDisabledSession();
+    if (p && !p.is_active) return endSession(ACCESS_DISABLED_MSG);
     setProfile(p);
   };
 
@@ -68,13 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       // defer fetch to avoid deadlock in callback
       setTimeout(() => {
-        void loadProfile(s?.user.id);
+        void loadProfile(s);
       }, 0);
     });
 
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      loadProfile(data.session?.user.id).finally(() => setLoading(false));
+      loadProfile(data.session).finally(() => setLoading(false));
     });
 
     return () => sub.subscription.unsubscribe();
@@ -84,8 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       queryClient.getQueryCache().subscribe((event) => {
-        if (event.type === "updated" && event.action.type === "failed" && isAccessDisabled(event.action.error))
-          endDisabledSession();
+        if (event.type !== "updated" || event.action.type !== "failed") return;
+        if (isAccessDisabled(event.action.error)) endSession(ACCESS_DISABLED_MSG);
+        else if (isSessionIncomplete(event.action.error)) endSession(SESSION_INCOMPLETE_MSG);
       }),
     [queryClient],
   );
@@ -95,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: session?.user ?? null,
     profile,
     loading,
+    codePending: needsCode(session),
     signOut: async () => {
       await supabase.auth.signOut();
       setProfile(null);
@@ -102,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     hasRole: (role) => profile?.role === role,
     hasAnyRole: (roles) => !!profile && roles.includes(profile.role),
     refresh: async () => {
-      if (session?.user.id) await loadProfile(session.user.id);
+      if (session) await loadProfile(session);
     },
   };
 

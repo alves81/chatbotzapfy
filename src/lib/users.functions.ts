@@ -65,7 +65,11 @@ export const listUsers = createServerFn({ method: "GET" })
     }
     const { data, error } = await q;
     if (error) throw new Error(error.message);
-    return { users: data ?? [], me };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: withMfa, error: mfaError } = await supabaseAdmin.rpc("users_with_mfa");
+    if (mfaError) throw new Error(mfaError.message);
+    const mfa = new Set(withMfa ?? []);
+    return { users: (data ?? []).map((u) => ({ ...u, mfa: mfa.has(u.id) })), me };
   });
 
 const inviteSchema = z.object({
@@ -200,6 +204,25 @@ export const resetUserPassword = createServerFn({ method: "POST" })
       password: data.password,
     });
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Para quem perdeu o celular: volta a entrar só com a senha e pode ativar de novo. */
+export const disableUserMfa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const me = await loadMe(context as any);
+    if (!canManage(me)) throw new Error("Sem permissão");
+    if (data.id === me.id) throw new Error("Para a sua conta, use a opção no seu nome, no menu lateral.");
+    await assertCanManageTarget(me, data.id);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: list, error } = await supabaseAdmin.auth.admin.mfa.listFactors({ userId: data.id });
+    if (error) throw new Error(error.message);
+    for (const f of list.factors) {
+      const { error: delError } = await supabaseAdmin.auth.admin.mfa.deleteFactor({ userId: data.id, id: f.id });
+      if (delError) throw new Error(delError.message);
+    }
     return { ok: true };
   });
 

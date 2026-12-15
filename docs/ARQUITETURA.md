@@ -65,6 +65,9 @@ docs/                      documentação
 - `auth-provider.tsx` carrega sessão e perfil (`users.role`, `company_id`); `hasAnyRole()` é usado no menu.
 - Server functions: `requireSupabaseAuth` (`integrations/supabase/auth-middleware.ts`) valida o Bearer e cria um cliente Supabase **com o JWT do usuário** (RLS vale). `auth-attacher.ts` anexa o token nas chamadas.
 - **Usuário desativado:** o login é bloqueado no Auth (`ban_duration`, em `updateUser`), a RLS deixa de reconhecer a empresa dele e `requireSupabaseAuth` responde `ACCESS_DISABLED_MSG` (`lib/access.ts`); o `AuthProvider` encerra a sessão ao receber essa mensagem.
+- **Login em duas etapas (opcional, por usuário):** código TOTP do Supabase Auth. A pessoa liga e desliga no próprio nome, no menu lateral (`security-dialog.tsx`); desligar pede o código. No login, `needsCode` (`lib/mfa.ts`) mostra `SecondStep`. A tela só orienta: quem barra é o banco (migration 0017), e `requireSupabaseAuth` responde `SESSION_INCOMPLETE_MSG` quando o perfil não pode ser lido.
+  - Perdeu o celular: gestor desliga em Usuários (`disableUserMfa`, mesmas regras de quem pode gerenciar quem). Se nenhum gestor puder entrar, no servidor: `docker exec zapin-db psql -U supabase_admin -d postgres -c "delete from auth.mfa_factors where user_id=(select id from auth.users where email='EMAIL')"`.
+  - Limite de tentativas do código no nginx (`zapin-codigo.conf`, gerado pelo `install-zapin.sh`): 10 seguidas e depois 1 por minuto, por conta.
 - `supabaseAdmin` (`client.server.ts`, service role) é usado só depois de checar o papel no código: usuários, empresas, visões entre empresas, cron, transcrição.
 - Papéis: `super_admin` > `admin` > `supervisor` > `operator`. Admin só gerencia usuários `operator/supervisor` que **ele mesmo criou** (`users.created_by`).
 - **Atenção:** o controle por papel das telas é feito **no menu**. RLS isola por empresa, não por papel (ver `PROBLEMAS_E_PENDENCIAS.md`).

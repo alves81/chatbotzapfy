@@ -2005,6 +2005,7 @@ export type Database = {
     }
     Functions: {
       move_conversation_messages: { Args: { p_keep: string; p_from: string }; Returns: number }
+      users_with_mfa: { Args: never; Returns: string[] }
       verify_cron_secret: { Args: { p_secret: string }; Returns: boolean }
     }
     Enums: {

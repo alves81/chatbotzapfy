@@ -3,7 +3,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
-import { ACCESS_DISABLED_MSG } from '@/lib/access'
+import { ACCESS_DISABLED_MSG, SESSION_INCOMPLETE_MSG } from '@/lib/access'
 
 
 
@@ -78,7 +78,9 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       .eq('id', data.claims.sub)
       .maybeSingle();
     if (meError) throw new Error(meError.message);
-    if (me && !me.is_active) throw new Error(ACCESS_DISABLED_MSG);
+    // Sem o código das duas etapas, o banco não devolve nem o próprio perfil (migration 0017).
+    if (!me) throw new Error(SESSION_INCOMPLETE_MSG);
+    if (!me.is_active) throw new Error(ACCESS_DISABLED_MSG);
 
     return next({
       context: {

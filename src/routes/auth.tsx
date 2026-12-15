@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SecondStep } from "@/components/second-step";
 import { FEATURES } from "@/lib/features";
+import { needsCode } from "@/lib/mfa";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/auth")({ component: AuthPage });
@@ -27,13 +29,13 @@ const signupSchema = loginSchema.extend({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { session, loading } = useAuth();
+  const { session, loading, codePending } = useAuth();
   const [tab, setTab] = useState<"login" | "signup">("login");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!loading && session) void navigate({ to: "/dashboard", replace: true });
-  }, [loading, session, navigate]);
+    if (!loading && session && !codePending) void navigate({ to: "/dashboard", replace: true });
+  }, [loading, session, codePending, navigate]);
 
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,9 +46,10 @@ function AuthPage() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword(parsed.data);
+    const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
     setSubmitting(false);
     if (error) return toast.error(friendlyError(error, "Não foi possível concluir. Tente de novo."));
+    if (needsCode(data.session)) return; // a tela troca para a segunda etapa
     toast.success("Bem-vindo!");
     void navigate({ to: "/dashboard", replace: true });
   }
@@ -87,11 +90,11 @@ function AuthPage() {
 
         <Card className="border-border/60 shadow-xl">
           <CardHeader className="space-y-1">
-            <CardTitle className="text-lg">Acessar plataforma</CardTitle>
-            <CardDescription>{FEATURES.signup ? "Entre com sua conta ou crie uma nova empresa." : "Entre com sua conta."}</CardDescription>
+            <CardTitle className="text-lg">{codePending ? "Confirme que é você" : "Acessar plataforma"}</CardTitle>
+            <CardDescription>{codePending ? session?.user.email : FEATURES.signup ? "Entre com sua conta ou crie uma nova empresa." : "Entre com sua conta."}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")}>
+            {codePending ? <SecondStep /> : <Tabs value={tab} onValueChange={(v) => setTab(v as "login" | "signup")}>
               {FEATURES.signup && (
                 <TabsList className="grid w-full grid-cols-2">
                   <TabsTrigger value="login">Entrar</TabsTrigger>
@@ -147,7 +150,7 @@ function AuthPage() {
                   </Button>
                 </form>
               </TabsContent>}
-            </Tabs>
+            </Tabs>}
           </CardContent>
         </Card>
         <p className="mt-6 text-center text-xs text-muted-foreground">

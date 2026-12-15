@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck, Smartphone } from "lucide-react";
+import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/components/auth-provider";
 import {
   listUsers, inviteUser, updateUser, deleteUser, resetUserPassword, listCompaniesForSelect,
-  listUserInstances, setUserInstances,
+  listUserInstances, setUserInstances, disableUserMfa,
 } from "@/lib/users.functions";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -39,6 +39,7 @@ type UserRow = {
   company_id: string | null;
   companies?: { name: string } | null;
   created_at: string;
+  mfa: boolean;
 };
 
 const ROLES = [
@@ -64,6 +65,7 @@ function Page() {
   const companiesFn = useServerFn(listCompaniesForSelect);
   const listInstFn = useServerFn(listUserInstances);
   const setInstFn = useServerFn(setUserInstances);
+  const disableMfaFn = useServerFn(disableUserMfa);
 
   const isSuper = hasRole("super_admin");
 
@@ -85,6 +87,7 @@ function Page() {
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [resetting, setResetting] = useState<UserRow | null>(null);
   const [deleting, setDeleting] = useState<UserRow | null>(null);
+  const [unlocking, setUnlocking] = useState<UserRow | null>(null);
   const [linking, setLinking] = useState<UserRow | null>(null);
 
   const rows = useMemo(() => {
@@ -119,6 +122,12 @@ function Page() {
   const reset = useMutation({
     mutationFn: (payload: { id: string; password: string }) => resetFn({ data: payload }),
     onSuccess: () => { toast.success("Senha redefinida"); setResetting(null); },
+    onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
+  });
+
+  const disableMfa = useMutation({
+    mutationFn: (id: string) => disableMfaFn({ data: { id } }),
+    onSuccess: () => { toast.success("Duas etapas desligadas"); setUnlocking(null); invalidate(); },
     onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
 
@@ -165,6 +174,7 @@ function Page() {
                           {u.role === "super_admin" && <ShieldCheck className="h-4 w-4 text-primary" />}
                           {u.name}
                           {u.id === profile?.id && <Badge variant="outline" className="ml-1 text-xs">você</Badge>}
+                          {u.mfa && <Badge variant="secondary" className="text-xs" title="Login em duas etapas ativado">2 etapas</Badge>}
                         </TableCell>
                         <TableCell className="text-muted-foreground">{u.email}</TableCell>
                         <TableCell><Badge variant="secondary">{ROLES.find((r) => r.value === u.role)?.label ?? u.role}</Badge></TableCell>
@@ -180,6 +190,9 @@ function Page() {
                           <Button size="icon" variant="ghost" onClick={() => setEditing(u)} title="Editar"><Pencil className="h-4 w-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => setLinking(u)} title="Instâncias"><Smartphone className="h-4 w-4" /></Button>
                           <Button size="icon" variant="ghost" onClick={() => setResetting(u)} title="Redefinir senha"><KeyRound className="h-4 w-4" /></Button>
+                          {u.mfa && u.id !== profile?.id && (
+                            <Button size="icon" variant="ghost" onClick={() => setUnlocking(u)} title="Desligar duas etapas" aria-label={`Desligar duas etapas de ${u.name}`}><ShieldOff className="h-4 w-4" /></Button>
+                          )}
                           <Button size="icon" variant="ghost" onClick={() => setDeleting(u)} disabled={u.id === profile?.id} title="Remover">
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -229,6 +242,23 @@ function Page() {
         load={(id) => listInstFn({ data: { id } }) as Promise<{ instances: LinkInstance[] }>}
         save={(id, instanceIds) => setInstFn({ data: { id, instanceIds } })}
       />
+
+      <AlertDialog open={!!unlocking} onOpenChange={(o) => !o && setUnlocking(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desligar login em duas etapas</AlertDialogTitle>
+            <AlertDialogDescription>
+              {unlocking?.name} voltará a entrar só com a senha. Use quando a pessoa perdeu ou trocou o celular, e confirme antes que o pedido é mesmo dela.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => unlocking && disableMfa.mutate(unlocking.id)}>
+              {disableMfa.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Desligar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>

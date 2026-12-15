@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (93 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (106 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -27,14 +27,17 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** o usuário vai testar com o WhatsApp real: cliente editar mensagem em conversa direta e encaminhar foto, vídeo e áudio. Depois, menu do bot (item 2).
+1. **Próximo passo:** com OK do usuário, publicar `feat/login-duas-etapas` (migration 0017, app e nginx) e juntar na `main`. Depois, o usuário ativa na conta dele e confere no celular. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
-2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
+2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
-4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable.
+4. Usuário: conferir a aba Actions do GitHub e desconectar o projeto no painel do Lovable. **Pediu para ser lembrado.**
+5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
 ### 15/12/2026 — Claude
+- Servidor: SSH só com chave, aplicado em produção (autorizado). Conferido: `root` e `emerson` entram com a chave deste PC; por senha, os dois são recusados. O `emerson` não tinha chave e recebeu a mesma do `root`. Detalhes em `docs/INSTALACAO_DEPLOY.md`.
+- Login em duas etapas (branch `feat/login-duas-etapas`, não publicado): opcional, por usuário. Testado em cópia isolada do banco, já apagada. Só com a senha: 0 linhas nas 34 tabelas, não grava, não troca a senha, não desliga as duas etapas nem cadastra outro celular. Limite de tentativas conferido com o nginx do servidor. Para quem não ativou, 175 comparações com os usuários atuais, 0 diferenças. Tela conferida no Chrome, computador e celular. Não testado: Realtime e download de arquivo com as duas etapas ligadas, e um aplicativo autenticador de verdade. 106 testes, tipos e build OK.
 - Atendimento (`feat/lista-estilo-whatsapp`, publicado em 15/12/2026 às 18:28 UTC): tela ocupa a altura toda, lista no estilo do WhatsApp Web. A faixa vermelha lateral de conversa atrasada saiu; o atraso continua em "há X min" em vermelho. Conferido com dados falsos em 1554x740, 1024x700 e 390x800, claro e escuro. 102 testes, tipos e build OK.
 - Backup automático conferido: local 03:30 e externo 04:36 UTC, os dois sem erro.
 ### 14/12/2026 — Claude

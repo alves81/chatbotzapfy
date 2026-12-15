@@ -4,6 +4,8 @@ import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
+import { SecondStep } from "@/components/second-step";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +24,7 @@ const schema = z
 function ResetPassword() {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
+  const { codePending } = useAuth();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -45,7 +48,7 @@ function ResetPassword() {
             <CardDescription>Defina uma nova senha para sua conta.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={onSubmit} className="space-y-4">
+            {codePending ? <SecondStep /> : <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="password">Nova senha</Label>
                 <Input id="password" name="password" type="password" required minLength={6} />
@@ -58,7 +61,7 @@ function ResetPassword() {
                 {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Atualizar senha
               </Button>
-            </form>
+            </form>}
           </CardContent>
         </Card>
       </div>

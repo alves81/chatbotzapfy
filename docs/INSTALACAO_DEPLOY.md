@@ -71,6 +71,11 @@ Pendências desta instalação: SMTP (recuperação de senha), configurar a Evol
 
 > Escrito em 04/12/2026. Os passos foram montados a partir do código. **Ainda não foram executados de ponta a ponta.** Itens marcados com ⚠ precisam ser validados no primeiro deploy.
 
+### Acesso ao servidor (desde 15/12/2026)
+- SSH só com chave, para `root` e `emerson` (`/etc/ssh/sshd_config.d/10-somente-chave.conf`). A senha do `emerson` continua valendo no console da máquina virtual e no `sudo`.
+- Novo computador: gere a chave nele (`ssh-keygen -t ed25519`) e acrescente o conteúdo do `.pub` em `/home/emerson/.ssh/authorized_keys`, a partir de um computador que já entra.
+- Voltar atrás: apagar o arquivo `10-somente-chave.conf` e rodar `systemctl reload ssh`.
+
 ## 1. Rodar localmente contra o Supabase atual (Lovable Cloud)
 
 Pré-requisitos: Node 22+ (ou Bun), Git.

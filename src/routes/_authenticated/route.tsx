@@ -6,7 +6,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const { loading, session } = useAuth();
+  const { loading, session, codePending } = useAuth();
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -14,6 +14,6 @@ function AuthenticatedLayout() {
       </div>
     );
   }
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session || codePending) return <Navigate to="/auth" replace />;
   return <Outlet />;
 }

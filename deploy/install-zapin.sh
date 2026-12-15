@@ -318,6 +318,15 @@ EOF
 write_nginx() {  # write_nginx http|https
   step "nginx ($1)"
   echo 'map $http_upgrade $connection_upgrade_zapin { default upgrade; "" close; }' > /etc/nginx/conf.d/zapin-upgrade.conf
+  # Código das duas etapas: 10 tentativas seguidas e depois 1 por minuto, por conta (o GoTrue não limita sozinho).
+  cat > /etc/nginx/conf.d/zapin-codigo.conf <<'EOF'
+map $uri $zapin_codigo_key {
+    default "";
+    "~^/auth/v1/factors/(?<zapin_fator>[0-9a-f-]{36})/verify$" $zapin_fator;
+    "~*^/auth/v1/factors/.*verify" outros;
+}
+limit_req_zone $zapin_codigo_key zone=zapin_codigo:1m rate=1r/m;
+EOF
   local f=/etc/nginx/sites-available/zapin
   {
     cat <<EOF
@@ -346,6 +355,8 @@ server {
 
     # API do Supabase do Zapin (só as rotas usadas; Studio/meta ficam fora)
     location ~ ^/(rest|auth|storage|functions|realtime)/v1/ {
+        limit_req zone=zapin_codigo burst=10 nodelay;
+        limit_req_status 429;
         proxy_pass http://127.0.0.1:$API_PORT;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;

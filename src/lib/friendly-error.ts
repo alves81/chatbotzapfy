@@ -6,6 +6,7 @@ import { ACCESS_DISABLED_MSG } from "./access";
 const RULES: [RegExp, string][] = [
   [/invalid login credentials/i, "E-mail ou senha incorretos. Confira e tente de novo, ou use \"Esqueci a senha\"."],
   [/user is banned/i, ACCESS_DISABLED_MSG],
+  [/invalid totp code/i, "Código incorreto. Digite o que está aparecendo agora no aplicativo."],
   [/email not confirmed/i, "Este e-mail ainda não foi confirmado. Abra o link enviado para a sua caixa de entrada."],
   [/user already registered|already been registered/i, "Já existe uma conta com este e-mail. Entre ou use \"Esqueci a senha\"."],
   [/password should be at least|weak password/i, "A senha é curta demais. Use pelo menos 6 caracteres."],

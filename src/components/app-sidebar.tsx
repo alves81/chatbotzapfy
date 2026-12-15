@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { FEATURES } from "@/lib/features";
 import {
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth, type AppRole } from "./auth-provider";
 import { ZapinMark } from "./zapin-mark";
+import { SecurityDialog } from "./security-dialog";
 import { Button } from "./ui/button";
 import { useCompanyAlerts, useCompanyAlertsListener, useUnreadBadge } from "./company-alerts";
 import { useQuery } from "@tanstack/react-query";
@@ -103,6 +105,7 @@ export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { profile, signOut, hasAnyRole } = useAuth();
 
+  const [securityOpen, setSecurityOpen] = useState(false);
   const isActive = (url: string) => (url === "/" ? pathname === "/" : pathname.startsWith(url));
   const allowed = (item: Item) => !item.roles || hasAnyRole(item.roles);
   useCompanyAlertsListener(hasAnyRole(["super_admin", "admin", "supervisor"]));
@@ -171,23 +174,32 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <div className="flex items-center gap-2 px-2 py-2">
-          <div className="grid h-8 w-8 place-items-center rounded-full bg-sidebar-accent text-sidebar-accent-foreground text-xs font-medium">
-            {profile?.name?.charAt(0).toUpperCase() ?? "?"}
-          </div>
-          {!collapsed && (
-            <div className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="truncate text-xs font-medium text-sidebar-foreground">{profile?.name}</span>
-              <span className="flex items-center gap-1 truncate text-xs text-sidebar-foreground/60">
-                <ShieldCheck className="h-3 w-3" /> {profile?.role}
+          <button
+            type="button"
+            onClick={() => setSecurityOpen(true)}
+            title="Segurança da conta"
+            aria-label={`Segurança da conta de ${profile?.name ?? "usuário"}`}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground">
+              {profile?.name?.charAt(0).toUpperCase() ?? "?"}
+            </span>
+            {!collapsed && (
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate text-xs font-medium text-sidebar-foreground">{profile?.name}</span>
+                <span className="flex items-center gap-1 truncate text-xs text-sidebar-foreground/60">
+                  <ShieldCheck className="h-3 w-3" /> {profile?.role}
+                </span>
               </span>
-            </div>
-          )}
+            )}
+          </button>
           {!collapsed && (
             <Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="Sair" title="Sair" className="h-7 w-7 text-sidebar-foreground/70 hover:text-sidebar-foreground">
               <LogOut className="h-4 w-4" />
             </Button>
           )}
         </div>
+        <SecurityDialog open={securityOpen} onOpenChange={setSecurityOpen} />
       </SidebarFooter>
     </Sidebar>
   );
