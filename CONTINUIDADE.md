@@ -6,8 +6,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (15/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `6ef2788`, já na `main` (depois dele, só documentação).
-- **Banco:** migrations aplicadas até `0016_mensagem_editada`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `6b76d53`, já na `main` (depois dele, só documentação).
+- **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
@@ -27,7 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** com OK do usuário, publicar `feat/login-duas-etapas` (migration 0017, app e nginx) e juntar na `main`. Depois, o usuário ativa na conta dele e confere no celular. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
+1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
@@ -37,7 +37,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 ## Histórico
 ### 15/12/2026 — Claude
 - Servidor: SSH só com chave, aplicado em produção (autorizado). Conferido: `root` e `emerson` entram com a chave deste PC; por senha, os dois são recusados. O `emerson` não tinha chave e recebeu a mesma do `root`. Detalhes em `docs/INSTALACAO_DEPLOY.md`.
-- Login em duas etapas (branch `feat/login-duas-etapas`, não publicado): opcional, por usuário. Testado em cópia isolada do banco, já apagada. Só com a senha: 0 linhas nas 34 tabelas, não grava, não troca a senha, não desliga as duas etapas nem cadastra outro celular. Limite de tentativas conferido com o nginx do servidor. Para quem não ativou, 175 comparações com os usuários atuais, 0 diferenças. Tela conferida no Chrome, computador e celular. Não testado: Realtime e download de arquivo com as duas etapas ligadas, e um aplicativo autenticador de verdade. 106 testes, tipos e build OK.
+- Login em duas etapas (publicado em 15/12/2026 às 20:34 UTC; nginx anterior em `/root/zapin-nginx-antes-2etapas.conf`): opcional, por usuário. Testado em cópia isolada do banco, já apagada. Só com a senha: 0 linhas nas 34 tabelas, não grava, não troca a senha, não desliga as duas etapas nem cadastra outro celular. Limite de tentativas conferido com o nginx do servidor. Para quem não ativou, 175 comparações com os usuários atuais, 0 diferenças. Tela conferida no Chrome, computador e celular. Não testado: Realtime e download de arquivo com as duas etapas ligadas, e um aplicativo autenticador de verdade. 106 testes, tipos e build OK.
 - Atendimento (`feat/lista-estilo-whatsapp`, publicado em 15/12/2026 às 18:28 UTC): tela ocupa a altura toda, lista no estilo do WhatsApp Web. A faixa vermelha lateral de conversa atrasada saiu; o atraso continua em "há X min" em vermelho. Conferido com dados falsos em 1554x740, 1024x700 e 390x800, claro e escuro. 102 testes, tipos e build OK.
 - Backup automático conferido: local 03:30 e externo 04:36 UTC, os dois sem erro.
 ### 14/12/2026 — Claude
