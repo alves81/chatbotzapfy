@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (15/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `818e16e`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `6ef2788`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0016_mensagem_editada`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -27,7 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-1. **Próximo passo:** com OK do usuário, publicar `feat/lista-estilo-whatsapp` (só tela, sem migration nem mudança no servidor) e juntar na `main`. O usuário ainda vai testar com o WhatsApp real: cliente editar mensagem em conversa direta e encaminhar foto, vídeo e áudio.
+1. **Próximo passo:** o usuário vai testar com o WhatsApp real: cliente editar mensagem em conversa direta e encaminhar foto, vídeo e áudio. Depois, menu do bot (item 2).
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas.
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
@@ -35,7 +35,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 15/12/2026 — Claude
-- Atendimento (branch `feat/lista-estilo-whatsapp`, não publicado): tela ocupa a altura toda, lista no estilo do WhatsApp Web. A faixa vermelha lateral de conversa atrasada saiu; o atraso continua em "há X min" em vermelho. Conferido com dados falsos em 1554x740, 1024x700 e 390x800, claro e escuro. 102 testes, tipos e build OK.
+- Atendimento (`feat/lista-estilo-whatsapp`, publicado em 15/12/2026 às 18:28 UTC): tela ocupa a altura toda, lista no estilo do WhatsApp Web. A faixa vermelha lateral de conversa atrasada saiu; o atraso continua em "há X min" em vermelho. Conferido com dados falsos em 1554x740, 1024x700 e 390x800, claro e escuro. 102 testes, tipos e build OK.
 - Backup automático conferido: local 03:30 e externo 04:36 UTC, os dois sem erro.
 ### 14/12/2026 — Claude
 - Edição, encaminhamento e foto ampliada (migration 0016), publicado em 14/12/2026 às 21:02 UTC. `MESSAGES_EDITED` incluído no webhook das duas instâncias da Evolution, e as 25 edições guardadas foram reenviadas: 24 com o texto novo, 1 ilegível. Mensagens reais entrando e saindo depois da troca, nenhuma perdida:
