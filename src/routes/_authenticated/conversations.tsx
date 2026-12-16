@@ -171,6 +171,9 @@ type InboxMessage = {
 };
 
 const WAIT_COLOR = { late: "text-destructive", warn: "text-[#b45309] dark:text-warning", ok: "text-muted-foreground" };
+// Âmbar fixo nos dois temas: o `warning` do tema claro não dá contraste com texto dentro.
+const NEW_CONTACT_COLOR = "bg-[#f59e0b] text-[#111827]";
+const TAB_COUNT = "ml-0.5 tabular-nums opacity-70 xl:ml-1";
 
 function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
@@ -1032,17 +1035,24 @@ function Page() {
             )}
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
               <TabsList className="flex w-full">
-                <TabsTrigger value="open" className="flex-auto px-1 text-xs">
-                  Abertas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.open}</span> : null}
+                <TabsTrigger value="open" className="flex-auto px-0.5 text-xs">
+                  Abertas {counts ? <span className={TAB_COUNT}>{counts.open}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="flex-auto px-1 text-xs">
-                  Pendentes {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.pending}</span> : null}
+                <TabsTrigger value="pending" className="flex-auto px-0.5 text-xs">
+                  {counts?.pending ? (
+                    <>
+                      <span className="font-semibold text-foreground">Pendentes</span>
+                      <span className={`ml-1 min-w-5 rounded-full px-1 text-center font-semibold leading-5 tabular-nums ${NEW_CONTACT_COLOR}`}>{counts.pending}</span>
+                    </>
+                  ) : (
+                    <>Pendentes {counts ? <span className={TAB_COUNT}>0</span> : null}</>
+                  )}
                 </TabsTrigger>
-                <TabsTrigger value="closed" className="flex-auto px-1 text-xs">
-                  Fechadas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.closed}</span> : null}
+                <TabsTrigger value="closed" className="flex-auto px-0.5 text-xs">
+                  Fechadas {counts ? <span className={TAB_COUNT}>{counts.closed}</span> : null}
                 </TabsTrigger>
-                <TabsTrigger value="all" className="flex-auto px-1 text-xs">
-                  Todas {counts ? <span className="ml-1 tabular-nums opacity-70">{counts.all}</span> : null}
+                <TabsTrigger value="all" className="flex-auto px-0.5 text-xs">
+                  Todas {counts ? <span className={TAB_COUNT}>{counts.all}</span> : null}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -1185,7 +1195,12 @@ function Page() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[15px] font-medium leading-6">{name}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className={`truncate text-[15px] leading-6 ${unread ? "font-semibold" : "font-normal"}`}>{name}</span>
+                        {unread && c.status === "pending" && (
+                          <span className={`shrink-0 rounded px-1.5 text-xs font-semibold leading-4 ${NEW_CONTACT_COLOR}`}>Novo</span>
+                        )}
+                      </span>
                       <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${unread ? "font-medium text-primary" : "text-muted-foreground"}`}>
                         {!convSelectMode && (
                           <button
@@ -1207,7 +1222,7 @@ function Page() {
                         </time>
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[13px] leading-5 text-muted-foreground">
+                    <div className={`flex items-center justify-between gap-2 text-[13px] leading-5 ${unread ? "text-foreground" : "text-muted-foreground"}`}>
                       <LastMessage text={c.last_message} />
                       {unread && (
                         <Badge className="h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs tabular-nums" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
