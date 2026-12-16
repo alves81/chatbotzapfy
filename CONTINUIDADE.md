@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (16/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `6b76d53`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `84d639d`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -36,7 +36,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 16/12/2026 — Claude
-- Destaque de contato novo (`feat/destaque-contato-novo`, **ainda não publicado, aguarda OK do usuário**): número de "Pendentes" em âmbar, etiqueta "Novo" em pendente não lida, nome em negrito nas não lidas. Só tela (`conversations.tsx`), sem mudar banco nem regras. Conferido com dados falsos de 390 a 1554 px, claro e escuro, com 0, 3 e 128 pendentes. 106 testes, tipos e build OK.
+- Destaque de contato novo (`feat/destaque-contato-novo`, publicado em 16/12/2026 às 12:39 UTC): número de "Pendentes" em âmbar, etiqueta "Novo" em pendente não lida, nome em negrito nas não lidas. Só tela (`conversations.tsx`), sem mudar banco nem regras. Conferido com dados falsos de 390 a 1554 px, claro e escuro, com 0, 3 e 128 pendentes. 106 testes, tipos e build OK.
 ### 15/12/2026 — Claude
 - Servidor: SSH só com chave, aplicado em produção (autorizado). Conferido: `root` e `emerson` entram com a chave deste PC; por senha, os dois são recusados. O `emerson` não tinha chave e recebeu a mesma do `root`. Detalhes em `docs/INSTALACAO_DEPLOY.md`.
 - Login em duas etapas (publicado em 15/12/2026 às 20:34 UTC; nginx anterior em `/root/zapin-nginx-antes-2etapas.conf`): opcional, por usuário. Testado em cópia isolada do banco, já apagada. Só com a senha: 0 linhas nas 34 tabelas, não grava, não troca a senha, não desliga as duas etapas nem cadastra outro celular. Limite de tentativas conferido com o nginx do servidor. Para quem não ativou, 175 comparações com os usuários atuais, 0 diferenças. Tela conferida no Chrome, computador e celular. Não testado: Realtime e download de arquivo com as duas etapas ligadas, e um aplicativo autenticador de verdade. 106 testes, tipos e build OK.
