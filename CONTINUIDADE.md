@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (17/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `84d639d`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `21ce93c`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -36,7 +36,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 17/12/2026 — Claude
-- Áudio e avisos (`fix/audio-unico-e-avisos-de-grupo`, **ainda não publicado, aguarda OK do usuário**). Sem mudança no banco.
+- Áudio e avisos (`fix/audio-unico-e-avisos-de-grupo`, publicado em 17/12/2026 às 12:24 UTC). Sem mudança no banco.
   - Um áudio ou vídeo por vez: ao iniciar um, os outros pausam (`_authenticated/route.tsx`). O botão do `AudioPlayer` acompanha o estado real.
   - "Mostrar grupos" desmarcado (o padrão) também silencia os grupos: mensagem nova, conversa nova ou fechada e contador de Notificações. Encaminhamento e transferência continuam avisando. A preferência fica em `lib/show-groups.ts`, por navegador.
   - Corrigido junto: abrir outra conversa disparava um "Nova mensagem" falso, e a mensagem da conversa aberta avisava duas vezes (`lib/inbound-alert.ts`).
