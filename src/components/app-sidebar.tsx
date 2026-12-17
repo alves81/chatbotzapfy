@@ -40,6 +40,7 @@ import { useCompanyAlerts, useCompanyAlertsListener, useUnreadBadge } from "./co
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listNotifications } from "@/lib/team-insights.functions";
+import { useShowGroups } from "@/lib/show-groups";
 import { conversationStatusCounts } from "@/lib/inbox.functions";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }>; roles?: AppRole[] };
@@ -111,6 +112,7 @@ export function AppSidebar() {
   useCompanyAlertsListener(hasAnyRole(["super_admin", "admin", "supervisor"]));
   const { unread } = useCompanyAlerts();
   const notifFn = useServerFn(listNotifications);
+  const showGroups = useShowGroups();
   // Conversas pendentes no item Atendimento: o que pede ação aparece no menu.
   const countsFn = useServerFn(conversationStatusCounts);
   const { data: inboxCounts } = useQuery({
@@ -119,7 +121,7 @@ export function AppSidebar() {
     refetchInterval: 60000,
   });
   const pendingCount = (inboxCounts as any)?.pending ?? 0;
-  const { data: notif } = useQuery({ queryKey: ["notifications", "badge"], queryFn: () => notifFn({ data: { only_unread: true, limit: 200 } }), refetchInterval: 60000 });
+  const { data: notif } = useQuery({ queryKey: ["notifications", "badge", showGroups], queryFn: () => notifFn({ data: { only_unread: true, limit: 200, show_groups: showGroups } }), refetchInterval: 60000 });
   const notifUnread = notif?.unread ?? 0;
   useUnreadBadge(notifUnread);
 

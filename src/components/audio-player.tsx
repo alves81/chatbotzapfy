@@ -24,14 +24,19 @@ export function AudioPlayer({ src, mine = false }: { src: string; mine?: boolean
     if (!a) return;
     const onTime = () => setCurrent(a.currentTime);
     const onLoaded = () => setDuration(a.duration || 0);
-    const onEnd = () => setPlaying(false);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("loadedmetadata", onLoaded);
-    a.addEventListener("ended", onEnd);
+    a.addEventListener("play", onPlay);
+    a.addEventListener("pause", onPause);
+    a.addEventListener("ended", onPause);
     return () => {
       a.removeEventListener("timeupdate", onTime);
       a.removeEventListener("loadedmetadata", onLoaded);
-      a.removeEventListener("ended", onEnd);
+      a.removeEventListener("play", onPlay);
+      a.removeEventListener("pause", onPause);
+      a.removeEventListener("ended", onPause);
     };
   }, []);
 
@@ -39,16 +44,12 @@ export function AudioPlayer({ src, mine = false }: { src: string; mine?: boolean
     if (audioRef.current) audioRef.current.playbackRate = speed;
   }, [speed]);
 
-  const toggle = async () => {
+  const toggle = () => {
     const a = audioRef.current;
     if (!a) return;
-    if (a.paused) {
-      await a.play();
-      setPlaying(true);
-    } else {
-      a.pause();
-      setPlaying(false);
-    }
+    // play() é rejeitado se o áudio for pausado antes de carregar, por exemplo ao iniciar outro.
+    if (a.paused) a.play().catch(() => setPlaying(false));
+    else a.pause();
   };
 
   const seek = (e: React.MouseEvent<HTMLDivElement>) => {

@@ -5,6 +5,7 @@ import { Bell, Inbox, KanbanSquare, Menu, Users } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { conversationStatusCounts } from "@/lib/inbox.functions";
 import { listNotifications } from "@/lib/team-insights.functions";
+import { useShowGroups } from "@/lib/show-groups";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -24,14 +25,15 @@ export function MobileNav() {
   // Mesmas chaves do app-sidebar: no celular o menu lateral fechado não é montado, então a barra alimenta os contadores.
   const countsFn = useServerFn(conversationStatusCounts);
   const notifFn = useServerFn(listNotifications);
+  const showGroups = useShowGroups();
   const { data: counts } = useQuery({
     queryKey: ["inbox-counts", "sidebar"],
     queryFn: () => countsFn({ data: {} }),
     refetchInterval: 60000,
   });
   const { data: notif } = useQuery({
-    queryKey: ["notifications", "badge"],
-    queryFn: () => notifFn({ data: { only_unread: true, limit: 200 } }),
+    queryKey: ["notifications", "badge", showGroups],
+    queryFn: () => notifFn({ data: { only_unread: true, limit: 200, show_groups: showGroups } }),
     refetchInterval: 60000,
   });
   const badges = { pending: (counts as any)?.pending ?? 0, unread: notif?.unread ?? 0 };

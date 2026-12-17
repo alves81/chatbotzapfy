@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getShowGroups } from "@/lib/show-groups";
 
 export type CompanyAlert = { id: string; company_id: string; conversation_id: string; kind: "new" | "closed"; at: string };
 
@@ -53,14 +54,17 @@ export function useCompanyAlertsListener(enabled: boolean) {
   const qc = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
+    const muted = (c: any) => !!c?.is_group && !getShowGroups();
     const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
     const ch = supabase
       .channel("company-alerts")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "conversations" }, (p: any) => {
+        if (muted(p.new)) return;
         pushAlert({ company_id: p.new.company_id, conversation_id: p.new.id, kind: "new" });
         toast.info("Nova conversa chegou no Atendimento"); systemAlert("Nova conversa chegou"); refresh();
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations" }, (p: any) => {
+        if (muted(p.new)) return;
         const was = p.old?.status, now = p.new?.status;
         if (now === "closed" && was !== "closed") {
           pushAlert({ company_id: p.new.company_id, conversation_id: p.new.id, kind: "closed" });

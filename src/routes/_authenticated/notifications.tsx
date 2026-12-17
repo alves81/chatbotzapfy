@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listNotifications, markNotificationsRead } from "@/lib/team-insights.functions";
 import { enableBrowserAlerts } from "@/components/company-alerts";
+import { useShowGroups } from "@/lib/show-groups";
 
 export const Route = createFileRoute("/_authenticated/notifications")({
   component: Page,
@@ -27,7 +28,8 @@ function Page() {
   const markFn = useServerFn(markNotificationsRead);
   const qc = useQueryClient();
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const { data, isLoading, error } = useQuery({ queryKey: ["notifications", onlyUnread], queryFn: () => listFn({ data: { only_unread: onlyUnread } }) });
+  const showGroups = useShowGroups();
+  const { data, isLoading, error } = useQuery({ queryKey: ["notifications", onlyUnread, showGroups], queryFn: () => listFn({ data: { only_unread: onlyUnread, show_groups: showGroups } }) });
   const mark = useMutation({
     mutationFn: (ids: string[]) => markFn({ data: { ids } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),

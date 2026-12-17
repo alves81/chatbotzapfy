@@ -91,7 +91,7 @@ export const getAttendantStats = createServerFn({ method: "POST" })
 
 export const listNotifications = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { only_unread?: boolean; limit?: number }) => z.object({ only_unread: z.boolean().optional(), limit: z.number().int().min(1).max(500).optional() }).parse(d))
+  .inputValidator((d: { only_unread?: boolean; limit?: number; show_groups?: boolean }) => z.object({ only_unread: z.boolean().optional(), show_groups: z.boolean().optional(), limit: z.number().int().min(1).max(500).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const uid = String(context.userId);
     const { admin, cid } = await ctx(context.supabase, uid, null, false);
@@ -103,8 +103,10 @@ export const listNotifications = createServerFn({ method: "POST" })
     const read = new Set(((reads ?? []) as any[]).map((r) => r.log_id));
     const convIds = [...new Set(list.filter((l) => l.entity_id).map((l) => l.entity_id))];
     const names = new Map<string, string>();
+    const groups = new Set<string>();
     if (convIds.length) {
-      const { data: cs } = await admin.from("conversations").select("id, contacts(name, phone)").in("id", convIds);
+      const { data: cs } = await admin.from("conversations").select("id, is_group, contacts(name, phone)").in("id", convIds);
+      for (const c of (cs ?? []) as any[]) if (c.is_group) groups.add(c.id);
       for (const c of (cs ?? []) as any[]) names.set(c.id, c.contacts?.name ?? c.contacts?.phone ?? "Conversa");
     }
     const userIds = [...new Set(list.map((l) => l.user_id).filter(Boolean))];
@@ -113,7 +115,9 @@ export const listNotifications = createServerFn({ method: "POST" })
       const { data: us } = await admin.from("users").select("id, name, email").in("id", userIds);
       for (const u of (us ?? []) as any[]) unames.set(u.id, u.name ?? u.email);
     }
-    const rows = list.map((l) => ({ id: l.id as string, action: l.action as string, conversation_id: (l.entity_id ?? null) as string | null,
+    // Com os grupos ocultos, só continuam os avisos de ação da equipe (encaminhar, transferir).
+    const hidden = (l: any) => !data.show_groups && groups.has(l.entity_id) && ["conversation_received", "conversation_closed"].includes(l.action);
+    const rows = list.filter((l) => !hidden(l)).map((l) => ({ id: l.id as string, action: l.action as string, conversation_id: (l.entity_id ?? null) as string | null,
       conversation: l.entity_id ? names.get(l.entity_id) ?? null : null, user: l.user_id ? unames.get(l.user_id) ?? null : null,
       messages: Number(l.details?.messages ?? 0) || null, created_at: l.created_at as string, read: read.has(l.id) }))
       .filter((r) => !data.only_unread || !r.read);

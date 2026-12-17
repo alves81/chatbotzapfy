@@ -58,6 +58,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { createInboundNotifier } from "@/lib/inbound-alert";
+import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -144,7 +146,6 @@ type ConvRow = {
 
 type SortMode = "recent" | "oldest" | "unread" | "name";
 const SORT_KEY = "inbox:sort";
-const GROUPS_KEY = "inbox:show_groups";
 
 
 type InboxMessage = {
@@ -177,6 +178,31 @@ const TAB_COUNT = "ml-0.5 tabular-nums opacity-70 xl:ml-1";
 
 function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
+}
+
+async function isGroupConversation(id: string) {
+  const { data, error } = await supabase.from("conversations").select("is_group").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return !!data?.is_group;
+}
+
+/** Aviso na tela e bipe curto de mensagem recebida. */
+function alertInbound(m: InboxMessage) {
+  toast.message("Nova mensagem", { description: (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80) });
+  try {
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.frequency.value = 880;
+    gain.gain.value = 0.05;
+    oscillator.start();
+    oscillator.stop(ctx.currentTime + 0.15);
+    setTimeout(() => ctx.close(), 300);
+  } catch {
+    // navegador sem áudio liberado
+  }
 }
 
 function Page() {
@@ -223,13 +249,7 @@ function Page() {
   useEffect(() => {
     if (typeof window !== "undefined") window.localStorage.setItem(SORT_KEY, sort);
   }, [sort]);
-  const [showGroups, setShowGroups] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem(GROUPS_KEY) === "1";
-  });
-  useEffect(() => {
-    if (typeof window !== "undefined") window.localStorage.setItem(GROUPS_KEY, showGroups ? "1" : "0");
-  }, [showGroups]);
+  const showGroups = useShowGroups();
   const deepLink = Route.useSearch();
   const [selectedId, setSelectedId] = useState<string | null>(deepLink.c ?? null);
   useEffect(() => { if (deepLink.c) setSelectedId(deepLink.c); }, [deepLink.c]);
@@ -374,7 +394,10 @@ function Page() {
     enabled: !!selectedId,
     refetchInterval: 3000,
   });
-  const lastInboundIdRef = useRef<string | null>(null);
+  const lastInboundRef = useRef<{ conversation?: string; at: string } | null>(null);
+  const [notifyInbound] = useState(() =>
+    createInboundNotifier<InboxMessage>({ showGroups: getShowGroups, isGroup: isGroupConversation, notify: alertInbound }),
+  );
   const msgById = useMemo(() => new Map((messages as InboxMessage[]).map((x) => [x.id, x])), [messages]);
   const quoteOf = (id: string) => {
     const q = msgById.get(id);
@@ -879,18 +902,7 @@ function Page() {
           if (m.conversation_id === selectedIdRef.current) {
             qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedIdRef.current] });
           }
-          if (!isOutbound(m.from_me)) {
-            const preview = (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80);
-            toast.message("Nova mensagem", { description: preview });
-            try {
-              const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-              const o = ctx.createOscillator(); const g = ctx.createGain();
-              o.connect(g); g.connect(ctx.destination);
-              o.frequency.value = 880; g.gain.value = 0.05;
-              o.start(); o.stop(ctx.currentTime + 0.15);
-              setTimeout(() => ctx.close(), 300);
-            } catch {}
-          }
+          if (!isOutbound(m.from_me)) void notifyInbound(m);
         },
       )
       .on(
@@ -904,7 +916,7 @@ function Page() {
         }
       });
     return () => { supabase.removeChannel(channel); };
-  }, [profile?.company_id, qc]);
+  }, [profile?.company_id, qc, notifyInbound]);
 
   // Fallback notification: server functions already poll the list/messages; this guarantees
   // visible alerts even when the browser cannot keep a realtime socket open.
@@ -912,28 +924,11 @@ function Page() {
     const inbound = (messages as InboxMessage[]).filter((m) => !isOutbound(m.from_me));
     const latest = inbound[inbound.length - 1];
     if (!latest?.id) return;
-    if (lastInboundIdRef.current === null) {
-      lastInboundIdRef.current = latest.id;
-      return;
-    }
-    if (lastInboundIdRef.current !== latest.id) {
-      lastInboundIdRef.current = latest.id;
-      const preview = (latest.content ?? latest.caption ?? `[${latest.message_type}]`).slice(0, 80);
-      toast.message("Nova mensagem", { description: preview });
-      try {
-        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-        const oscillator = ctx.createOscillator();
-        const gain = ctx.createGain();
-        oscillator.connect(gain);
-        gain.connect(ctx.destination);
-        oscillator.frequency.value = 880;
-        gain.gain.value = 0.05;
-        oscillator.start();
-        oscillator.stop(ctx.currentTime + 0.15);
-        setTimeout(() => ctx.close(), 300);
-      } catch {}
-    }
-  }, [messages]);
+    const previous = lastInboundRef.current;
+    lastInboundRef.current = { conversation: latest.conversation_id, at: latest.timestamp ?? "" };
+    // Trocar de conversa não é mensagem nova.
+    if (previous && previous.conversation === latest.conversation_id && (latest.timestamp ?? "") > previous.at) void notifyInbound(latest);
+  }, [messages, notifyInbound]);
 
 
 

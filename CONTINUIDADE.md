@@ -5,7 +5,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Leia primeiro
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
-## Estado atual (16/12/2026)
+## Estado atual (17/12/2026)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `84d639d`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (106 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (110 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -35,6 +35,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 17/12/2026 — Claude
+- Áudio e avisos (`fix/audio-unico-e-avisos-de-grupo`, **ainda não publicado, aguarda OK do usuário**). Sem mudança no banco.
+  - Um áudio ou vídeo por vez: ao iniciar um, os outros pausam (`_authenticated/route.tsx`). O botão do `AudioPlayer` acompanha o estado real.
+  - "Mostrar grupos" desmarcado (o padrão) também silencia os grupos: mensagem nova, conversa nova ou fechada e contador de Notificações. Encaminhamento e transferência continuam avisando. A preferência fica em `lib/show-groups.ts`, por navegador.
+  - Corrigido junto: abrir outra conversa disparava um "Nova mensagem" falso, e a mensagem da conversa aberta avisava duas vezes (`lib/inbound-alert.ts`).
+  - Conferido no Chrome com dados e tempo real simulados, grupos ocultos e visíveis. 110 testes, tipos e build OK. Não testado com mensagens reais.
 ### 16/12/2026 — Claude
 - Destaque de contato novo (`feat/destaque-contato-novo`, publicado em 16/12/2026 às 12:39 UTC): número de "Pendentes" em âmbar, etiqueta "Novo" em pendente não lida, nome em negrito nas não lidas. Só tela (`conversations.tsx`), sem mudar banco nem regras. Conferido com dados falsos de 390 a 1554 px, claro e escuro, com 0, 3 e 128 pendentes. 106 testes, tipos e build OK.
 ### 15/12/2026 — Claude
