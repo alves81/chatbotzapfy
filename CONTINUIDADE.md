@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (20/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `b2624d0`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `a826923` (etapa 2 de velocidade, publicada em 20/12/2026 às 15:11 UTC), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -28,7 +28,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapa 1 publicada em 20/12/2026; etapa 2 pronta, aguardando publicação. Depois vem a 3 (abrir conversa rápido). A etapa 4 (rádio) envolve outro projeto.
+0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026. Depois vem a 3 (abrir conversa rápido). A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
@@ -38,7 +38,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 20/12/2026 — Claude (recebidas na hora)
-- Etapa 2 de velocidade (`perf/recebidas-na-hora`, **ainda não publicado, aguarda OK do usuário**):
+- **Publicado** em 20/12/2026 às 15:11 UTC (commit `a826923`), com backup antes. Site 200, serviço sem reinícios nem erros. Falta ver com os atendentes.
+- Etapa 2 de velocidade:
   - Mensagens novas e mudanças de status (entregue, lida, editada) entram na conversa aberta direto pelo tempo real, sem nova consulta (`lib/realtime-messages.ts`, com testes). Lista e abas são relidas uma vez por rajada (300 ms).
   - Com o tempo real conectado, a consulta periódica passa para 30 s. Sem ele, volta a 3, 5 e 10 s. Ao reconectar, relê tudo.
   - Corrigido junto: em produção, `getMessages` não traz `conversation_id`, então trocar de conversa ainda podia avisar "Nova mensagem" falso (o teste de 17/12 usou dados que traziam o campo). Agora usa a conversa aberta.
