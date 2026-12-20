@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (20/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `21ce93c`, já na `main` (depois dele, só documentação).
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `b2624d0`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -21,13 +21,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
 
 ## Cuidados
+- Build: em 20/12/2026 o `npx bun@1` passou para o bun 1.5.0 e a primeira execução falhou ao limpar o cache (EBUSY). Rodar de novo resolveu.
 - `deploy/install-zapin.sh` tem uma linha local não commitada (`include snippets/zapin-pesquisa*.conf`), de outro serviço. Não commitar nem apagar.
 - Arquivos com CRLF e LF misturados: preserve o fim de linha.
 - O mesmo servidor hospeda NEXOP e OLT Manager.
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapa 1 pronta, aguardando publicação. Depois vêm a 2 (recebidas na hora) e a 3 (abrir conversa rápido). A etapa 4 (rádio) envolve outro projeto.
+0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapa 1 publicada em 20/12/2026. Depois vêm a 2 (recebidas na hora) e a 3 (abrir conversa rápido). A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
@@ -37,7 +38,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 20/12/2026 — Claude (envio na hora)
-- Etapa 1 de velocidade (`perf/envio-na-hora`, **ainda não publicado, aguarda OK do usuário**): a mensagem de texto do atendente aparece na hora, com relógio, e a caixa de texto não trava. Os envios saem numa fila, na ordem digitada. Se falhar, o balão fica "Não enviada", com "Tentar de novo" e "Descartar"; o texto não volta para a caixa. Fechar a aba com envio em andamento pede confirmação. A regra está em `lib/pending-send.ts`, com testes. Conferido no Chrome com WhatsApp simulado lento e com falha. 115 testes, tipos e build OK. Foto, áudio e arquivo continuam como antes.
+- Etapa 1 de velocidade (`perf/envio-na-hora`, publicado em 20/12/2026 às 13:43 UTC): a mensagem de texto do atendente aparece na hora, com relógio, e a caixa de texto não trava. Os envios saem numa fila, na ordem digitada. Se falhar, o balão fica "Não enviada", com "Tentar de novo" e "Descartar"; o texto não volta para a caixa. Fechar a aba com envio em andamento pede confirmação. A regra está em `lib/pending-send.ts`, com testes. Conferido no Chrome com WhatsApp simulado lento e com falha. 115 testes, tipos e build OK. Foto, áudio e arquivo continuam como antes.
 ### 20/12/2026 — Claude
 - Levantamento de velocidade do Atendimento, só leitura: `docs/DESEMPENHO_ATENDIMENTO.md`. Banco e rede rápidos. O que pesa: envio que trava até o WhatsApp confirmar; recebidas esperando a consulta de 3 a 5 s; abrir conversa recarregando do zero; servidor sobrecarregado pela rádio. Proposta de 4 etapas aguardando escolha do usuário.
 ### 17/12/2026 — Claude
