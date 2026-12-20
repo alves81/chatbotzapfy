@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { isMessageTimestamp, MESSAGE_PAGE, REFRESH_CAP } from "@/lib/message-history";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MANAGER_ROLES, requireRole } from "@/lib/authz";
@@ -126,18 +127,34 @@ export const getConversation = createServerFn({ method: "GET" })
 
 export const getMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { conversation_id: string }) =>
-    z.object({ conversation_id: z.string().uuid() }).parse(input)
+  .inputValidator(
+    (input: { conversation_id: string; before?: { timestamp: string; id: string } | null; since?: string | null }) =>
+      z
+        .object({
+          conversation_id: z.string().uuid(),
+          before: z.object({ timestamp: z.string().refine(isMessageTimestamp), id: z.string().uuid() }).nullish(),
+          since: z.string().refine(isMessageTimestamp).nullish(),
+        })
+        .parse(input)
   )
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
+    // Sem filtro: as últimas MESSAGE_PAGE. "before": a página anterior à mais antiga na tela.
+    // "since": relê tudo da mais antiga na tela até agora, para a conversa já aberta.
+    let q = context.supabase
       .from("messages")
       .select(
         "id, from_me, message_type, content, media_url, media_mime_type, file_name, caption, transcript, status, timestamp, created_at, participant_jid, participant_name, origin, bot_choice, edited_at, original_text, sent_by_user_id, sender:users!messages_sent_by_user_id_fkey(name), reply_to_message_id"
       )
-      .eq("conversation_id", data.conversation_id)
+      .eq("conversation_id", data.conversation_id);
+    if (data.since) q = q.gte("timestamp", data.since);
+    else if (data.before) {
+      const t = data.before.timestamp;
+      q = q.or(`timestamp.lt."${t}",and(timestamp.eq."${t}",id.lt.${data.before.id})`);
+    }
+    const { data: rows, error } = await q
       .order("timestamp", { ascending: false })
-      .limit(500);
+      .order("id", { ascending: false })
+      .limit(data.since ? REFRESH_CAP : MESSAGE_PAGE);
     if (error) throw new Error(error.message);
     // Return chronological order (oldest → newest) for the chat view.
     return (rows ?? []).slice().reverse();

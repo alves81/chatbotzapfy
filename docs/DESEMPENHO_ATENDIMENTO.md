@@ -23,9 +23,9 @@ O banco é pequeno (5.881 mensagens, 142 conversas) e não é o gargalo.
 Também visto: a instância BORA entrou em reconexão 497 vezes em 14/12. Depois disso, 2 a 37 reconexões por dia nas duas instâncias. Vale acompanhar.
 
 ## Proposta, em ordem (cada uma publicada separadamente)
-1. **Envio na hora** (feito em `perf/envio-na-hora`, só texto): a mensagem aparece com relógio assim que você envia, e o botão não trava. Se falhar, ela fica marcada com "tentar de novo".
+1. **Envio na hora** (publicado em 20/12/2026, só texto): a mensagem aparece com relógio assim que você envia, e o botão não trava. Se falhar, ela fica marcada com "tentar de novo".
 2. **Recebidas na hora** (publicado em 20/12/2026): a conversa e a lista passam a ser atualizadas pelo tempo real, que já funciona. A consulta periódica continua, mais espaçada, como reserva.
-3. **Abrir conversa rápido:** mostra na hora o que já foi carregado, busca as últimas 50 mensagens e as mais antigas ao rolar para cima.
+3. **Abrir conversa rápido** (feito em `perf/abrir-conversa-rapido`): abre com as últimas 50 mensagens e busca as anteriores, 50 por vez, ao rolar para cima. A conversa já visitada fica guardada por 30 min e reabre na hora. Passar o mouse numa conversa da lista já busca as mensagens. O cabeçalho usa os dados da lista enquanto carrega. Quem está lendo mensagens antigas não é puxado para baixo quando chega mensagem nova. Paginação conferida no banco real (só leitura): a maior conversa, com 445 mensagens, veio inteira em 9 páginas, na ordem certa, inclusive com horários repetidos.
 4. **Servidor (decisão do usuário, envolve outro projeto):** limitar a CPU da rádio, mudá-la de servidor ou aumentar a VPS.
 
 Nenhuma delas muda banco ou regra de atendimento.

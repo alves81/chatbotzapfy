@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { historyAfter, isMessageTimestamp, prependOlder, REFRESH_CAP, type HistoryState } from "@/lib/message-history";
 import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -177,6 +178,8 @@ type InboxMessage = {
 const WAIT_COLOR = { late: "text-destructive", warn: "text-[#b45309] dark:text-warning", ok: "text-muted-foreground" };
 // Âmbar fixo nos dois temas: o `warning` do tema claro não dá contraste com texto dentro.
 const LIVE_POLL_MS = 30_000;
+/** Conversas visitadas ficam guardadas por 30 min e reabrem na hora. */
+const MSG_CACHE_MS = 30 * 60_000;
 const NEW_CONTACT_COLOR = "bg-[#f59e0b] text-[#111827]";
 const TAB_COUNT = "ml-0.5 tabular-nums opacity-70 xl:ml-1";
 
@@ -392,14 +395,49 @@ function Page() {
     queryKey: ["inbox-conv", selectedId],
     queryFn: () => getConvFn({ data: { id: selectedId! } }),
     enabled: !!selectedId,
+    // Enquanto carrega, o cabeçalho usa o que a lista já tem (nome, telefone, status).
+    placeholderData: () => (convs as any[]).find((c) => c.id === selectedId) as any,
   });
 
-  const { data: messages = [] } = useQuery({
+  // Histórico por conversa: "more" = ainda há mensagens antes das que estão na tela.
+  const [olderState, setOlderState] = useState<Record<string, HistoryState>>({});
+  const olderStateRef = useRef(olderState);
+  olderStateRef.current = olderState;
+  const setOlder = useCallback(
+    (id: string, s: HistoryState) => setOlderState((p) => (p[id] === s ? p : { ...p, [id]: s })),
+    [],
+  );
+  // Abre com as últimas mensagens; depois relê da mais antiga na tela até agora,
+  // para não perder as anteriores já carregadas ao rolar.
+  const fetchMessages = useCallback(
+    async (id: string) => {
+      const prev = qc.getQueryData<InboxMessage[]>(["inbox-msgs", id]);
+      const first = prev?.[0]?.timestamp;
+      const since = first && isMessageTimestamp(first) ? first : null;
+      const rows = (await getMsgsFn({ data: { conversation_id: id, since } })) as InboxMessage[];
+      if (!since) setOlder(id, historyAfter(rows.length));
+      else if (rows.length >= REFRESH_CAP) setOlder(id, "more");
+      return rows;
+    },
+    [qc, getMsgsFn, setOlder],
+  );
+
+  const { data: messages = [], isPending: msgsPending } = useQuery({
     queryKey: ["inbox-msgs", selectedId],
-    queryFn: () => getMsgsFn({ data: { conversation_id: selectedId! } }),
+    queryFn: () => fetchMessages(selectedId!),
     enabled: !!selectedId,
+    gcTime: MSG_CACHE_MS,
     refetchInterval: live ? LIVE_POLL_MS : 3000,
   });
+  // Passar o mouse sobre uma conversa já busca as mensagens, para ela abrir pronta.
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const prefetchConv = (id: string) => {
+    clearTimeout(prefetchTimerRef.current);
+    if (id === selectedIdRef.current || qc.getQueryData(["inbox-msgs", id])) return;
+    prefetchTimerRef.current = setTimeout(() => {
+      void qc.prefetchQuery({ queryKey: ["inbox-msgs", id], queryFn: () => fetchMessages(id), staleTime: 30_000, gcTime: MSG_CACHE_MS });
+    }, 150);
+  };
   const lastInboundRef = useRef<{ conversation?: string; at: string } | null>(null);
   const [notifyInbound] = useState(() =>
     createInboundNotifier<InboxMessage>({ showGroups: getShowGroups, isGroup: isGroupConversation, notify: alertInbound }),
@@ -493,21 +531,83 @@ function Page() {
     ] as (InboxMessage & { pending?: PendingSend })[];
   }, [messages, pendingSends, selectedId, profile]);
 
+  const prependAnchorRef = useRef<number | null>(null);
+  const atBottomRef = useRef(true);
+  const scrolledConvRef = useRef<string | null>(null);
+  const loadingOlderRef = useRef(false);
+
+  const loadOlder = useCallback(async () => {
+    const id = selectedIdRef.current;
+    if (!id || loadingOlderRef.current || olderStateRef.current[id] !== "more") return;
+    const first = qc.getQueryData<InboxMessage[]>(["inbox-msgs", id])?.[0];
+    if (!first?.timestamp || !isMessageTimestamp(first.timestamp)) return;
+    loadingOlderRef.current = true;
+    setOlder(id, "loading");
+    try {
+      const rows = (await getMsgsFn({
+        data: { conversation_id: id, before: { timestamp: first.timestamp, id: first.id } },
+      })) as InboxMessage[];
+      const el = scrollRef.current;
+      // Guarda a distância até o fim para a tela não pular quando as antigas entram em cima.
+      if (el && selectedIdRef.current === id) prependAnchorRef.current = el.scrollHeight - el.scrollTop;
+      qc.setQueryData<InboxMessage[]>(["inbox-msgs", id], (cur) => prependOlder(cur, rows));
+      setOlder(id, historyAfter(rows.length));
+    } catch (e) {
+      setOlder(id, "more");
+      toast.error(friendlyError(e, "Não foi possível carregar as mensagens anteriores"));
+    } finally {
+      loadingOlderRef.current = false;
+    }
+  }, [qc, getMsgsFn, setOlder]);
+
+  const onMessagesScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    if (el.scrollTop < 300) void loadOlder();
+  };
+
+  const deepTarget = deepLink.m && selectedId === deepLink.c ? deepLink.m : null;
+  const selectedOlder = selectedId ? olderState[selectedId] : undefined;
+  // Link para uma mensagem antiga: busca páginas anteriores até ela aparecer.
   useEffect(() => {
-    const target = deepLink.m && selectedId === deepLink.c ? deepLink.m : null;
+    if (!deepTarget || focusedRef.current === deepTarget || msgsPending || msgById.has(deepTarget)) return;
+    if (selectedOlder === "more") void loadOlder();
+  }, [deepTarget, msgsPending, msgById, selectedOlder, loadOlder]);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const target = deepTarget;
     if (target && focusedRef.current !== target) {
-      const el = document.getElementById(`msg-${target}`);
-      if (el) {
+      const node = document.getElementById(`msg-${target}`);
+      if (node) {
+        prependAnchorRef.current = null;
         focusedRef.current = target;
-        el.scrollIntoView({ block: "center" });
-        el.classList.add("ring-2", "ring-primary", "rounded-lg");
-        setTimeout(() => el.classList.remove("ring-2", "ring-primary", "rounded-lg"), 2500);
+        scrolledConvRef.current = selectedId;
+        atBottomRef.current = false;
+        node.scrollIntoView({ block: "center" });
+        node.classList.add("ring-2", "ring-primary", "rounded-lg");
+        setTimeout(() => node.classList.remove("ring-2", "ring-primary", "rounded-lg"), 2500);
         return;
       }
     }
-    if (target && focusedRef.current === target) return;
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [shownMessages.length, failedCount, selectedId, deepLink.m, deepLink.c]);
+    if (el && prependAnchorRef.current != null) {
+      el.scrollTop = el.scrollHeight - prependAnchorRef.current;
+      prependAnchorRef.current = null;
+      return;
+    }
+    if (target && focusedRef.current === target && scrolledConvRef.current === selectedId) return;
+    if (target && (msgsPending || selectedOlder === "more" || selectedOlder === "loading")) return;
+    // Desce até a última ao abrir a conversa, ao enviar, ou se já estava no fim;
+    // quem está lendo mensagens antigas não é puxado para baixo.
+    const last = shownMessages[shownMessages.length - 1];
+    const opened = scrolledConvRef.current !== selectedId;
+    if (el && (opened || atBottomRef.current || last?.pending)) {
+      el.scrollTop = el.scrollHeight;
+      scrolledConvRef.current = selectedId;
+      atBottomRef.current = true;
+    }
+  }, [shownMessages.length, failedCount, selectedId, deepTarget, msgsPending, selectedOlder]);
 
   // Live alert when the webhook fails to process an incoming event.
   useEffect(() => {
@@ -1237,6 +1337,8 @@ function Page() {
                     convSelectMode ? `Selecionar conversa com ${name}` : `Abrir conversa com ${name}`
                   }
                   onClick={() => (convSelectMode ? toggleConv() : setSelectedId(c.id))}
+                  onMouseEnter={() => prefetchConv(c.id)}
+                  onMouseLeave={() => clearTimeout(prefetchTimerRef.current)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
                       e.preventDefault();
@@ -1475,7 +1577,20 @@ function Page() {
                   </Button>
                 </div>
               )}
-              <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
+              <div ref={scrollRef} onScroll={onMessagesScroll} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
+                {shownMessages.length > 0 && (selectedOlder === "more" || selectedOlder === "loading") && (
+                  <div className="flex justify-center pb-2">
+                    {selectedOlder === "loading" ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando mensagens anteriores…
+                      </span>
+                    ) : (
+                      <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={() => void loadOlder()}>
+                        Carregar mensagens anteriores
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {shownMessages.map((m: any, i: number) => {
                   const prev = shownMessages[i - 1] as any | undefined;
                   const sameSender =
@@ -1506,9 +1621,14 @@ function Page() {
                     </div>
                   );
                 })}
-                {shownMessages.length === 0 && (
-                  <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
-                )}
+                {shownMessages.length === 0 &&
+                  (msgsPending ? (
+                    <p className="inline-flex w-full items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando mensagens…
+                    </p>
+                  ) : (
+                    <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
+                  ))}
               </div>
               <div className="border-t p-3">
                 {(conv as any)?.instances?.provider === "meta" &&

@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (120 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (126 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -28,7 +28,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026. Depois vem a 3 (abrir conversa rápido). A etapa 4 (rádio) envolve outro projeto.
+0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026; etapa 3 (abrir conversa rápido) pronta em `perf/abrir-conversa-rapido`, aguardando publicação. A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
@@ -37,6 +37,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 20/12/2026 — Claude (abrir conversa rápido)
+- Etapa 3 de velocidade (`perf/abrir-conversa-rapido`, **ainda não publicado, aguarda OK do usuário**):
+  - `getMessages` agora pagina: sem filtro traz as últimas 50; `before` (hora + id) traz a página anterior; `since` relê da mais antiga na tela até agora (teto 1000), para a releitura não apagar as antigas já carregadas. Ordem por hora e id, para empates de horário não repetirem nem sumirem. Ajudantes em `lib/message-history.ts`, com testes.
+  - Na tela: carrega anteriores ao chegar perto do topo (ou pelo botão), sem a tela pular; conversa visitada guardada 30 min; pré-carga ao passar o mouse na lista (150 ms); cabeçalho com dados da lista enquanto carrega; "Carregando mensagens…" no lugar de "Sem mensagens ainda"; quem está lendo antigas não é puxado para baixo (desce ao abrir, ao enviar ou se já estava no fim). Link direto para mensagem antiga busca páginas até achá-la.
+  - Limite: a galeria de fotos da conversa só mostra as fotos das mensagens já carregadas.
+  - Testes: 126 automáticos, tipos e build OK. Paginação conferida no banco real (só leitura, chave de serviço só no servidor, script removido): 445 e 408 mensagens inteiras, na ordem, com horários repetidos. Na tela, com servidor falso lento (0,7 s): cabeçalho na hora, 50 → 100 → 130 sem repetir, sem pular, voltar à conversa em 1 ms mantendo as antigas, pré-carga ao passar o mouse, link para a 5ª mensagem achado em 3 páginas.
 ### 20/12/2026 — Claude (recebidas na hora)
 - **Publicado** em 20/12/2026 às 15:11 UTC (commit `a826923`), com backup antes. Site 200, serviço sem reinícios nem erros. Falta ver com os atendentes.
 - Etapa 2 de velocidade:
