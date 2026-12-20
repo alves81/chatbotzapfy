@@ -5,7 +5,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Leia primeiro
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
-## Estado atual (17/12/2026)
+## Estado atual (20/12/2026)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `21ce93c`, já na `main` (depois dele, só documentação).
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
@@ -27,6 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
+0. **Velocidade do Atendimento:** o usuário escolhe por qual etapa de `docs/DESEMPENHO_ATENDIMENTO.md` começar. A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
@@ -35,6 +36,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 20/12/2026 — Claude
+- Levantamento de velocidade do Atendimento, só leitura: `docs/DESEMPENHO_ATENDIMENTO.md`. Banco e rede rápidos. O que pesa: envio que trava até o WhatsApp confirmar; recebidas esperando a consulta de 3 a 5 s; abrir conversa recarregando do zero; servidor sobrecarregado pela rádio. Proposta de 4 etapas aguardando escolha do usuário.
 ### 17/12/2026 — Claude
 - Áudio e avisos (`fix/audio-unico-e-avisos-de-grupo`, publicado em 17/12/2026 às 12:24 UTC). Sem mudança no banco.
   - Um áudio ou vídeo por vez: ao iniciar um, os outros pausam (`_authenticated/route.tsx`). O botão do `AudioPlayer` acompanha o estado real.
