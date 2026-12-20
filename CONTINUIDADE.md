@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (20/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `a826923` (etapa 2 de velocidade, publicada em 20/12/2026 às 15:11 UTC), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c5d9e85` (etapa 3 de velocidade, publicada em 20/12/2026 às 15:42 UTC), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -28,7 +28,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026; etapa 3 (abrir conversa rápido) pronta em `perf/abrir-conversa-rapido`, aguardando publicação. A etapa 4 (rádio) envolve outro projeto.
+0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026; etapa 3 (abrir conversa rápido) publicada em 20/12/2026 às 15:42 UTC. Falta a 4 (rádio). A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
@@ -38,7 +38,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 20/12/2026 — Claude (abrir conversa rápido)
-- Etapa 3 de velocidade (`perf/abrir-conversa-rapido`, **ainda não publicado, aguarda OK do usuário**):
+- **Publicado** em 20/12/2026 às 15:42 UTC (commit `c5d9e85`), com backup antes. Site 200, serviço sem reinícios nem erros. Ninguém usou a tela nem chegou mensagem nos minutos seguintes (domingo): falta ver com os atendentes.
+- Etapa 3 de velocidade:
   - `getMessages` agora pagina: sem filtro traz as últimas 50; `before` (hora + id) traz a página anterior; `since` relê da mais antiga na tela até agora (teto 1000), para a releitura não apagar as antigas já carregadas. Ordem por hora e id, para empates de horário não repetirem nem sumirem. Ajudantes em `lib/message-history.ts`, com testes.
   - Na tela: carrega anteriores ao chegar perto do topo (ou pelo botão), sem a tela pular; conversa visitada guardada 30 min; pré-carga ao passar o mouse na lista (150 ms); cabeçalho com dados da lista enquanto carrega; "Carregando mensagens…" no lugar de "Sem mensagens ainda"; quem está lendo antigas não é puxado para baixo (desce ao abrir, ao enviar ou se já estava no fim). Link direto para mensagem antiga busca páginas até achá-la.
   - Limite: a galeria de fotos da conversa só mostra as fotos das mensagens já carregadas.
