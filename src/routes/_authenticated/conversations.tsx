@@ -31,6 +31,7 @@ import {
   Users,
   ArrowDownUp,
   Clock,
+  RotateCw,
   Smartphone,
   CalendarClock,
   ListChecks,
@@ -59,6 +60,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { createInboundNotifier } from "@/lib/inbound-alert";
+import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
@@ -433,6 +435,60 @@ function Page() {
   }, [selectedId, markReadFn, qc]);
 
   const focusedRef = useRef<string | null>(null);
+  // Envio na hora: a mensagem aparece com relógio e sai numa fila por ordem, sem travar a caixa de texto.
+  const [pendingSends, setPendingSends] = useState<PendingSend[]>([]);
+  const sendQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const patchPending = (tempId: string, patch: Partial<PendingSend> | null) =>
+    setPendingSends((list) =>
+      patch ? list.map((p) => (p.tempId === tempId ? { ...p, ...patch } : p)) : list.filter((p) => p.tempId !== tempId),
+    );
+  const dispatchSend = (p: PendingSend) => {
+    sendQueueRef.current = sendQueueRef.current.then(async () => {
+      try {
+        const res: any = await sendFn({ data: { conversation_id: p.conversationId, text: p.text, reply_to_message_id: p.replyToId } });
+        if (res?.retries) toast.success(`Enviada após ${res.retries} retentativa(s) automática(s)`);
+        await qc.refetchQueries({ queryKey: ["inbox-msgs", p.conversationId] });
+        qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+        patchPending(p.tempId, null);
+      } catch (e) {
+        patchPending(p.tempId, { state: "failed" });
+        toast.error(friendlyError(e, "Falha ao enviar"), { description: "A mensagem ficou na conversa com a opção de tentar de novo." });
+      }
+    });
+  };
+  const retrySend = (p: PendingSend) => {
+    patchPending(p.tempId, { state: "sending" });
+    dispatchSend({ ...p, state: "sending" });
+  };
+  const sendingCount = pendingSends.filter((p) => p.state === "sending").length;
+  // Ao falhar, os botões "Tentar de novo" aumentam o balão: rola até eles.
+  const failedCount = pendingSends.length - sendingCount;
+  useEffect(() => {
+    if (!sendingCount) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sendingCount]);
+  const shownMessages = useMemo(() => {
+    const mine = visiblePending(messages as InboxMessage[], pendingSends.filter((p) => p.conversationId === selectedId));
+    return [
+      ...(messages as InboxMessage[]),
+      ...mine.map((p) => ({
+        id: p.tempId,
+        from_me: true,
+        origin: "agent",
+        sender: { name: (profile as any)?.name ?? null },
+        sent_by_user_id: (profile as any)?.id ?? null,
+        message_type: "text",
+        content: p.text,
+        status: p.state,
+        timestamp: p.at,
+        reply_to_message_id: p.replyToId,
+        pending: p,
+      })),
+    ] as (InboxMessage & { pending?: PendingSend })[];
+  }, [messages, pendingSends, selectedId, profile]);
+
   useEffect(() => {
     const target = deepLink.m && selectedId === deepLink.c ? deepLink.m : null;
     if (target && focusedRef.current !== target) {
@@ -447,31 +503,8 @@ function Page() {
     }
     if (target && focusedRef.current === target) return;
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages.length, selectedId, deepLink.m, deepLink.c]);
+  }, [shownMessages.length, failedCount, selectedId, deepLink.m, deepLink.c]);
 
-  const sendMut = useMutation({
-    mutationFn: async ({ text, replyToId }: { text: string; replyToId?: string | null }) => {
-      const toastId = toast.loading("Enviando mensagem…");
-      try {
-        const res: any = await sendFn({ data: { conversation_id: selectedId!, text, reply_to_message_id: replyToId ?? null } });
-        if (res?.retries) toast.success(`Enviada após ${res.retries} retentativa(s) automática(s)`, { id: toastId });
-        else toast.dismiss(toastId);
-        return res;
-      } catch (e) {
-        toast.dismiss(toastId);
-        throw e;
-      }
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-    },
-    onError: (e: any, { text }) => {
-      toast.error(friendlyError(e, "Falha ao enviar"), { description: "O texto voltou para a caixa de digitação para você tentar de novo." });
-      // Restore the draft so the user can retry.
-      setDraft((d) => (d ? d : text));
-    },
-  });
   // Live alert when the webhook fails to process an incoming event.
   useEffect(() => {
     const ch = supabase
@@ -511,8 +544,17 @@ function Page() {
   const submitDraft = () => {
     const text = draft.trim();
     if (!text || !selectedId) return;
-    setDraft(""); // clear immediately for snappy UX
-    sendMut.mutate({ text, replyToId: replyTo?.id ?? null });
+    setDraft("");
+    const pending: PendingSend = {
+      tempId: `envio-${crypto.randomUUID()}`,
+      conversationId: selectedId,
+      text,
+      replyToId: replyTo?.id ?? null,
+      at: new Date().toISOString(),
+      state: "sending",
+    };
+    setPendingSends((list) => [...list, pending]);
+    dispatchSend(pending);
     setReplyTo(null);
   };
 
@@ -1398,8 +1440,8 @@ function Page() {
                 </div>
               )}
               <div ref={scrollRef} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
-                {messages.map((m: any, i: number) => {
-                  const prev = messages[i - 1] as any | undefined;
+                {shownMessages.map((m: any, i: number) => {
+                  const prev = shownMessages[i - 1] as any | undefined;
                   const sameSender =
                     !!prev &&
                     isOutbound(prev.from_me) === isOutbound(m.from_me) &&
@@ -1419,14 +1461,16 @@ function Page() {
                       }}
                       onForward={(t) => (isForwardableMedia(m) ? setForwardOneId(m.id) : setForwardText(t))}
                       onOpenImage={() => setViewerId(m.id)}
-                      selectable={selectMode}
+                      selectable={selectMode && !m.pending}
                       selected={selectedMsgIds.has(m.id)}
                       onToggleSelect={() => toggleMsgSelected(m.id)}
+                      onRetry={m.pending?.state === "failed" ? () => retrySend(m.pending) : undefined}
+                      onDiscard={m.pending?.state === "failed" ? () => patchPending(m.pending.tempId, null) : undefined}
                     />
                     </div>
                   );
                 })}
-                {messages.length === 0 && (
+                {shownMessages.length === 0 && (
                   <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
                 )}
               </div>
@@ -1592,7 +1636,6 @@ function Page() {
                         size="icon"
                         className="h-11 w-11 shrink-0 rounded-full"
                         onClick={submitDraft}
-                        disabled={sendMut.isPending}
                         aria-label="Enviar"
                       >
                         <Send className="h-4 w-4" />
@@ -1963,6 +2006,8 @@ function MessageBubble({
   selectable = false,
   selected = false,
   onToggleSelect,
+  onRetry,
+  onDiscard,
 }: {
   m: InboxMessage;
   isGroup?: boolean;
@@ -1974,7 +2019,11 @@ function MessageBubble({
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
+  onRetry?: () => void;
+  onDiscard?: () => void;
 }) {
+  const sending = m.status === "sending";
+  const failed = m.status === "failed";
   const mine = isOutbound(m.from_me);
   const time = m.timestamp ? new Date(m.timestamp).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   const showAuthor = isGroup && !mine && !!m.participant_name && !grouped;
@@ -1982,8 +2031,8 @@ function MessageBubble({
   const automated = mine && isAutomatedOrigin(m.origin);
   const quotable = (m.content ?? m.caption ?? "").toString();
   const edited = !!m.edited_at;
-  const canReply = !!onReply && !!quotable;
-  const canForward = !!onForward && (!!quotable || isForwardableMedia(m));
+  const canReply = !!onReply && !!quotable && !sending && !failed;
+  const canForward = !!onForward && (!!quotable || isForwardableMedia(m)) && !sending && !failed;
   const actionClass = "rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10";
   const actions = (canReply || canForward) && (
     <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
@@ -2077,8 +2126,28 @@ function MessageBubble({
         <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-muted-foreground dark:text-white/75" : "text-muted-foreground"}`}>
           {edited && m.original_text != null && <EditedMark original={m.original_text} />}
           {time}
-          {mine && m.status && <span>· {messageStatusLabel(m.status)}</span>}
+          {sending ? (
+            <Clock className="h-3 w-3" role="img" aria-label="Enviando" />
+          ) : failed ? (
+            <span className="font-medium text-destructive dark:text-red-300">· Não enviada</span>
+          ) : (
+            mine && m.status && <span>· {messageStatusLabel(m.status)}</span>
+          )}
         </div>
+        {failed && (onRetry || onDiscard) && (
+          <div className="mt-1.5 flex justify-end gap-1">
+            {onDiscard && (
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onDiscard}>
+                Descartar
+              </Button>
+            )}
+            {onRetry && (
+              <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onRetry}>
+                <RotateCw className="h-3 w-3" aria-hidden /> Tentar de novo
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {!mine && actions}
     </div>

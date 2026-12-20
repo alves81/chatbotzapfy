@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (110 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (115 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -27,7 +27,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - IA e transcrição estão desligadas e dependem do serviço do Lovable.
 
 ## Pendências
-0. **Velocidade do Atendimento:** o usuário escolhe por qual etapa de `docs/DESEMPENHO_ATENDIMENTO.md` começar. A etapa 4 (rádio) envolve outro projeto.
+0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapa 1 pronta, aguardando publicação. Depois vêm a 2 (recebidas na hora) e a 3 (abrir conversa rápido). A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
@@ -36,6 +36,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 20/12/2026 — Claude (envio na hora)
+- Etapa 1 de velocidade (`perf/envio-na-hora`, **ainda não publicado, aguarda OK do usuário**): a mensagem de texto do atendente aparece na hora, com relógio, e a caixa de texto não trava. Os envios saem numa fila, na ordem digitada. Se falhar, o balão fica "Não enviada", com "Tentar de novo" e "Descartar"; o texto não volta para a caixa. Fechar a aba com envio em andamento pede confirmação. A regra está em `lib/pending-send.ts`, com testes. Conferido no Chrome com WhatsApp simulado lento e com falha. 115 testes, tipos e build OK. Foto, áudio e arquivo continuam como antes.
 ### 20/12/2026 — Claude
 - Levantamento de velocidade do Atendimento, só leitura: `docs/DESEMPENHO_ATENDIMENTO.md`. Banco e rede rápidos. O que pesa: envio que trava até o WhatsApp confirmar; recebidas esperando a consulta de 3 a 5 s; abrir conversa recarregando do zero; servidor sobrecarregado pela rádio. Proposta de 4 etapas aguardando escolha do usuário.
 ### 17/12/2026 — Claude
