@@ -61,6 +61,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { createInboundNotifier } from "@/lib/inbound-alert";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
+import { applyMessageChange } from "@/lib/realtime-messages";
 import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
@@ -175,6 +176,7 @@ type InboxMessage = {
 
 const WAIT_COLOR = { late: "text-destructive", warn: "text-[#b45309] dark:text-warning", ok: "text-muted-foreground" };
 // Âmbar fixo nos dois temas: o `warning` do tema claro não dá contraste com texto dentro.
+const LIVE_POLL_MS = 30_000;
 const NEW_CONTACT_COLOR = "bg-[#f59e0b] text-[#111827]";
 const TAB_COUNT = "ml-0.5 tabular-nums opacity-70 xl:ml-1";
 
@@ -371,16 +373,18 @@ function Page() {
     return () => clearInterval(iv);
   }, [recording, recStart]);
 
+  // Com o tempo real conectado, a tela é atualizada pelos eventos; a consulta periódica vira só reserva.
+  const [live, setLive] = useState(false);
   const { data: convs = [] } = useQuery({
     queryKey: ["inbox-convs", filter, mine, q, showGroups],
     queryFn: () => listFn({ data: { status: filter, mine, q, show_groups: showGroups } }),
-    refetchInterval: 5000,
+    refetchInterval: live ? LIVE_POLL_MS : 5000,
   });
 
   const { data: counts } = useQuery({
     queryKey: ["inbox-counts", mine, showGroups],
     queryFn: () => countsFn({ data: { mine, show_groups: showGroups } }),
-    refetchInterval: 10000,
+    refetchInterval: live ? LIVE_POLL_MS : 10000,
   });
 
 
@@ -394,7 +398,7 @@ function Page() {
     queryKey: ["inbox-msgs", selectedId],
     queryFn: () => getMsgsFn({ data: { conversation_id: selectedId! } }),
     enabled: !!selectedId,
-    refetchInterval: 3000,
+    refetchInterval: live ? LIVE_POLL_MS : 3000,
   });
   const lastInboundRef = useRef<{ conversation?: string; at: string } | null>(null);
   const [notifyInbound] = useState(() =>
@@ -930,34 +934,62 @@ function Page() {
     document.title = total > 0 ? `(${total}) ${base}` : base;
   }, [sortedConvs]);
 
-  // Realtime: subscribe to new inbound messages for this company
+  // Tempo real: mensagens e conversas da empresa chegam pelo canal e entram direto na tela.
   useEffect(() => {
     if (!profile?.company_id) return;
+    const company = `company_id=eq.${profile.company_id}`;
+    let listTimer: ReturnType<typeof setTimeout> | undefined;
+    let msgsTimer: ReturnType<typeof setTimeout> | undefined;
+    // Rajadas (grupos, campanhas) viram uma consulta só da lista e das abas.
+    const refreshList = () => {
+      clearTimeout(listTimer);
+      listTimer = setTimeout(() => {
+        qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+        qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+      }, 300);
+    };
+    const onMessage = (type: "INSERT" | "UPDATE") => (payload: any) => {
+      const m = payload.new as InboxMessage;
+      const open = m?.conversation_id && m.conversation_id === selectedIdRef.current;
+      if (open) {
+        // O evento não traz o nome de quem enviou: o próprio usuário já sabemos; os demais vêm na releitura abaixo.
+        if (m.sent_by_user_id && m.sent_by_user_id === (profile as any)?.id) m.sender = { name: (profile as any)?.name ?? null };
+        qc.setQueryData(["inbox-msgs", m.conversation_id], (list: InboxMessage[] | undefined) => applyMessageChange(list, m, type));
+      }
+      if (type === "INSERT") {
+        if (open) {
+          clearTimeout(msgsTimer);
+          msgsTimer = setTimeout(() => qc.invalidateQueries({ queryKey: ["inbox-msgs", m.conversation_id] }), 1500);
+        }
+        refreshList();
+        if (!isOutbound(m.from_me)) void notifyInbound(m);
+      }
+    };
+    let wasLive = false;
     const channel = supabase
       .channel(`inbox-${profile.company_id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `company_id=eq.${profile.company_id}` },
-        (payload) => {
-          const m = payload.new as InboxMessage;
-          qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-          if (m.conversation_id === selectedIdRef.current) {
-            qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedIdRef.current] });
-          }
-          if (!isOutbound(m.from_me)) void notifyInbound(m);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "conversations", filter: `company_id=eq.${profile.company_id}` },
-        () => qc.invalidateQueries({ queryKey: ["inbox-convs"] }),
-      )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: company }, onMessage("INSERT"))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: company }, onMessage("UPDATE"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: company }, refreshList)
       .subscribe((status) => {
+        const ok = status === "SUBSCRIBED";
+        setLive(ok);
+        // Ao reconectar, busca o que pode ter chegado enquanto estava fora.
+        if (ok && wasLive === false) {
+          qc.invalidateQueries({ queryKey: ["inbox-msgs"] });
+          refreshList();
+        }
+        wasLive = ok;
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           console.warn("inbox realtime status:", status);
         }
       });
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      clearTimeout(listTimer);
+      clearTimeout(msgsTimer);
+      setLive(false);
+      supabase.removeChannel(channel);
+    };
   }, [profile?.company_id, qc, notifyInbound]);
 
   // Fallback notification: server functions already poll the list/messages; this guarantees
@@ -967,10 +999,14 @@ function Page() {
     const latest = inbound[inbound.length - 1];
     if (!latest?.id) return;
     const previous = lastInboundRef.current;
-    lastInboundRef.current = { conversation: latest.conversation_id, at: latest.timestamp ?? "" };
+    // A consulta não traz conversation_id: a conversa é a que está aberta.
+    const conversation = selectedId ?? undefined;
+    lastInboundRef.current = { conversation, at: latest.timestamp ?? "" };
     // Trocar de conversa não é mensagem nova.
-    if (previous && previous.conversation === latest.conversation_id && (latest.timestamp ?? "") > previous.at) void notifyInbound(latest);
-  }, [messages, notifyInbound]);
+    if (previous && previous.conversation === conversation && (latest.timestamp ?? "") > previous.at) {
+      void notifyInbound({ ...latest, conversation_id: conversation });
+    }
+  }, [messages, notifyInbound, selectedId]);
 
 
 
