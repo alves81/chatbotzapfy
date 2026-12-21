@@ -10,9 +10,12 @@ import { toast } from "sonner";
 import { FEATURES } from "@/lib/features";
 import { canSendFreeform } from "@/lib/whatsapp/window";
 import { MetaTemplateSender } from "@/components/meta-template-sender";
+import { splitHighlight } from "@/lib/highlight";
 import {
   Send,
   Search,
+  ChevronUp,
+  ChevronDown,
   CheckCircle2,
   Clock4,
   MessageSquare,
@@ -110,6 +113,7 @@ import {
   conversationStatusCounts,
   getConversation,
   getMessages,
+  searchMessageHistory,
   sendInboxMessage,
   sendInboxMedia,
   sendInboxAudio,
@@ -266,6 +270,32 @@ function Page() {
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; text: string; mine: boolean } | null>(null);
   useEffect(() => setReplyTo(null), [selectedId]);
+  // Busca dentro da conversa aberta: "jump" é a mensagem para onde a tela deve ir.
+  const [convSearchOpen, setConvSearchOpen] = useState(false);
+  const [convSearch, setConvSearch] = useState("");
+  const [convSearchTerm, setConvSearchTerm] = useState("");
+  const [hitIndex, setHitIndex] = useState(0);
+  const [jump, setJump] = useState<string | null>(null);
+  const [jumpNonce, setJumpNonce] = useState(0);
+  const convSearchRef = useRef<HTMLInputElement | null>(null);
+  const closeConvSearch = () => {
+    setConvSearchOpen(false);
+    setConvSearch("");
+    setConvSearchTerm("");
+    setJump(null);
+  };
+  const openConvSearch = () => {
+    setConvSearchOpen(true);
+    setTimeout(() => {
+      convSearchRef.current?.focus();
+      convSearchRef.current?.select();
+    }, 50);
+  };
+  useEffect(closeConvSearch, [selectedId]);
+  useEffect(() => {
+    const t = setTimeout(() => setConvSearchTerm(convSearch.trim()), 300);
+    return () => clearTimeout(t);
+  }, [convSearch]);
   const [noteDraft, setNoteDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -567,7 +597,36 @@ function Page() {
     if (el.scrollTop < 300) void loadOlder();
   };
 
-  const deepTarget = deepLink.m && selectedId === deepLink.c ? deepLink.m : null;
+  const searchHistoryFn = useServerFn(searchMessageHistory);
+  const searching = convSearchOpen && !!selectedId && convSearchTerm.length >= 2;
+  const { data: hits = [], isFetching: hitsLoading } = useQuery({
+    queryKey: ["conv-search", selectedId, convSearchTerm],
+    queryFn: () => searchHistoryFn({ data: { q: convSearchTerm, conversation_id: selectedId! } }),
+    enabled: searching,
+    staleTime: 30_000,
+  });
+  useEffect(() => setHitIndex(0), [convSearchTerm]);
+  const currentHit = searching ? (hits[hitIndex]?.id ?? null) : null;
+  useEffect(() => {
+    if (!currentHit) return;
+    focusedRef.current = null;
+    setJump(currentHit);
+  }, [currentHit, jumpNonce]);
+  // Enter vai para a mais antiga; Shift+Enter, para a mais recente (a lista vem da mais nova).
+  const stepHit = (d: 1 | -1) => {
+    if (!hits.length) return;
+    setHitIndex((i) => (i + d + hits.length) % hits.length);
+    setJumpNonce((n) => n + 1);
+  };
+  const hitsLabel = !searching
+    ? ""
+    : hitsLoading && !hits.length
+      ? "Buscando…"
+      : !hits.length
+        ? "Nada encontrado"
+        : `${hitIndex + 1} de ${hits.length}${hits.length >= 200 ? "+" : ""}`;
+
+  const deepTarget = jump ?? (deepLink.m && selectedId === deepLink.c ? deepLink.m : null);
   const selectedOlder = selectedId ? olderState[selectedId] : undefined;
   // Link para uma mensagem antiga: busca páginas anteriores até ela aparecer.
   useEffect(() => {
@@ -586,8 +645,10 @@ function Page() {
         scrolledConvRef.current = selectedId;
         atBottomRef.current = false;
         node.scrollIntoView({ block: "center" });
-        node.classList.add("ring-2", "ring-primary", "rounded-lg");
-        setTimeout(() => node.classList.remove("ring-2", "ring-primary", "rounded-lg"), 2500);
+        if (!jump) {
+          node.classList.add("ring-2", "ring-primary", "rounded-lg");
+          setTimeout(() => node.classList.remove("ring-2", "ring-primary", "rounded-lg"), 2500);
+        }
         return;
       }
     }
@@ -607,7 +668,7 @@ function Page() {
       scrolledConvRef.current = selectedId;
       atBottomRef.current = true;
     }
-  }, [shownMessages.length, failedCount, selectedId, deepTarget, msgsPending, selectedOlder]);
+  }, [shownMessages.length, failedCount, selectedId, deepTarget, msgsPending, selectedOlder, jumpNonce]);
 
   // Live alert when the webhook fails to process an incoming event.
   useEffect(() => {
@@ -836,6 +897,11 @@ function Page() {
       if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
       const el = e.target as HTMLElement | null;
       const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "f" && selectedIdRef.current) {
+        e.preventDefault();
+        openConvSearch();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -1510,6 +1576,17 @@ function Page() {
                           <ArrowRightLeft className="h-4 w-4" /> <span className="hidden xl:inline">Transferir</span>
                           <span className="sr-only xl:hidden">Transferir</span>
                         </Button>
+                        <Button
+                          size="icon"
+                          variant={convSearchOpen ? "secondary" : "outline"}
+                          className="hidden h-9 w-9 sm:inline-flex"
+                          onClick={() => (convSearchOpen ? closeConvSearch() : openConvSearch())}
+                          aria-label="Buscar nesta conversa"
+                          aria-pressed={convSearchOpen}
+                          title="Buscar nesta conversa (Ctrl+F)"
+                        >
+                          <Search className="h-4 w-4" />
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button size="icon" variant="outline" className="h-9 w-9" aria-label="Mais ações da conversa">
@@ -1517,6 +1594,9 @@ function Page() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem className="sm:hidden" onSelect={openConvSearch}>
+                              <Search className="h-4 w-4" /> Buscar nesta conversa
+                            </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setContactModalOpen(true)}>
                               {hasName ? <UserCog className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                               {hasName ? "Editar contato" : "Salvar contato"}
@@ -1542,6 +1622,42 @@ function Page() {
                 </div>
 
               </div>
+              {convSearchOpen && (
+                <div className="flex items-center gap-1.5 border-b bg-muted/40 px-3 py-2" role="search">
+                  <div className="relative min-w-0 flex-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <Input
+                      ref={convSearchRef}
+                      value={convSearch}
+                      onChange={(e) => setConvSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          stepHit(e.shiftKey ? -1 : 1);
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          closeConvSearch();
+                        }
+                      }}
+                      placeholder="Buscar nesta conversa"
+                      aria-label="Buscar nesta conversa"
+                      className="h-8 bg-background pl-8"
+                    />
+                  </div>
+                  <span className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground" aria-live="polite">
+                    {hitsLabel}
+                  </span>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => stepHit(1)} disabled={hits.length < 2 || !searching} aria-label="Resultado mais antigo" title="Mais antigo (Enter)">
+                    <ChevronUp className="h-4 w-4" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => stepHit(-1)} disabled={hits.length < 2 || !searching} aria-label="Resultado mais recente" title="Mais recente (Shift+Enter)">
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={closeConvSearch} aria-label="Fechar busca" title="Fechar (Esc)">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
               {selectMode && (
                 <div
                   className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2"
@@ -1600,8 +1716,13 @@ function Page() {
                     (prev.origin ?? null) === (m.origin ?? null) &&
                     (prev.sent_by_user_id ?? null) === (m.sent_by_user_id ?? null);
                   return (
-                    <div key={m.id} id={`msg-${m.id}`}>
+                    <div
+                      key={m.id}
+                      id={`msg-${m.id}`}
+                      className={m.id === currentHit ? "rounded-lg ring-2 ring-amber-400 ring-offset-2 ring-offset-background" : undefined}
+                    >
                     <MessageBubble
+                      highlight={searching ? convSearchTerm : undefined}
                       m={m}
                       isGroup={!!(conv as any)?.is_group}
                       grouped={sameSender}
@@ -2131,6 +2252,7 @@ function Page() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             {[
               ["Ctrl + K", "Buscar conversa"],
+              ["Ctrl + F", "Buscar nesta conversa"],
               ["Alt + ↓ / ↑", "Próxima / anterior conversa"],
               ["Alt + P", "Pegar atendimento"],
               ["Alt + C", "Fechar conversa"],
@@ -2164,8 +2286,10 @@ function MessageBubble({
   onToggleSelect,
   onRetry,
   onDiscard,
+  highlight,
 }: {
   m: InboxMessage;
+  highlight?: string;
   isGroup?: boolean;
   grouped?: boolean;
   onReply?: (quoted: string) => void;
@@ -2267,7 +2391,17 @@ function MessageBubble({
         {m.message_type === "sticker" && m.media_url && (
           <img src={m.media_url} alt="" className="mb-1 h-24 w-24" />
         )}
-        {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction" ? `Reagiu com ${m.content}` : (m.content ?? m.caption)}</p>}
+        {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction"
+              ? `Reagiu com ${m.content}`
+              : splitHighlight(String(m.content ?? m.caption ?? ""), highlight ?? "").map((p, i) =>
+                  p.hit ? (
+                    <mark key={i} className="rounded-sm bg-amber-300/80 text-inherit dark:bg-amber-500/50">
+                      {p.text}
+                    </mark>
+                  ) : (
+                    p.text
+                  ),
+                )}</p>}
         {!mine && m.bot_choice && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" title="Opção do menu do bot">
             <ListChecks className="h-3 w-3 shrink-0" aria-hidden /> Escolheu: <span className="font-medium text-foreground">{m.bot_choice}</span>

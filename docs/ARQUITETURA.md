@@ -112,7 +112,8 @@ docs/                      documentação
 - Filas aparecem sempre como `QueueChip` (ponto colorido + nome); 12 cores sugeridas em `src/lib/fibers.ts`. A lista de Atendimento mostra `QueueFiberBar` com a proporção de conversas por fila quando há mais de uma fila.
 - Atendimento: topo da lista com busca, "Filtros" (ordenação, só minhas, grupos) e menu ⋯ (selecionar, mesclar). Linha mostra horário relativo (`formatListTime`) e espera do cliente com cor por prazo (`src/lib/conversation-time.ts`: até 5 min, até 15 min, atrasado). Em Pendentes, a ordem padrão é quem espera há mais tempo.
 - Cabeçalho do chat: uma ação principal (Pegar atendimento, Fechar ou Reabrir), Transferir e o resto no menu ⋯.
-- Atalhos: Ctrl+K busca, Alt+↓/↑ troca de conversa, Alt+P pega, Alt+C fecha, Alt+T transfere, "?" mostra a legenda. "/" no campo de mensagem abre as respostas rápidas (modelos de texto locais, `listQuickReplies`; `{{nome}}` vira o primeiro nome).
+- Busca dentro da conversa: lupa no cabeçalho (no celular, no menu "...") ou Ctrl+F. Usa `searchMessageHistory` com `conversation_id` (texto, legenda e transcrição; até 200 resultados, da mais nova para a mais antiga). Enter vai para a mais antiga, Shift+Enter para a mais recente, Esc fecha. A mensagem atual ganha contorno âmbar e o termo é marcado em todas as mensagens da tela (`lib/highlight.ts`). Se a mensagem ainda não foi carregada, a tela busca páginas anteriores até achá-la.
+- Atalhos: Ctrl+K busca, Ctrl+F busca nesta conversa, Alt+↓/↑ troca de conversa, Alt+P pega, Alt+C fecha, Alt+T transfere, "?" mostra a legenda. "/" no campo de mensagem abre as respostas rápidas (modelos de texto locais, `listQuickReplies`; `{{nome}}` vira o primeiro nome).
 - Telefones na tela: `formatPhoneDisplay` e `contactDisplayName` de `src/lib/phone.ts`. Plural: `plural()` de `src/lib/utils.ts`.
 
 ## 6. Módulos de servidor (`src/lib`)

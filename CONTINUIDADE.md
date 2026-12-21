@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (126 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (129 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -37,6 +37,13 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 21/12/2026 — Claude (busca dentro da conversa)
+- `feat/busca-na-conversa`, **ainda não publicado, aguarda OK do usuário**. Pedido do usuário: buscar dentro da conversa do contato.
+  - Lupa no cabeçalho (no celular, item no menu "...") ou Ctrl+F abre uma barra: digita o termo (a partir de 2 letras), mostra "1 de N", setas e Enter/Shift+Enter navegam, Esc fecha. Trocar de conversa fecha a busca.
+  - Reaproveita `searchMessageHistory` (já existente, com RLS) filtrando pela conversa; nada mudou no servidor nem no banco. A navegação usa o mesmo mecanismo do link direto da etapa 3: carrega páginas anteriores até achar a mensagem.
+  - Termo marcado nas mensagens (`lib/highlight.ts`, com testes); mensagem atual com contorno âmbar.
+  - Limite: a busca não diferencia maiúsculas, mas diferencia acentos ("boleto" não acha "bolêto"), como a busca de conversas.
+  - Testes: 129 automáticos, tipos e build OK. Na tela, com servidor falso (conversa de 130 mensagens, termo em 3): 1 de 3 → 2 de 3 → 3 de 3 carregando as antigas, volta ao 1, Shift+Enter, setas, "Nada encontrado", Esc, Ctrl+F, troca de conversa e celular (390 px) conferidos.
 ### 20/12/2026 — Claude (abrir conversa rápido)
 - **Publicado** em 20/12/2026 às 15:42 UTC (commit `c5d9e85`), com backup antes. Site 200, serviço sem reinícios nem erros. Ninguém usou a tela nem chegou mensagem nos minutos seguintes (domingo): falta ver com os atendentes.
 - Etapa 3 de velocidade:
