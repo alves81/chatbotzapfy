@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (20/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c5d9e85` (etapa 3 de velocidade, publicada em 20/12/2026 às 15:42 UTC), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `d9dfcd7` (busca dentro da conversa, publicada em 21/12/2026 às 11:21 UTC), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -38,7 +38,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 
 ## Histórico
 ### 21/12/2026 — Claude (busca dentro da conversa)
-- `feat/busca-na-conversa`, **ainda não publicado, aguarda OK do usuário**. Pedido do usuário: buscar dentro da conversa do contato.
+- **Publicado** em 21/12/2026 às 11:21 UTC (commit `d9dfcd7`), com backup antes. Site 200, serviço sem reinícios nem erros; depois da troca entraram e saíram mensagens, e as chamadas da tela responderam 200 (270 na hora).
+- `feat/busca-na-conversa`. Pedido do usuário: buscar dentro da conversa do contato.
   - Lupa no cabeçalho (no celular, item no menu "...") ou Ctrl+F abre uma barra: digita o termo (a partir de 2 letras), mostra "1 de N", setas e Enter/Shift+Enter navegam, Esc fecha. Trocar de conversa fecha a busca.
   - Reaproveita `searchMessageHistory` (já existente, com RLS) filtrando pela conversa; nada mudou no servidor nem no banco. A navegação usa o mesmo mecanismo do link direto da etapa 3: carrega páginas anteriores até achar a mensagem.
   - Termo marcado nas mensagens (`lib/highlight.ts`, com testes); mensagem atual com contorno âmbar.
