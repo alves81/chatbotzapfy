@@ -37,6 +37,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 21/12/2026 — Claude (instâncias sem conectar: DNS)
+- A partir de 21/12 por volta das 14:00 (Brasília), BORA e PESSOAL não conectam. Causa: o DNS do servidor (189.91.128.7, via systemd-resolved; a Evolution usa o mesmo pelo DNS do Docker) responde SERVFAIL para toda a zona whatsapp.net; 8.8.8.8 e 1.1.1.1 resolvem normal. A Evolution fica tentando a cada 5 s e cai para uma versão antiga do WhatsApp Web.
+- A PESSOAL teve "conflict replaced" entre 13:59 e 14:12 e depois "device_removed" (401): vai precisar de QR novo. Provável origem: o botão "Reconectar" chama `/instance/connect` mesmo com a instância conectada, abrindo uma segunda conexão.
+- 14:52 (Brasília): o usuário arrumou o DNS (agora resolve), mas as instâncias seguem sem conectar: a rede 189.91.128.0/24 (servidor .237 e o PC do usuário .126) não alcança a maior parte da Meta (TCP 443 falha para 57.144.x, 157.240.x, 31.13.x; só 57.145.31.x responde). Não era queda geral da Meta. É rota/link do provedor até a Meta (AS32934); a falha do DNS era sintoma disso. Nada a fazer no Zapin até a rota voltar.
+- 17:59 (Brasília): rota até a Meta corrigida pela equipe do usuário (antes havia laço entre 172.25.25.162 e 172.25.24.109). Por alguns minutos o 189.91.128.7 deu SERVFAIL para todo .br (inclusive zapin.superitelecom.com.br, e os webhooks da Evolution deram timeout); voltou sozinho às 18:01. BORA reconectou sozinha às 18:00:46 e voltou a receber. PESSOAL aguarda QR novo.
+- **Decisão do usuário:** ele mesmo arruma o DNS 189.91.128.7. Nada foi alterado no servidor. Alternativa oferecida e não usada: `dns: [8.8.8.8, 1.1.1.1]` só no serviço da Evolution em `/opt/evolution/docker-compose.yml`.
+- Conferir depois: `dig @189.91.128.7 g.whatsapp.net` deve responder NOERROR; `curl -H "apikey: …" http://127.0.0.1:8080/instance/connectionState/<instância>` deve dar `open` (a chave fica no ambiente do contêiner `zapin-evolution`).
+- A corrigir no Zapin (`fix/reconexao-instancia`): a janela do QR mostra imagem fixa (vence em ~40 s), não se atualiza nem fecha ao conectar; "Reconectar" não deve chamar `connect` numa instância conectada.
 ### 21/12/2026 — Claude (busca dentro da conversa)
 - **Publicado** em 21/12/2026 às 11:21 UTC (commit `d9dfcd7`), com backup antes. Site 200, serviço sem reinícios nem erros; depois da troca entraram e saíram mensagens, e as chamadas da tela responderam 200 (270 na hora).
 - `feat/busca-na-conversa`. Pedido do usuário: buscar dentro da conversa do contato.
