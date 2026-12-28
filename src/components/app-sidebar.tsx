@@ -161,26 +161,28 @@ export function AppSidebar({
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) schedulePeek(false, 0); }}
     >
       <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 py-2">
+        <div className={`flex h-12 items-center gap-2 py-2 ${collapsed ? "px-0" : "px-2"}`}>
           <ZapinMark className="h-8 w-8 shrink-0" />
           {!collapsed && (
-            <div className="flex flex-col leading-tight">
-              <span className="text-lg font-bold text-foreground">Zapin</span>
-              <span className="text-xs text-muted-foreground">Atendimento para provedores</span>
+            <div className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="flex items-center justify-between text-lg font-bold leading-tight text-foreground">
+                Zapin
+                {!isMobile && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={toggleSidebarPinned}
+                    aria-pressed={pinned}
+                    aria-label="Manter menu aberto"
+                    title={pinned ? "Soltar menu" : "Manter menu aberto"}
+                    className="-my-1 h-7 w-7 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground"
+                  >
+                    {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                  </Button>
+                )}
+              </span>
+              <span className="truncate text-xs leading-tight text-muted-foreground">Atendimento para provedores</span>
             </div>
-          )}
-          {!collapsed && !isMobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleSidebarPinned}
-              aria-pressed={pinned}
-              aria-label="Manter menu aberto"
-              title={pinned ? "Soltar menu" : "Manter menu aberto"}
-              className="ml-auto h-7 w-7 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground"
-            >
-              {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-            </Button>
           )}
         </div>
       </SidebarHeader>
@@ -191,7 +193,10 @@ export function AppSidebar({
           if (!items.length) return null;
           return (
             <SidebarGroup key={g.label ?? gi} className={g.label ? undefined : "pb-0"}>
-              {g.label && <SidebarGroupLabel>{g.label}</SidebarGroupLabel>}
+              {/* Aberto por cima, os títulos não aparecem: cada item fica na altura do ícone que a pessoa mirou. */}
+              {g.label && (
+                <SidebarGroupLabel className={peek && !pinned ? "pointer-events-none -mt-8 opacity-0" : undefined}>{g.label}</SidebarGroupLabel>
+              )}
               <SidebarGroupContent>
                 <SidebarMenu>
                   {items.map((item) => (
@@ -224,7 +229,7 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="flex items-center gap-2 px-2 py-2">
+        <div className={`flex items-center gap-2 py-2 ${collapsed ? "px-0" : "px-2"}`}>
           <button
             type="button"
             onClick={() => setSecurityOpen(true)}
