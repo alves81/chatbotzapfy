@@ -5,8 +5,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Leia primeiro
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
-## Estado atual (20/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `d9dfcd7` (busca dentro da conversa, publicada em 21/12/2026 às 11:21 UTC), já na `main`.
+## Estado atual (28/12/2026)
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `4b8f305` (conexão das instâncias, cursor no campo, menu reduzido e responder mídia, publicado em 28/12/2026 às 23:43 UTC), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -30,6 +30,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 ## Pendências
 0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026; etapa 3 (abrir conversa rápido) publicada em 20/12/2026 às 15:42 UTC. Falta a 4 (rádio). A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
+   - **Disco em 28/12/2026: 88% usado, 6,8 GB livres de 58 GB.** `/srv/radio` ocupa 19 GB (radio70 9,0; anos80 4,9; modao 4,4). A estimativa a seguir não vale mais. Decidir com o usuário; não apagar nada da rádio.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
@@ -37,8 +38,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 28/12/2026 — Claude (conexão, cursor, menu reduzido e responder mídia) — PRONTO, NÃO PUBLICADO
-- Branch `feat/atendimento-ergonomia` (inclui os commits de `fix/reconexao-instancia`), local, sem push. Pedidos do usuário; publicar só com OK.
+### 28/12/2026 — Claude (conexão, cursor, menu reduzido e responder mídia) — PUBLICADO 23:43 UTC
+- Branch `feat/atendimento-ergonomia` (inclui os commits de `fix/reconexao-instancia`), publicada e juntada na `main` com OK do usuário. Backup antes da troca com sucesso; site 200, serviço sem reinícios nem erros, webhook novo no ar.
 - **Conexão:** avisos `CONNECTION_UPDATE`/`QRCODE_UPDATED` atrasados são ignorados; QR Code/Reconectar não conectam se já estiver `open` e esperam até 6 s a volta automática; janela do QR renova o código e fecha ao conectar. Correção de um registro anterior: a Evolution não abre segunda conexão se estiver `open` ou `connecting`; o risco é só em `close`, enquanto ela mesma tenta voltar.
 - **Atendimento:** cursor no campo e última mensagem ao abrir; responder foto, áudio, vídeo, documento, figurinha e localização, também com arquivo ou áudio.
 - **Menu:** reduzido por padrão, abre ao usar, fixa pelo alfinete/botão do topo/Ctrl+B.
@@ -46,7 +47,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 - **Depois de publicar:** o status errado das instâncias não se corrige sozinho; clicar em "Atualizar status" em cada uma, em Instâncias. Sem mudança no banco.
 ### 28/12/2026 — Claude (PESSOAL conectada; status errado na tela)
 - Conferido às 23:21 UTC: BORA e PESSOAL estão `open` na Evolution, sem "replaced" em 24 h, recebendo; envios da PESSOAL entregues e lidos.
-- **Defeito encontrado (corrigido na entrada acima, falta publicar):** `instances.status` está `connecting` nas duas. Às 13:05–13:08 UTC a rede/DNS oscilou (EAI_AGAIN); a Evolution reenviou avisos `CONNECTION_UPDATE` antigos ("connecting") depois do "open", e `handleConnectionUpdate` (evolution-webhook) grava o último que chega, sem olhar `date_time`. Efeito: "(offline)" no Atendimento, contagem do Dashboard errada e botão "QR Code" no lugar de "Reconectar" (clicar chama `connect` numa instância aberta: risco de "conflict replaced").
+- **Defeito encontrado (corrigido na entrada acima):** `instances.status` está `connecting` nas duas. Às 13:05–13:08 UTC a rede/DNS oscilou (EAI_AGAIN); a Evolution reenviou avisos `CONNECTION_UPDATE` antigos ("connecting") depois do "open", e `handleConnectionUpdate` (evolution-webhook) grava o último que chega, sem olhar `date_time`. Efeito: "(offline)" no Atendimento, contagem do Dashboard errada e botão "QR Code" no lugar de "Reconectar" (clicar chama `connect` numa instância aberta: risco de "conflict replaced").
 - Contorno sem deploy: botão de atualizar status em Instâncias (`refreshInstanceStatus`).
 - A corrigir em `fix/reconexao-instancia`, aguardando OK: ignorar aviso de conexão mais antigo que o último aplicado; `getInstanceQR` não chamar `connect` se já estiver `open`; QR que se renova e fecha ao conectar.
 ### 21/12/2026 — Claude (instâncias sem conectar: DNS)
