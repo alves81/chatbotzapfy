@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./app-sidebar";
 import { MobileNav } from "./mobile-nav";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
+import { toggleSidebarPinned, useSidebarPinned } from "@/lib/sidebar-pin";
 
 export function AppShell({
   title,
@@ -20,13 +21,16 @@ export function AppShell({
   compact?: boolean;
   children: ReactNode;
 }) {
+  const pinned = useSidebarPinned();
+  const [peek, setPeek] = useState(false);
+  const pinLabel = pinned ? "Reduzir menu" : "Manter menu aberto";
   return (
-    <SidebarProvider>
+    <SidebarProvider open={pinned || peek} onOpenChange={toggleSidebarPinned}>
       <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar />
+        <AppSidebar pinned={pinned} peek={peek} onPeekChange={setPeek} />
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur">
-            <SidebarTrigger />
+            <SidebarTrigger title={pinLabel} aria-label={pinLabel} />
             <h1 className="text-sm font-semibold text-foreground">{title}</h1>
             <div className="ml-auto flex items-center gap-2">
               {actions}

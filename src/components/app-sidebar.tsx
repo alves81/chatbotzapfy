@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { FEATURES } from "@/lib/features";
 import {
@@ -18,7 +18,8 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
-  BarChart3, MessagesSquare, Mic, Building2, Activity, Bell, Headset, UserCheck } from "lucide-react";
+  BarChart3, MessagesSquare, Mic, Building2, Activity, Bell, Headset, UserCheck, Pin, PinOff } from "lucide-react";
+import { blockPeekUntilPointerLeaves, isPeekBlocked, toggleSidebarPinned } from "@/lib/sidebar-pin";
 import {
   Sidebar,
   SidebarContent,
@@ -100,9 +101,28 @@ const groups: { label?: string; items: Item[] }[] = [
   },
 ];
 
-export function AppSidebar() {
-  const { state } = useSidebar();
-  const collapsed = state === "collapsed";
+export function AppSidebar({
+  pinned,
+  peek,
+  onPeekChange,
+}: {
+  pinned: boolean;
+  peek: boolean;
+  onPeekChange: (open: boolean) => void;
+}) {
+  const { state, isMobile } = useSidebar();
+  const collapsed = !isMobile && state === "collapsed";
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
+  const schedulePeek = (open: boolean, ms: number) => {
+    clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => onPeekChange(open), ms);
+  };
+  const closePeek = () => {
+    clearTimeout(peekTimer.current);
+    onPeekChange(false);
+    blockPeekUntilPointerLeaves();
+  };
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { profile, signOut, hasAnyRole } = useAuth();
 
@@ -124,9 +144,22 @@ export function AppSidebar() {
   const { data: notif } = useQuery({ queryKey: ["notifications", "badge", showGroups], queryFn: () => notifFn({ data: { only_unread: true, limit: 200, show_groups: showGroups } }), refetchInterval: 60000 });
   const notifUnread = notif?.unread ?? 0;
   useUnreadBadge(notifUnread);
+  // Com o menu reduzido o número não cabe: um ponto avisa que há algo esperando.
+  const dotFor = (url: string) =>
+    url === "/conversations" && pendingCount > 0 ? "bg-warning"
+    : url === "/notifications" && notifUnread > 0 ? "bg-destructive"
+    : url === "/company-overview" && unread > 0 ? "bg-primary"
+    : null;
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar
+      collapsible="icon"
+      peek={peek && !pinned}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse" && !isPeekBlocked()) schedulePeek(true, 120); }}
+      onPointerLeave={() => schedulePeek(false, 250)}
+      onFocus={(e) => { if (e.currentTarget.contains(e.target) && e.target.matches(":focus-visible")) schedulePeek(true, 0); }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) schedulePeek(false, 0); }}
+    >
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-2">
           <ZapinMark className="h-8 w-8 shrink-0" />
@@ -135,6 +168,19 @@ export function AppSidebar() {
               <span className="text-lg font-bold text-foreground">Zapin</span>
               <span className="text-xs text-muted-foreground">Atendimento para provedores</span>
             </div>
+          )}
+          {!collapsed && !isMobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleSidebarPinned}
+              aria-pressed={pinned}
+              aria-label="Manter menu aberto"
+              title={pinned ? "Soltar menu" : "Manter menu aberto"}
+              className="ml-auto h-7 w-7 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground"
+            >
+              {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+            </Button>
           )}
         </div>
       </SidebarHeader>
@@ -150,8 +196,11 @@ export function AppSidebar() {
                 <SidebarMenu>
                   {items.map((item) => (
                     <SidebarMenuItem key={item.url}>
-                      <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
-                        <Link to={item.url} className="flex items-center gap-2">
+                      {collapsed && dotFor(item.url) && (
+                        <span aria-hidden className={`pointer-events-none absolute right-0.5 top-0.5 z-10 h-2 w-2 rounded-full ${dotFor(item.url)}`} />
+                      )}
+                      <SidebarMenuButton asChild isActive={isActive(item.url)}>
+                        <Link to={item.url} onClick={closePeek} className="flex items-center gap-2">
                           <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
                           {item.url === "/conversations" && pendingCount > 0 && (
