@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (129 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (141 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -37,9 +37,16 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 28/12/2026 — Claude (conexão, cursor, menu reduzido e responder mídia) — PRONTO, NÃO PUBLICADO
+- Branch `feat/atendimento-ergonomia` (inclui os commits de `fix/reconexao-instancia`), local, sem push. Pedidos do usuário; publicar só com OK.
+- **Conexão:** avisos `CONNECTION_UPDATE`/`QRCODE_UPDATED` atrasados são ignorados; QR Code/Reconectar não conectam se já estiver `open` e esperam até 6 s a volta automática; janela do QR renova o código e fecha ao conectar. Correção de um registro anterior: a Evolution não abre segunda conexão se estiver `open` ou `connecting`; o risco é só em `close`, enquanto ela mesma tenta voltar.
+- **Atendimento:** cursor no campo e última mensagem ao abrir; responder foto, áudio, vídeo, documento, figurinha e localização, também com arquivo ou áudio.
+- **Menu:** reduzido por padrão, abre ao usar, fixa pelo alfinete/botão do topo/Ctrl+B.
+- **Testado:** 141 testes, tipos, build; tela com servidor falso (desktop e menu no celular); citação montada com o Baileys da Evolution de produção, sem enviar; consulta de ordem dos avisos no banco real (só leitura, 0,13 s). **Não testado:** resposta a mídia num WhatsApp real, leitura de QR real, webhook novo em execução.
+- **Depois de publicar:** o status errado das instâncias não se corrige sozinho; clicar em "Atualizar status" em cada uma, em Instâncias. Sem mudança no banco.
 ### 28/12/2026 — Claude (PESSOAL conectada; status errado na tela)
 - Conferido às 23:21 UTC: BORA e PESSOAL estão `open` na Evolution, sem "replaced" em 24 h, recebendo; envios da PESSOAL entregues e lidos.
-- **Defeito encontrado, não corrigido:** `instances.status` está `connecting` nas duas. Às 13:05–13:08 UTC a rede/DNS oscilou (EAI_AGAIN); a Evolution reenviou avisos `CONNECTION_UPDATE` antigos ("connecting") depois do "open", e `handleConnectionUpdate` (evolution-webhook) grava o último que chega, sem olhar `date_time`. Efeito: "(offline)" no Atendimento, contagem do Dashboard errada e botão "QR Code" no lugar de "Reconectar" (clicar chama `connect` numa instância aberta: risco de "conflict replaced").
+- **Defeito encontrado (corrigido na entrada acima, falta publicar):** `instances.status` está `connecting` nas duas. Às 13:05–13:08 UTC a rede/DNS oscilou (EAI_AGAIN); a Evolution reenviou avisos `CONNECTION_UPDATE` antigos ("connecting") depois do "open", e `handleConnectionUpdate` (evolution-webhook) grava o último que chega, sem olhar `date_time`. Efeito: "(offline)" no Atendimento, contagem do Dashboard errada e botão "QR Code" no lugar de "Reconectar" (clicar chama `connect` numa instância aberta: risco de "conflict replaced").
 - Contorno sem deploy: botão de atualizar status em Instâncias (`refreshInstanceStatus`).
 - A corrigir em `fix/reconexao-instancia`, aguardando OK: ignorar aviso de conexão mais antigo que o último aplicado; `getInstanceQR` não chamar `connect` se já estiver `open`; QR que se renova e fecha ao conectar.
 ### 21/12/2026 — Claude (instâncias sem conectar: DNS)
