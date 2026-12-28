@@ -125,6 +125,7 @@ export const evolution = {
       caption?: string;
       fileName?: string;
       mimetype?: string;
+      quoted?: Record<string, unknown>;
     }
   ) {
     return call<any>(cfg, `/message/sendMedia/${encodeURIComponent(instanceName)}`, {
@@ -132,10 +133,10 @@ export const evolution = {
       body: JSON.stringify(payload),
     });
   },
-  sendWhatsAppAudio(cfg: EvolutionConfig, instanceName: string, number: string, audioUrl: string) {
+  sendWhatsAppAudio(cfg: EvolutionConfig, instanceName: string, number: string, audioUrl: string, quoted?: Record<string, unknown>) {
     return call<any>(cfg, `/message/sendWhatsAppAudio/${encodeURIComponent(instanceName)}`, {
       method: "POST",
-      body: JSON.stringify({ number, audio: audioUrl }),
+      body: JSON.stringify({ number, audio: audioUrl, ...(quoted ? { quoted } : {}) }),
     });
   },
   async checkNumbers(cfg: EvolutionConfig, instanceName: string, numbers: string[]) {

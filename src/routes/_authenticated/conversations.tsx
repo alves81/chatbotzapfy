@@ -92,7 +92,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { LastMessage } from "@/components/last-message";
+import { LastMessage, mediaKind } from "@/components/last-message";
+import { QuotePreview, type Quote } from "@/components/quote-preview";
 import { AudioPlayer } from "@/components/audio-player";
 import { ImageViewer, type ViewerImage } from "@/components/image-viewer";
 import { isForwardableMedia } from "@/lib/media";
@@ -268,7 +269,7 @@ function Page() {
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   const [draft, setDraft] = useState("");
-  const [replyTo, setReplyTo] = useState<{ id: string; text: string; mine: boolean } | null>(null);
+  const [replyTo, setReplyTo] = useState<(Quote & { id: string }) | null>(null);
   useEffect(() => setReplyTo(null), [selectedId]);
   // Busca dentro da conversa aberta: "jump" é a mensagem para onde a tela deve ir.
   const [convSearchOpen, setConvSearchOpen] = useState(false);
@@ -475,8 +476,7 @@ function Page() {
   const msgById = useMemo(() => new Map((messages as InboxMessage[]).map((x) => [x.id, x])), [messages]);
   const quoteOf = (id: string) => {
     const q = msgById.get(id);
-    if (!q) return { text: "Mensagem anterior", mine: false };
-    return { text: String(q.content ?? q.caption ?? `[${q.message_type}]`), mine: isOutbound(q.from_me) };
+    return q ? quoteFrom(q) : { type: null, text: "Mensagem anterior", mine: false };
   };
 
   const viewerImages = useMemo<ViewerImage[]>(
@@ -997,6 +997,9 @@ function Page() {
     return path;
   };
 
+  // Só limpa a citação que foi enviada: durante o envio o atendente pode ter escolhido outra.
+  const clearReply = (id: string | undefined) => setReplyTo((cur) => (cur?.id === id ? null : cur));
+
   const sendPending = async () => {
     if (!pending || !selectedId) return;
     setUploading(true);
@@ -1008,6 +1011,7 @@ function Page() {
             conversation_id: selectedId,
             storage_path: path,
             mime_type: pending.file.type || undefined,
+            reply_to_message_id: replyTo?.id ?? null,
           },
         });
         autoTranscribe(r?.message_id, selectedId);
@@ -1020,9 +1024,11 @@ function Page() {
             caption: pendingCaption.trim() || undefined,
             file_name: pending.file.name,
             mime_type: pending.file.type || undefined,
+            reply_to_message_id: replyTo?.id ?? null,
           },
         });
       }
+      clearReply(replyTo?.id);
       URL.revokeObjectURL(pending.previewUrl);
       setPending(null);
       setPendingCaption("");
@@ -1045,8 +1051,10 @@ function Page() {
           conversation_id: selectedId,
           storage_path: path,
           mime_type: file.type || undefined,
+          reply_to_message_id: replyTo?.id ?? null,
         },
       });
+      clearReply(replyTo?.id);
       autoTranscribe(r?.message_id, selectedId);
       qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
@@ -1744,8 +1752,8 @@ function Page() {
                       isGroup={!!(conv as any)?.is_group}
                       grouped={sameSender}
                       quote={m.reply_to_message_id ? quoteOf(m.reply_to_message_id) : null}
-                      onReply={(quoted) => {
-                        setReplyTo({ id: m.id, text: quoted, mine: isOutbound(m.from_me) });
+                      onReply={() => {
+                        setReplyTo({ ...quoteFrom(m), id: m.id });
                         requestAnimationFrame(() => composerRef.current?.focus());
                       }}
                       onForward={(t) => (isForwardableMedia(m) ? setForwardOneId(m.id) : setForwardText(t))}
@@ -1786,6 +1794,9 @@ function Page() {
                   className="hidden"
                   onChange={onPickFile}
                 />
+                {recording && replyTo && (
+                  <QuotePreview quote={replyTo} prefix="Respondendo a " className="mb-2 rounded-md border bg-accent px-3 py-2" />
+                )}
                 {recording ? (
                   <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
                     <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-destructive" />
@@ -1843,11 +1854,7 @@ function Page() {
                       </DropdownMenu>
                       {replyTo && !qrOpen && (
                         <div className="absolute bottom-full left-0 right-0 z-10 mb-2 flex items-start gap-2 rounded-md border bg-accent px-3 py-2 text-xs shadow-sm">
-                          <Reply className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-                          <div className="min-w-0 flex-1">
-                            <p className="font-medium text-primary">Respondendo a {replyTo.mine ? "você" : "cliente"}</p>
-                            <p className="truncate text-muted-foreground">{replyTo.text}</p>
-                          </div>
+                          <QuotePreview quote={replyTo} prefix="Respondendo a " className="flex-1" />
                           <button
                             type="button"
                             className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -1971,6 +1978,7 @@ function Page() {
                           : "documento"}
                     </DialogTitle>
                   </DialogHeader>
+                  {replyTo && <QuotePreview quote={replyTo} prefix="Respondendo a " className="rounded-md border bg-accent px-3 py-2" />}
                   {pending?.kind === "image" && (
                     <img
                       src={pending.previewUrl}
@@ -2290,6 +2298,16 @@ function Page() {
   );
 }
 
+function quoteFrom(m: InboxMessage): Quote {
+  const media = mediaKind(m.message_type);
+  return {
+    type: m.message_type,
+    text: String(m.content ?? m.caption ?? (m.message_type === "document" ? m.file_name : null) ?? (media ? "" : `[${m.message_type}]`)),
+    imageUrl: m.message_type === "image" ? m.media_url : null,
+    mine: isOutbound(m.from_me),
+  };
+}
+
 function MessageBubble({
   m,
   isGroup = false,
@@ -2309,8 +2327,8 @@ function MessageBubble({
   highlight?: string;
   isGroup?: boolean;
   grouped?: boolean;
-  onReply?: (quoted: string) => void;
-  quote?: { text: string; mine: boolean } | null;
+  onReply?: () => void;
+  quote?: Quote | null;
   onForward?: (text: string) => void;
   onOpenImage?: () => void;
   selectable?: boolean;
@@ -2328,13 +2346,13 @@ function MessageBubble({
   const automated = mine && isAutomatedOrigin(m.origin);
   const quotable = (m.content ?? m.caption ?? "").toString();
   const edited = !!m.edited_at;
-  const canReply = !!onReply && !!quotable && !sending && !failed;
+  const canReply = !!onReply && (!!quotable || !!mediaKind(m.message_type)) && !sending && !failed;
   const canForward = !!onForward && (!!quotable || isForwardableMedia(m)) && !sending && !failed;
   const actionClass = "rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10";
   const actions = (canReply || canForward) && (
     <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
       {canReply && (
-        <button type="button" onClick={() => onReply(quotable)} className={actionClass} title="Responder" aria-label="Responder">
+        <button type="button" onClick={onReply} className={actionClass} title="Responder" aria-label="Responder">
           <Reply className="h-3.5 w-3.5" />
         </button>
       )}
@@ -2364,12 +2382,7 @@ function MessageBubble({
         }`}
       >
         {quote && (
-          <div className="mb-1 rounded bg-black/5 px-2 py-1 text-xs dark:bg-white/10">
-            <p className="flex items-center gap-1 font-medium text-primary">
-              <Reply className="h-3 w-3" aria-hidden /> {quote.mine ? "Você" : "Cliente"}
-            </p>
-            <p className="line-clamp-2 text-muted-foreground dark:text-white/70">{quote.text}</p>
-          </div>
+          <QuotePreview quote={quote} className="mb-1 rounded bg-black/5 px-2 py-1 dark:bg-white/10" />
         )}
         {originLabel && (
           <p className="mb-0.5 text-xs font-medium text-muted-foreground dark:text-white/70">{originLabel}</p>

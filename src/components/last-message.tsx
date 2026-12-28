@@ -10,6 +10,11 @@ const MEDIA = {
   "[location]": { icon: MapPin, label: "Localização" },
 };
 
+/** Ícone e nome do tipo de mídia; `undefined` para texto e tipos sem rótulo. */
+export function mediaKind(type: string | null | undefined) {
+  return MEDIA[`[${type}]` as keyof typeof MEDIA] as (typeof MEDIA)[keyof typeof MEDIA] | undefined;
+}
+
 /** Prévia da última mensagem na lista de conversas. */
 export function LastMessage({ text }: { text: string | null | undefined }) {
   const media = MEDIA[text as keyof typeof MEDIA];

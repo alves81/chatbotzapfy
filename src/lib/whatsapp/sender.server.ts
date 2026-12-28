@@ -17,14 +17,23 @@ export type InstanceSendRow = {
   evolution_apikey?: string | null;
 };
 
-/** Mensagem citada na resposta: id no WhatsApp, quem enviou e o texto (a Evolution pede o texto). */
-export type QuotedRef = { remoteId: string; fromMe: boolean; remoteJid?: string | null; text: string };
+/** Mensagem citada na resposta: id no WhatsApp, quem enviou e o conteúdo (a Evolution pede; ver `quotedContent`). */
+export type QuotedRef = { remoteId: string; fromMe: boolean; remoteJid?: string | null; message: Record<string, unknown> };
+
+const evolutionQuoted = (q?: QuotedRef) =>
+  q
+    ? {
+        key: { id: q.remoteId, fromMe: q.fromMe, ...(q.remoteJid ? { remoteJid: q.remoteJid } : {}) },
+        message: q.message,
+      }
+    : undefined;
+const metaContext = (q?: QuotedRef) => (q ? { context: { message_id: q.remoteId } } : {});
 
 export interface Sender {
   provider: Provider;
   sendText(to: string, text: string, quoted?: QuotedRef): Promise<SendResult>;
-  sendMedia(to: string, m: { mediatype: MediaKind; url: string; caption?: string; fileName?: string; mimeType?: string }): Promise<SendResult>;
-  sendAudio(to: string, url: string): Promise<SendResult>;
+  sendMedia(to: string, m: { mediatype: MediaKind; url: string; caption?: string; fileName?: string; mimeType?: string }, quoted?: QuotedRef): Promise<SendResult>;
+  sendAudio(to: string, url: string, quoted?: QuotedRef): Promise<SendResult>;
   sendTemplate(to: string, t: { name: string; language: string; components: Array<Record<string, unknown>> }): Promise<SendResult>;
   /** true/false se o provedor sabe dizer; null quando não verifica (Meta). */
   checkNumber(to: string): Promise<boolean | null>;
@@ -66,22 +75,8 @@ function evolutionSender(row: InstanceSendRow): Sender {
   };
   return {
     provider: "evolution",
-    sendText: (to, text, q) =>
-      run((ev, cfg) =>
-        ev.sendText(
-          cfg,
-          name,
-          to,
-          text,
-          q
-            ? {
-                key: { id: q.remoteId, fromMe: q.fromMe, ...(q.remoteJid ? { remoteJid: q.remoteJid } : {}) },
-                message: { conversation: q.text },
-              }
-            : undefined,
-        ),
-      ),
-    sendMedia: (to, m) =>
+    sendText: (to, text, q) => run((ev, cfg) => ev.sendText(cfg, name, to, text, evolutionQuoted(q))),
+    sendMedia: (to, m, q) =>
       run((ev, cfg) =>
         ev.sendMedia(cfg, name, {
           number: to,
@@ -90,9 +85,10 @@ function evolutionSender(row: InstanceSendRow): Sender {
           ...(m.caption ? { caption: m.caption } : {}),
           ...(m.fileName ? { fileName: m.fileName } : {}),
           ...(m.mimeType ? { mimetype: m.mimeType } : {}),
+          ...(q ? { quoted: evolutionQuoted(q) } : {}),
         }),
       ),
-    sendAudio: (to, url) => run((ev, cfg) => ev.sendWhatsAppAudio(cfg, name, to, url)),
+    sendAudio: (to, url, q) => run((ev, cfg) => ev.sendWhatsAppAudio(cfg, name, to, url, evolutionQuoted(q))),
     sendTemplate: async () => {
       throw new Error("Templates aprovados só existem em instâncias da API oficial da Meta.");
     },
@@ -127,10 +123,11 @@ function metaSender(row: InstanceSendRow): Sender {
   return {
     provider: "meta",
     sendText: (to, text, q) =>
-      run({ to, type: "text", text: { body: text, preview_url: true }, ...(q ? { context: { message_id: q.remoteId } } : {}) }),
-    sendMedia: (to, m) =>
+      run({ to, type: "text", text: { body: text, preview_url: true }, ...metaContext(q) }),
+    sendMedia: (to, m, q) =>
       run({
         to,
+        ...metaContext(q),
         type: m.mediatype,
         [m.mediatype]: {
           link: m.url,
@@ -138,7 +135,7 @@ function metaSender(row: InstanceSendRow): Sender {
           ...(m.mediatype === "document" ? { filename: m.fileName ?? "arquivo", ...(m.caption ? { caption: m.caption } : {}) } : {}),
         },
       }),
-    sendAudio: (to, url) => run({ to, type: "audio", audio: { link: url } }),
+    sendAudio: (to, url, q) => run({ to, type: "audio", audio: { link: url }, ...metaContext(q) }),
     sendTemplate: (to, t) =>
       run({ to, type: "template", template: { name: t.name, language: { code: t.language }, components: t.components } }),
     checkNumber: async () => null,

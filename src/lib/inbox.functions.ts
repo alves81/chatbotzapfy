@@ -9,6 +9,7 @@ import { withRetry } from "@/lib/retry";
 import { moveConversationMessages } from "@/lib/conversation-dedupe";
 import { saveSentMessage } from "../../supabase/functions/_shared/save-sent";
 import { isForwardableMedia, MEDIA_SIGNED_URL_TTL_SECONDS, planForward } from "@/lib/media";
+import { quotedContent } from "@/lib/whatsapp/quoted";
 import { canSendFreeform, WINDOW_CLOSED_MSG } from "@/lib/whatsapp/window";
 
 
@@ -182,28 +183,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
-    // Resposta citada: só cita se a mensagem é desta conversa e tem id no WhatsApp.
-    let quoted: import("@/lib/whatsapp/sender.server").QuotedRef | undefined;
-    let replyToId: string | null = null;
-    if (data.reply_to_message_id) {
-      const { data: q } = await context.supabase
-        .from("messages")
-        .select("id, remote_message_id, from_me, content, caption, message_type")
-        .eq("id", data.reply_to_message_id)
-        .eq("conversation_id", data.conversation_id)
-        .maybeSingle();
-      if (q) {
-        replyToId = q.id;
-        if (q.remote_message_id) {
-          quoted = {
-            remoteId: q.remote_message_id,
-            fromMe: !!q.from_me,
-            remoteJid: (conv as any).remote_jid ?? null,
-            text: String(q.content ?? q.caption ?? `[${q.message_type}]`).slice(0, 500),
-          };
-        }
-      }
-    }
+    const { quoted, replyToId } = await loadQuote(context.supabase, conv, data.reply_to_message_id);
     const { remoteId } = await sender.sendText(number, data.text, quoted);
 
     // Insert immediately so the UI shows it; webhook dedupes by remote_message_id.
@@ -293,6 +273,27 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
   return { conv, number, sender };
 }
 
+/** Resposta citada: só cita se a mensagem é desta conversa e tem id no WhatsApp. */
+async function loadQuote(supabase: any, conv: any, messageId: string | null | undefined) {
+  let quoted: import("@/lib/whatsapp/sender.server").QuotedRef | undefined;
+  if (!messageId) return { quoted, replyToId: null };
+  const { data: q } = await supabase
+    .from("messages")
+    .select("id, remote_message_id, from_me, content, caption, message_type, file_name, media_mime_type")
+    .eq("id", messageId)
+    .eq("conversation_id", conv.id)
+    .maybeSingle();
+  if (q?.remote_message_id) {
+    quoted = {
+      remoteId: q.remote_message_id,
+      fromMe: !!q.from_me,
+      remoteJid: conv.remote_jid ?? null,
+      message: quotedContent(q),
+    };
+  }
+  return { quoted, replyToId: (q?.id ?? null) as string | null };
+}
+
 async function signMediaUrl(storage_path: string, company_id: string) {
   if (!storage_path.startsWith(`${company_id}/`)) {
     throw new Error("Caminho de arquivo inválido");
@@ -315,10 +316,12 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
       caption?: string;
       file_name?: string;
       mime_type?: string;
+      reply_to_message_id?: string | null;
     }) =>
       z
         .object({
           conversation_id: z.string().uuid(),
+          reply_to_message_id: z.string().uuid().optional().nullable(),
           storage_path: z.string().min(1).max(1000),
           mediatype: z.enum(["image", "video", "document"]),
           caption: z.string().max(2000).optional(),
@@ -330,13 +333,18 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
     const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
-    const { remoteId } = await sender.sendMedia(number, {
-      mediatype: data.mediatype,
-      url: signedUrl,
-      caption: data.caption,
-      fileName: data.file_name,
-      mimeType: data.mime_type,
-    });
+    const { quoted, replyToId } = await loadQuote(context.supabase, conv, data.reply_to_message_id);
+    const { remoteId } = await sender.sendMedia(
+      number,
+      {
+        mediatype: data.mediatype,
+        url: signedUrl,
+        caption: data.caption,
+        fileName: data.file_name,
+        mimeType: data.mime_type,
+      },
+      quoted,
+    );
     await saveSentMessage(context.supabase, {
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
@@ -346,6 +354,7 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
       message_type: data.mediatype,
       content: null,
       caption: data.caption ?? null,
+      reply_to_message_id: replyToId,
       media_url: signedUrl,
       file_name: data.file_name ?? null,
       media_mime_type: data.mime_type ?? null,
@@ -363,10 +372,11 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
 
 export const sendInboxAudio = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { conversation_id: string; storage_path: string; mime_type?: string }) =>
+  .inputValidator((input: { conversation_id: string; storage_path: string; mime_type?: string; reply_to_message_id?: string | null }) =>
     z
       .object({
         conversation_id: z.string().uuid(),
+        reply_to_message_id: z.string().uuid().optional().nullable(),
         storage_path: z.string().min(1).max(1000),
         mime_type: z.string().max(200).optional(),
       })
@@ -375,8 +385,10 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { conv, number, sender } = await loadConvForSend(context.supabase, data.conversation_id);
     const signedUrl = await signMediaUrl(data.storage_path, (conv as any).company_id);
-    const { remoteId } = await sender.sendAudio(number, signedUrl);
+    const { quoted, replyToId } = await loadQuote(context.supabase, conv, data.reply_to_message_id);
+    const { remoteId } = await sender.sendAudio(number, signedUrl, quoted);
     const { id: messageId } = await saveSentMessage(context.supabase, {
+      reply_to_message_id: replyToId,
       company_id: (conv as any).company_id,
       conversation_id: data.conversation_id,
       from_me: true,
