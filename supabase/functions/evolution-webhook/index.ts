@@ -19,6 +19,7 @@ import {
 } from "../_shared/inbound.ts";
 import { getGlobalEvolution } from "../_shared/send.ts";
 import { downloadRef, extractMessage, quotedIdOf } from "../_shared/evolution-parse.ts";
+import { isOutdatedConnectionEvent } from "../_shared/connection-order.ts";
 import { authorCandidates, decryptEdit, type EncryptedEdit, encryptedEditOf } from "../_shared/edited-message.ts";
 
 function phoneFromJid(jid: string | undefined | null): string {
@@ -207,6 +208,22 @@ async function handleMessagesUpdate(instance: { id: string; company_id: string }
   }
 }
 
+/** Aviso de conexão reenviado com atraso não pode desfazer um mais novo que já foi aplicado. */
+async function isLateConnectionEvent(instance: { id: string }, dateTime: unknown): Promise<boolean> {
+  if (typeof dateTime !== "string" || !dateTime) return false;
+  const { data } = await supabase
+    .from("webhook_events")
+    .select("date_time:payload->>date_time")
+    .eq("instance_id", instance.id)
+    .in("event_type", ["CONNECTION_UPDATE", "QRCODE_UPDATED"])
+    .eq("success", true)
+    .gte("created_at", new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString())
+    .order("payload->>date_time", { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+  return isOutdatedConnectionEvent(dateTime, (data as any)?.date_time);
+}
+
 async function handleConnectionUpdate(instance: { id: string }, data: any) {
   const state = data?.state ?? data?.connection ?? data?.status;
   const patch: any = { status: mapConnState(state), last_activity: new Date().toISOString() };
@@ -275,10 +292,10 @@ Deno.serve(async (req) => {
         await handleMessagesUpdate(instance as any, data);
         break;
       case "CONNECTION_UPDATE":
-        await handleConnectionUpdate(instance, data);
+        if (!(await isLateConnectionEvent(instance, payload?.date_time))) await handleConnectionUpdate(instance, data);
         break;
       case "QRCODE_UPDATED":
-        await handleQrUpdate(instance);
+        if (!(await isLateConnectionEvent(instance, payload?.date_time))) await handleQrUpdate(instance);
         break;
       default:
         break;

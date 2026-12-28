@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConfirmAction } from "@/components/confirm-action";
 import { friendlyError } from "@/lib/friendly-error";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -269,6 +269,12 @@ function InstancesPage() {
   const openQr = useMutation({
     mutationFn: (inst: InstanceRow) => qrFn({ data: { id: inst.id } }),
     onSuccess: (res, inst) => {
+      if (res.status === "connected") {
+        void qc.invalidateQueries({ queryKey: ["instances"] });
+        setQrOpen(false);
+        toast.success(`"${inst.name}" já está conectada`, { description: "Para trocar de celular, desconecte antes." });
+        return;
+      }
       setQrInstance(inst);
       setQrImage(res.qrcode);
       setQrOpen(true);
@@ -276,6 +282,27 @@ function InstancesPage() {
     },
     onError: (e: Error) => toast.error(friendlyError(e, "Não foi possível concluir. Tente de novo.")),
   });
+
+  // Com a janela aberta, relê o código (ele vence em segundos) e fecha sozinha ao conectar.
+  const { data: qrLive } = useQuery({
+    queryKey: ["instance-qr", qrInstance?.id, qrOpen],
+    queryFn: () => qrFn({ data: { id: qrInstance!.id, renew: true } }),
+    enabled: qrOpen && !!qrInstance && !openQr.isPending,
+    refetchInterval: 4000,
+    gcTime: 0,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!qrOpen || !qrLive) return;
+    if (qrLive.status === "connected") {
+      setQrOpen(false);
+      toast.success(`"${qrInstance?.name ?? "Instância"}" conectada`);
+      void qc.invalidateQueries({ queryKey: ["instances"] });
+    } else if (qrLive.qrcode || qrLive.status === "disconnected") {
+      setQrImage(qrLive.qrcode);
+    }
+  }, [qrLive, qrOpen, qrInstance?.name, qc]);
+  const qrExpired = !qrImage && !openQr.isPending && qrLive?.status === "disconnected";
 
   const refresh = useMutation({
     mutationFn: (id: string) => refreshFn({ data: { id } }),
@@ -703,7 +730,7 @@ function InstancesPage() {
           <DialogHeader>
             <DialogTitle>Escaneie o QR Code</DialogTitle>
             <DialogDescription>
-              Abra WhatsApp → Aparelhos conectados → Conectar aparelho.
+              Abra WhatsApp → Aparelhos conectados → Conectar aparelho. O código se renova sozinho e a janela fecha ao conectar.
               {qrInstance && <span className="block mt-1 font-medium text-foreground">{qrInstance.name}</span>}
             </DialogDescription>
           </DialogHeader>
@@ -714,6 +741,10 @@ function InstancesPage() {
                 alt="QR Code"
                 className="h-64 w-64 rounded-lg border bg-white p-2"
               />
+            ) : qrExpired ? (
+              <div className="flex h-64 w-64 flex-col items-center justify-center gap-2 rounded-lg border bg-muted px-4 text-center text-sm text-muted-foreground">
+                O código venceu. Clique em Gerar novo código.
+              </div>
             ) : (
               <div className="flex h-64 w-64 flex-col items-center justify-center gap-2 rounded-lg border bg-muted text-center text-sm text-muted-foreground">
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -728,9 +759,9 @@ function InstancesPage() {
               disabled={openQr.isPending}
             >
               <RefreshCw className={`mr-2 h-4 w-4 ${openQr.isPending ? "animate-spin" : ""}`} />
-              Atualizar
+              Gerar novo código
             </Button>
-            <Button onClick={() => setQrOpen(false)}>Concluir</Button>
+            <Button onClick={() => setQrOpen(false)}>Fechar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

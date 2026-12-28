@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { readInstanceQr } from "@/lib/instance-qr";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -217,25 +218,31 @@ export const configureWebhook = createServerFn({ method: "POST" })
 
 export const getInstanceQR = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
+  .inputValidator((input: { id: string; renew?: boolean }) => ({
+    id: z.string().uuid().parse(input.id),
+    renew: z.boolean().optional().parse(input.renew) ?? false,
+  }))
   .handler(async ({ data, context }) => {
     const inst = await loadInstance(context.supabase, data.id);
     assertEvolution(inst);
     const { evolution, getEvolutionConfig, mapState } = await import("@/lib/evolution.server");
     const cfg = await getEvolutionConfig();
 
-    const [conn, state] = await Promise.all([
-      evolution.connect(cfg, inst.instance_name).catch(() => ({ base64: undefined as string | undefined })),
-      evolution.connectionState(cfg, inst.instance_name).catch(() => ({ instance: { state: "close" } })),
-    ]);
+    const { qrcode, state } = await readInstanceQr({
+      getState: async () => (await evolution.connectionState(cfg, inst.instance_name)).instance?.state,
+      connect: async () => (await evolution.connect(cfg, inst.instance_name)).base64,
+      renew: data.renew,
+    });
 
-    const newStatus = mapState(state.instance?.state);
-    await context.supabase
-      .from("instances")
-      .update({ status: newStatus, last_activity: new Date().toISOString() })
-      .eq("id", inst.id);
+    const newStatus = mapState(state);
+    if (!data.renew || newStatus === "connected") {
+      await context.supabase
+        .from("instances")
+        .update({ status: newStatus, last_activity: new Date().toISOString() })
+        .eq("id", inst.id);
+    }
 
-    return { qrcode: conn.base64 ?? null, status: newStatus };
+    return { qrcode, status: newStatus };
   });
 
 export const refreshInstanceStatus = createServerFn({ method: "POST" })
