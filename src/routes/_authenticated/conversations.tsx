@@ -597,6 +597,12 @@ function Page() {
     if (el.scrollTop < 300) void loadOlder();
   };
 
+  // Fotos e vídeos crescem depois de carregar: quem está no fim continua vendo a última mensagem.
+  const stickToBottom = () => {
+    const el = scrollRef.current;
+    if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
+  };
+
   const searchHistoryFn = useServerFn(searchMessageHistory);
   const searching = convSearchOpen && !!selectedId && convSearchTerm.length >= 2;
   const { data: hits = [], isFetching: hitsLoading } = useQuery({
@@ -705,6 +711,17 @@ function Page() {
     requestAnimationFrame(() => composerRef.current?.focus());
   };
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  // Ao abrir a conversa, o cursor já vai para o campo. No toque não, para o teclado não subir sozinho.
+  const focusComposer = () => {
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) composerRef.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => { if (selectedId) focusComposer(); }, [selectedId]);
+  const openConversation = (id: string) => {
+    if (id !== selectedId) return setSelectedId(id);
+    atBottomRef.current = true;
+    stickToBottom();
+    focusComposer();
+  };
 
   const submitDraft = () => {
     const text = draft.trim();
@@ -1402,13 +1419,13 @@ function Page() {
                   aria-label={
                     convSelectMode ? `Selecionar conversa com ${name}` : `Abrir conversa com ${name}`
                   }
-                  onClick={() => (convSelectMode ? toggleConv() : setSelectedId(c.id))}
+                  onClick={() => (convSelectMode ? toggleConv() : openConversation(c.id))}
                   onMouseEnter={() => prefetchConv(c.id)}
                   onMouseLeave={() => clearTimeout(prefetchTimerRef.current)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
                       e.preventDefault();
-                      convSelectMode ? toggleConv() : setSelectedId(c.id);
+                      convSelectMode ? toggleConv() : openConversation(c.id);
                     }
                   }}
                   aria-current={active || undefined}
@@ -1693,7 +1710,7 @@ function Page() {
                   </Button>
                 </div>
               )}
-              <div ref={scrollRef} onScroll={onMessagesScroll} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
+              <div ref={scrollRef} onScroll={onMessagesScroll} onLoadCapture={stickToBottom} onLoadedMetadataCapture={stickToBottom} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
                 {shownMessages.length > 0 && (selectedOlder === "more" || selectedOlder === "loading") && (
                   <div className="flex justify-center pb-2">
                     {selectedOlder === "loading" ? (
