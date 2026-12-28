@@ -37,6 +37,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 28/12/2026 — Claude (PESSOAL conectada; status errado na tela)
+- Conferido às 23:21 UTC: BORA e PESSOAL estão `open` na Evolution, sem "replaced" em 24 h, recebendo; envios da PESSOAL entregues e lidos.
+- **Defeito encontrado, não corrigido:** `instances.status` está `connecting` nas duas. Às 13:05–13:08 UTC a rede/DNS oscilou (EAI_AGAIN); a Evolution reenviou avisos `CONNECTION_UPDATE` antigos ("connecting") depois do "open", e `handleConnectionUpdate` (evolution-webhook) grava o último que chega, sem olhar `date_time`. Efeito: "(offline)" no Atendimento, contagem do Dashboard errada e botão "QR Code" no lugar de "Reconectar" (clicar chama `connect` numa instância aberta: risco de "conflict replaced").
+- Contorno sem deploy: botão de atualizar status em Instâncias (`refreshInstanceStatus`).
+- A corrigir em `fix/reconexao-instancia`, aguardando OK: ignorar aviso de conexão mais antigo que o último aplicado; `getInstanceQR` não chamar `connect` se já estiver `open`; QR que se renova e fecha ao conectar.
 ### 21/12/2026 — Claude (instâncias sem conectar: DNS)
 - A partir de 21/12 por volta das 14:00 (Brasília), BORA e PESSOAL não conectam. Causa: o DNS do servidor (189.91.128.7, via systemd-resolved; a Evolution usa o mesmo pelo DNS do Docker) responde SERVFAIL para toda a zona whatsapp.net; 8.8.8.8 e 1.1.1.1 resolvem normal. A Evolution fica tentando a cada 5 s e cai para uma versão antiga do WhatsApp Web.
 - A PESSOAL teve "conflict replaced" entre 13:59 e 14:12 e depois "device_removed" (401): vai precisar de QR novo. Provável origem: o botão "Reconectar" chama `/instance/connect` mesmo com a instância conectada, abrindo uma segunda conexão.
