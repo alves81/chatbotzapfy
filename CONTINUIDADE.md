@@ -30,7 +30,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 ## Pendências
 0. **Velocidade do Atendimento** (`docs/DESEMPENHO_ATENDIMENTO.md`): etapas 1 e 2 publicadas em 20/12/2026; etapa 3 (abrir conversa rápido) publicada em 20/12/2026 às 15:42 UTC. Falta a 4 (rádio). A etapa 4 (rádio) envolve outro projeto.
 1. **Próximo passo:** o usuário ativa as duas etapas na conta dele (nome, embaixo no menu lateral) e testa entrar com um aplicativo autenticador de verdade. Conferir então mensagem ao vivo e abertura de arquivos com a proteção ligada. O usuário disse em 15/12/2026 que já testou edição e encaminhamento com o WhatsApp real.
-   - **Disco em 28/12/2026: 88% usado, 6,8 GB livres de 58 GB.** `/srv/radio` ocupa 19 GB (radio70 9,0; anos80 4,9; modao 4,4). A estimativa a seguir não vale mais. Decidir com o usuário; não apagar nada da rádio.
+   - **Disco em 28/12/2026: 88% usado, 6,8 GB livres de 58 GB.** `/srv/radio` ocupa 19 GB (radio70 9,0; anos80 4,9; modao 4,4). A estimativa a seguir não vale mais. Decisão do usuário em 28/12/2026: não mexer por enquanto; em 29/12 ele vai tentar arrumar outro servidor para a rádio. Não apagar nada dela.
    - Atenção ao disco: os arquivos crescem de 50 a 100 MB por dia, e o servidor guarda o original mais 2 cópias locais. Com 33 GB livres, estimativa de 4 a 5 meses. Depois, será preciso mais disco ou uma regra para apagar mídia antiga (regra de negócio: decisão do usuário).
 2. Menu real do chatbot da MarAzul Telecom: o usuário precisa informar opções e filas. **Pediu para ser lembrado.**
 3. Teste da API oficial da Meta, quando houver conta (`docs/META_CLOUD_API.md`).
