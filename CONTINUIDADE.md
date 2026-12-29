@@ -15,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main` (`66a397d`).
 - Branch local `feat/atendimento-ergonomia`: os commits depois de `66a397d` só mudam este arquivo e ainda não foram enviados ao GitHub.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- Tarefa nova: criar uma branch a partir da `main`.
+- Tarefa nova: criar a branch a partir de `feat/atendimento-ergonomia`, que é a `main` mais estes registros (saindo da `main`, este arquivo volta a uma versão antiga).
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
