@@ -5,17 +5,16 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Leia primeiro
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
-## Estado atual (28/12/2026)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `4b8f305` (conexão das instâncias, cursor no campo, menu reduzido e responder mídia, publicado em 28/12/2026 às 23:43 UTC), já na `main`.
+## Estado atual (29/12/2026)
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `58a71cb` (conversa abre na última mensagem, publicado em 29/12/2026 às 12:04 UTC), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 29/12/2026)
-- **Pronto e não publicado:** `fix/abrir-na-ultima-mensagem` (local, sem push), testado, aguardando OK do usuário para publicar e juntar. Só tela; servidor e banco não mudam.
-- Produção e `main`: `66a397d` em diante só este arquivo mudou antes dessa correção.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- Tarefa nova: criar a branch a partir de `fix/abrir-na-ultima-mensagem`, que é a `main` mais a correção e estes registros (saindo da `main`, este arquivo volta a uma versão antiga).
+- Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
@@ -44,11 +43,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 29/12/2026 — Claude (conversa abrir na última mensagem) — NÃO PUBLICADO
+### 29/12/2026 — Claude (conversa abrir na última mensagem) — PUBLICADO 12:04 UTC
+- `fix/abrir-na-ultima-mensagem`, publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, serviço sem reinícios nem erros, código novo no ar. Disco do servidor em 89% (6,6 GB livres).
 - Relato do usuário, com imagem: ao clicar num contato, a conversa parava um pouco antes da última mensagem.
 - **Causa:** `onMessagesScroll` media só a distância até o fim. Se uma foto crescia junto com um evento de rolagem, a tela entendia que o atendente tinha subido e deixava de acompanhar o fim.
 - **Correção** (`conversations.tsx`): só rolar para cima tira a tela do fim; um `ResizeObserver` acompanha qualquer mudança de altura (foto, reação, campo de digitar), no lugar dos avisos de carga de mídia.
-- **Testado com servidor falso:** antes, 1 de 14 aberturas com 8 fotos lentas parou 896 px acima, e o caso forçado parou 338 px acima; depois, 0 nas 14 e no forçado. Sem regressão: histórico de 130 mensagens sem pular, quem lê antigas não é puxado, subir com a roda durante a carga, enviar, link para mensagem antiga, cursor e respostas a mídia. 141 testes, tipos e build OK. **Falta** ver em produção.
+- **Testado com servidor falso:** antes, 1 de 14 aberturas com 8 fotos lentas parou 896 px acima, e o caso forçado parou 338 px acima; depois, 0 nas 14 e no forçado. Sem regressão: histórico de 130 mensagens sem pular, quem lê antigas não é puxado, subir com a roda durante a carga, enviar, link para mensagem antiga, cursor e respostas a mídia. 141 testes, tipos e build OK. **Falta** o usuário conferir com conversas reais.
 ### 28/12/2026 — Claude (conexão, cursor, menu reduzido e responder mídia) — PUBLICADO 23:43 UTC
 - Branch `feat/atendimento-ergonomia` (inclui os commits de `fix/reconexao-instancia`), publicada e juntada na `main` com OK do usuário. Backup antes da troca com sucesso; site 200, serviço sem reinícios nem erros, webhook novo no ar.
 - **Conexão:** avisos `CONNECTION_UPDATE`/`QRCODE_UPDATED` atrasados são ignorados; QR Code/Reconectar não conectam se já estiver `open` e esperam até 6 s a volta automática; janela do QR renova o código e fecha ao conectar. Correção de um registro anterior: a Evolution não abre segunda conexão se estiver `open` ou `connecting`; o risco é só em `close`, enquanto ela mesma tenta voltar.
