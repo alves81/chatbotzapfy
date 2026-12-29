@@ -12,10 +12,10 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 29/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main` (`66a397d`).
-- Branch local `feat/atendimento-ergonomia`: os commits depois de `66a397d` só mudam este arquivo e ainda não foram enviados ao GitHub.
+- **Pronto e não publicado:** `fix/abrir-na-ultima-mensagem` (local, sem push), testado, aguardando OK do usuário para publicar e juntar. Só tela; servidor e banco não mudam.
+- Produção e `main`: `66a397d` em diante só este arquivo mudou antes dessa correção.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- Tarefa nova: criar a branch a partir de `feat/atendimento-ergonomia`, que é a `main` mais estes registros (saindo da `main`, este arquivo volta a uma versão antiga).
+- Tarefa nova: criar a branch a partir de `fix/abrir-na-ultima-mensagem`, que é a `main` mais a correção e estes registros (saindo da `main`, este arquivo volta a uma versão antiga).
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
@@ -44,6 +44,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 29/12/2026 — Claude (conversa abrir na última mensagem) — NÃO PUBLICADO
+- Relato do usuário, com imagem: ao clicar num contato, a conversa parava um pouco antes da última mensagem.
+- **Causa:** `onMessagesScroll` media só a distância até o fim. Se uma foto crescia junto com um evento de rolagem, a tela entendia que o atendente tinha subido e deixava de acompanhar o fim.
+- **Correção** (`conversations.tsx`): só rolar para cima tira a tela do fim; um `ResizeObserver` acompanha qualquer mudança de altura (foto, reação, campo de digitar), no lugar dos avisos de carga de mídia.
+- **Testado com servidor falso:** antes, 1 de 14 aberturas com 8 fotos lentas parou 896 px acima, e o caso forçado parou 338 px acima; depois, 0 nas 14 e no forçado. Sem regressão: histórico de 130 mensagens sem pular, quem lê antigas não é puxado, subir com a roda durante a carga, enviar, link para mensagem antiga, cursor e respostas a mídia. 141 testes, tipos e build OK. **Falta** ver em produção.
 ### 28/12/2026 — Claude (conexão, cursor, menu reduzido e responder mídia) — PUBLICADO 23:43 UTC
 - Branch `feat/atendimento-ergonomia` (inclui os commits de `fix/reconexao-instancia`), publicada e juntada na `main` com OK do usuário. Backup antes da troca com sucesso; site 200, serviço sem reinícios nem erros, webhook novo no ar.
 - **Conexão:** avisos `CONNECTION_UPDATE`/`QRCODE_UPDATED` atrasados são ignorados; QR Code/Reconectar não conectam se já estiver `open` e esperam até 6 s a volta automática; janela do QR renova o código e fecha ao conectar. Correção de um registro anterior: a Evolution não abre segunda conexão se estiver `open` ou `connecting`; o risco é só em `close`, enquanto ela mesma tenta voltar.

@@ -563,6 +563,7 @@ function Page() {
 
   const prependAnchorRef = useRef<number | null>(null);
   const atBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
   const scrolledConvRef = useRef<string | null>(null);
   const loadingOlderRef = useRef(false);
 
@@ -593,15 +594,28 @@ function Page() {
   const onMessagesScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    // Só sai do fim quem rolou para cima: foto que cresce também dispara este evento.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) atBottomRef.current = true;
+    else if (el.scrollTop < lastScrollTopRef.current) atBottomRef.current = false;
+    lastScrollTopRef.current = el.scrollTop;
     if (el.scrollTop < 300) void loadOlder();
   };
 
   // Fotos e vídeos crescem depois de carregar: quem está no fim continua vendo a última mensagem.
-  const stickToBottom = () => {
+  const stickToBottom = useCallback(() => {
     const el = scrollRef.current;
-    if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
-  };
+    if (!el || !atBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+    lastScrollTopRef.current = el.scrollTop;
+  }, []);
+  // Acompanha qualquer mudança de altura: mídia, reação, transcrição, campo de digitar.
+  const messagesRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const observer = new ResizeObserver(stickToBottom);
+    observer.observe(node);
+    if (node.parentElement) observer.observe(node.parentElement);
+    return () => observer.disconnect();
+  }, [stickToBottom]);
 
   const searchHistoryFn = useServerFn(searchMessageHistory);
   const searching = convSearchOpen && !!selectedId && convSearchTerm.length >= 2;
@@ -670,9 +684,9 @@ function Page() {
     const last = shownMessages[shownMessages.length - 1];
     const opened = scrolledConvRef.current !== selectedId;
     if (el && (opened || atBottomRef.current || last?.pending)) {
-      el.scrollTop = el.scrollHeight;
       scrolledConvRef.current = selectedId;
       atBottomRef.current = true;
+      stickToBottom();
     }
   }, [shownMessages.length, failedCount, selectedId, deepTarget, msgsPending, selectedOlder, jumpNonce]);
 
@@ -1718,7 +1732,8 @@ function Page() {
                   </Button>
                 </div>
               )}
-              <div ref={scrollRef} onScroll={onMessagesScroll} onLoadCapture={stickToBottom} onLoadedMetadataCapture={stickToBottom} className="flex-1 space-y-0.5 overflow-y-auto bg-background p-4">
+              <div ref={scrollRef} onScroll={onMessagesScroll} className="flex-1 overflow-y-auto bg-background p-4">
+              <div ref={messagesRef} className="space-y-0.5">
                 {shownMessages.length > 0 && (selectedOlder === "more" || selectedOlder === "loading") && (
                   <div className="flex justify-center pb-2">
                     {selectedOlder === "loading" ? (
@@ -1775,6 +1790,7 @@ function Page() {
                   ) : (
                     <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
                   ))}
+              </div>
               </div>
               <div className="border-t p-3">
                 {(conv as any)?.instances?.provider === "meta" &&
