@@ -17,10 +17,10 @@ export function translateEvolutionError(raw: unknown): string {
     lower.includes("close") && lower.includes("connection") ||
     lower.includes("desconect")
   ) {
-    return "O WhatsApp desta instância está desconectado. Reconecte em Instâncias antes de enviar.";
+    return "O número de WhatsApp da empresa está desconectado. Reconecte em Instâncias antes de enviar.";
   }
   if (/\b401\b/.test(msg) || /\b403\b/.test(msg) || lower.includes("unauthorized") || lower.includes("forbidden")) {
-    return "Falha na autenticação com o servidor de WhatsApp. Verifique as credenciais da instância.";
+    return "Falha na autenticação com o servidor de WhatsApp. Avise o administrador.";
   }
   if (/\b429\b/.test(msg) || lower.includes("rate limit") || lower.includes("too many requests")) {
     return "Muitas mensagens enviadas em pouco tempo. Aguarde alguns minutos.";
@@ -44,7 +44,7 @@ export function translateEvolutionError(raw: unknown): string {
     return "O arquivo é muito grande para o WhatsApp. Tente um arquivo menor.";
   }
   if (lower.includes("instance") && (lower.includes("not found") || lower.includes("does not exist"))) {
-    return "Instância do WhatsApp não encontrada. Verifique a configuração em Instâncias.";
+    return "Número de WhatsApp da empresa não encontrado. Verifique em Instâncias.";
   }
   if (lower.includes("evolution api não configurada")) {
     return "O servidor de WhatsApp ainda não foi configurado. Contate o administrador.";

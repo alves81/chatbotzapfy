@@ -324,7 +324,7 @@ export function ForwardMessagesModal({
         <div className="grid gap-3">
           {(instances as any[]).length > 1 && (
             <div className="grid gap-1.5">
-              <Label className="text-xs">Instância de envio</Label>
+              <Label className="text-xs">Número de WhatsApp para o envio</Label>
               <select
                 className="h-9 rounded-md border bg-background px-2 text-sm"
                 value={instanceId}

@@ -27,6 +27,7 @@ import { listTags } from "@/lib/tags.functions";
 import { listCustomFields } from "@/lib/custom-fields.functions";
 import {
   transferConversation,
+  undoTransfer,
   startNewConversation,
   searchContactsInbox,
   listInstancesForInbox,
@@ -262,6 +263,9 @@ export function SaveContactModal({
   );
 }
 
+/** Tempo para clicar em "Desfazer" nos avisos do atendimento. */
+export const UNDO_MS = 10_000;
+
 /* -------------------- Transfer Modal -------------------- */
 
 export function TransferModal({
@@ -280,6 +284,7 @@ export function TransferModal({
   onDone: () => void;
 }) {
   const transferFn = useServerFn(transferConversation);
+  const undoFn = useServerFn(undoTransfer);
   const [mode, setMode] = useState<"user" | "queue">("user");
   const [target, setTarget] = useState<string>("");
   const [comment, setComment] = useState("");
@@ -303,8 +308,26 @@ export function TransferModal({
           comment: comment.trim() || undefined,
         },
       }),
-    onSuccess: () => {
-      toast.success("Conversa transferida");
+    onSuccess: ({ previous }) => {
+      const name = (mode === "user" ? users : queues).find((t) => t.id === target)?.name;
+      toast.success(mode === "user" ? `Conversa transferida para ${name}` : `Conversa transferida para a fila ${name}`, {
+        duration: UNDO_MS,
+        action: {
+          label: "Desfazer",
+          onClick: () =>
+            undoFn({
+              data: {
+                id: conversationId,
+                kind: mode,
+                from: mode === "user" ? previous.user_id : previous.queue_id,
+                to: target,
+              },
+            })
+              .then(() => toast.success("Transferência desfeita"))
+              .catch((e: unknown) => toast.error(friendlyError(e, "Não foi possível desfazer")))
+              .finally(onDone),
+        },
+      });
       onDone();
       onOpenChange(false);
     },
@@ -502,15 +525,15 @@ export function NewConversationModal({
         </DialogHeader>
         <div className="grid gap-3">
           <div>
-            <Label className="text-xs">Instância (WhatsApp)</Label>
+            <Label className="text-xs">Número de WhatsApp</Label>
             <Select value={instanceId} onValueChange={setInstanceId}>
               <SelectTrigger>
-                <SelectValue placeholder="Selecione a instância conectada" />
+                <SelectValue placeholder="Selecione o número" />
               </SelectTrigger>
               <SelectContent>
                 {connected.length === 0 && (
                   <div className="px-2 py-1.5 text-xs text-muted-foreground">
-                    Nenhuma instância conectada
+                    Nenhum número conectado
                   </div>
                 )}
                 {connected.map((i: any) => (

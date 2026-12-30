@@ -112,6 +112,11 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Desfazer a transferência e Esc na resposta
+- **Desfazer:** `undoTransfer` (`src/lib/inbox.functions.ts`) devolve a conversa só se ela ainda estiver com quem recebeu; senão, avisa e não mexe. A nota da transferência fica, e entra outra: "Transferência desfeita.". O evento `conversation_transferred` também fica, então a métrica "Transferidas" conta a que foi desfeita.
+- **Esc:** cancela a resposta citada, mantendo o texto. Respostas rápidas, busca, menus e janelas abertas fecham primeiro.
+- **Textos:** no Atendimento e nos erros de envio, "número de WhatsApp" no lugar de "instância". A tela "Instâncias" e as telas de administração mantêm o nome.
+
 ### Próxima conversa, textos do balão e gaveta do contato
 - **Próxima ao fechar:** o aviso "Conversa fechada" oferece quem espera resposta há mais tempo na aba e fila abertas ou, sem ninguém esperando, a de baixo na lista. Nunca a de outro atendente (`src/lib/next-conversation.ts`).
 - **Textos do balão:** `friendlyText` (`src/lib/message-text.ts`) troca, só na tela, "[mensagem não suportada: x]" e o JSON cru gravado até 12/12/2026. Localização vira link do Google Maps. O banco não muda.

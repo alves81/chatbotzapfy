@@ -126,7 +126,7 @@ export function MergeDuplicatesButton({
           <DialogHeader>
             <DialogTitle>Reprocessar e mesclar duplicatas</DialogTitle>
             <DialogDescription>
-              Procura conversas repetidas do mesmo contato na mesma instância e mescla tudo na
+              Procura conversas repetidas do mesmo contato no mesmo número de WhatsApp e mescla tudo na
               conversa mais antiga (mensagens, notas e negócios são preservados).
             </DialogDescription>
           </DialogHeader>
@@ -145,7 +145,7 @@ export function MergeDuplicatesButton({
                   <p className="font-medium">
                     {g.name ?? "Sem nome"}{" "}
                     <span className="text-xs font-normal text-muted-foreground">
-                      {g.phone ?? ""} · {g.instance_name ?? "sem instância"}
+                      {g.phone ?? ""} · {g.instance_name ?? "sem número"}
                     </span>
                   </p>
                   <ul className="mt-1 space-y-0.5 text-xs">

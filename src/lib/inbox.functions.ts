@@ -271,7 +271,7 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
   if (error || !conv) throw new Error("Conversa não encontrada");
   const phone = (conv as any).contacts?.phone;
   if (!phone) throw new Error("Contato sem telefone");
-  if (!(conv as any).instances?.id) throw new Error("Instância indisponível");
+  if (!(conv as any).instances?.id) throw new Error("O número de WhatsApp desta conversa não está mais disponível.");
   if (!opts.template && !canSendFreeform((conv as any).instances?.provider, (conv as any).last_inbound_at)) {
     throw new Error(WINDOW_CLOSED_MSG);
   }
@@ -642,6 +642,38 @@ await logConvEvent(context.supabase, profile.company_id, String(context.userId),
       content: noteText,
     });
 
+    return { ok: true, previous: { user_id: conv.assigned_user_id, queue_id: conv.queue_id } };
+  });
+
+/** Devolve a conversa a quem estava, só se ninguém mexeu nela depois da transferência. */
+export const undoTransfer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; kind: "user" | "queue"; from: string | null; to: string }) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        kind: z.enum(["user", "queue"]),
+        from: z.string().uuid().nullable(),
+        to: z.string().uuid(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const base = context.supabase.from("conversations");
+    const { data: rows, error } = await (data.kind === "user"
+      ? base.update({ assigned_user_id: data.from }).eq("id", data.id).eq("assigned_user_id", data.to)
+      : base.update({ queue_id: data.from }).eq("id", data.id).eq("queue_id", data.to)
+    ).select("id");
+    if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("A conversa já mudou depois da transferência. Confira o responsável e a fila.");
+    // A nota da transferência continua no histórico; esta explica que ela não valeu.
+    await context.supabase.from("internal_notes").insert({
+      company_id: profile.company_id,
+      conversation_id: data.id,
+      user_id: context.userId,
+      content: "Transferência desfeita.",
+    });
     return { ok: true };
   });
 
@@ -680,7 +712,7 @@ export const startNewConversation = createServerFn({ method: "POST" })
       .select("id, provider, status")
       .eq("id", data.instance_id)
       .maybeSingle();
-    if (iErr || !instance) throw new Error("Instância não encontrada");
+    if (iErr || !instance) throw new Error("Número de WhatsApp não encontrado");
     const provider = (instance as any).provider as string;
     const { getSender } = await import("@/lib/whatsapp/sender.server");
     const sender = await getSender(data.instance_id);
@@ -893,7 +925,7 @@ export const forwardMessages = createServerFn({ method: "POST" })
       .select("id, provider")
       .eq("id", data.instance_id)
       .maybeSingle();
-    if (!instance) throw new Error("Instância indisponível");
+    if (!instance) throw new Error("O número de WhatsApp desta conversa não está mais disponível.");
     const provider = (instance as any).provider as string;
 
     const { data: msgRows, error: mErr } = await context.supabase

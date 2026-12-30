@@ -116,6 +116,7 @@ import { isForwardableMedia } from "@/lib/media";
 import {
   SaveContactModal,
   TransferModal,
+  UNDO_MS,
   NewConversationModal,
 } from "@/components/conversation-modals";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -225,7 +226,6 @@ async function fetchAlertConv(id: string): Promise<AlertConv | null> {
 }
 
 // Tempo para dar conta de ler e clicar em "Desfazer".
-const UNDO_MS = 10_000;
 
 type InboxFilter = "open" | "pending" | "closed" | "all";
 type ReplyTarget = Quote & { id: string };
@@ -887,7 +887,8 @@ function Page() {
           const row = payload?.new;
           if (row && row.success === false) {
             toast.error("Falha ao processar mensagem recebida", {
-              description: `${row.instance_name ?? "Instância"}: ${row.error_message ?? "erro desconhecido"}`,
+              // O nome técnico começa com um código da empresa ("1a2b3c4d-suporte").
+              description: `${(row.instance_name ?? "WhatsApp").replace(/^[0-9a-f]{8}-/, "").toUpperCase()}: confira no celular. O erro está na Auditoria.`,
             });
           }
         },
@@ -1143,6 +1144,12 @@ function Page() {
       if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
       const el = e.target as HTMLElement | null;
       const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      // Busca, menus e respostas rápidas tratam o próprio Esc antes de chegar aqui.
+      if (e.key === "Escape" && !e.defaultPrevented && replyTo && !recordingHere && !convSelectMode && (!typing || el === composerRef.current)) {
+        e.preventDefault();
+        setReplyTo(null);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "f" && selectedIdRef.current) {
         e.preventDefault();
         openConvSearch();
@@ -2055,11 +2062,11 @@ function Page() {
                     <Badge
                       variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
                       className="h-4 shrink-0 gap-1 text-xs"
-                      title={(conv as any)?.instances?.status === "connected" ? "Instância conectada" : "Instância desconectada — novas mensagens podem não chegar aqui"}
+                      title={(conv as any)?.instances?.status === "connected" ? "Número de WhatsApp conectado" : "Número de WhatsApp desconectado: novas mensagens podem não chegar aqui"}
                     >
                       <Smartphone className="h-3 w-3" />
                       <span className="truncate">{(conv as any)?.instances?.name}</span>
-                      {(conv as any)?.instances?.status !== "connected" && " (offline)"}
+                      {(conv as any)?.instances?.status !== "connected" && " (desconectado)"}
                     </Badge>
                   </p>
                 </div>
@@ -2377,11 +2384,12 @@ function Page() {
                           <QuotePreview quote={replyTo} prefix="Respondendo a " className="flex-1" />
                           <button
                             type="button"
-                            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="-my-0.5 -mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-label="Cancelar resposta"
+                            title="Cancelar resposta (Esc)"
                             onClick={() => setReplyTo(null)}
                           >
-                            <X className="h-3.5 w-3.5" />
+                            <X className="h-4 w-4" />
                           </button>
                         </div>
                       )}
@@ -2756,6 +2764,7 @@ function Page() {
               ["Alt + C", "Fechar conversa"],
               ["Alt + T", "Transferir"],
               ["/", "Respostas rápidas (no campo de mensagem)"],
+              ["Esc", "Cancelar a resposta a uma mensagem"],
               ["?", "Mostrar estes atalhos"],
             ].map(([k, d]) => (
               <div key={k} className="contents">
