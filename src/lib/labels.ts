@@ -77,3 +77,6 @@ export function messageOriginLabel(origin: string | null | undefined, senderName
 export function isAutomatedOrigin(origin: string | null | undefined): boolean {
   return origin === "bot" || origin === "automation" || origin === "ai" || origin === "campaign";
 }
+
+/** Conversa esperando atendimento, em qualquer tela. Fixo nos dois temas: o `warning` do tema claro não dá contraste com texto dentro. */
+export const PENDING_COLOR = "bg-[#f59e0b] text-[#111827]";

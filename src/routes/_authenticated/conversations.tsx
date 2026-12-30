@@ -1,7 +1,7 @@
 import { plural } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
-import { conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
+import { PENDING_COLOR, conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { historyAfter, isMessageTimestamp, prependOlder, REFRESH_CAP, type HistoryState } from "@/lib/message-history";
 import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
@@ -226,11 +226,9 @@ const WAIT_COLOR = {
   warn: "text-[#b45309] dark:text-warning",
   ok: "text-muted-foreground",
 };
-// Âmbar fixo nos dois temas: o `warning` do tema claro não dá contraste com texto dentro.
 const LIVE_POLL_MS = 30_000;
 /** Conversas visitadas ficam guardadas por 30 min e reabrem na hora. */
 const MSG_CACHE_MS = 30 * 60_000;
-const NEW_CONTACT_COLOR = "bg-[#f59e0b] text-[#111827]";
 const TAB_COUNT = "ml-0.5 tabular-nums xl:ml-1";
 
 function isOutbound(value: unknown) {
@@ -1800,7 +1798,7 @@ function Page() {
                   {counts?.pending ? (
                     <>
                       <span className="font-semibold text-foreground">Pendentes</span>
-                      <span className={`ml-1 min-w-5 rounded-full px-1 text-center font-semibold leading-5 tabular-nums ${NEW_CONTACT_COLOR}`}>{counts.pending}</span>
+                      <span className={`ml-1 min-w-5 rounded-full px-1 text-center font-semibold leading-5 tabular-nums ${PENDING_COLOR}`}>{counts.pending}</span>
                     </>
                   ) : (
                     <>Pendentes {counts ? <span className={TAB_COUNT}>0</span> : null}</>
@@ -2042,7 +2040,7 @@ function Page() {
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className={`truncate text-[15px] leading-5 ${unread ? "font-semibold" : "font-normal"}`}>{name}</span>
                         {isNew && (
-                          <span className={`shrink-0 rounded px-1.5 text-xs font-semibold leading-4 ${NEW_CONTACT_COLOR}`}>Novo</span>
+                          <span className={`shrink-0 rounded px-1.5 text-xs font-semibold leading-4 ${PENDING_COLOR}`}>Novo</span>
                         )}
                         {showStatus && (
                           <span className="shrink-0 rounded bg-secondary px-1.5 text-xs font-medium leading-4 text-secondary-foreground">{conversationStatusLabel(c.status)}</span>
@@ -2995,6 +2993,28 @@ function MessageBubble({
       )}
     </div>
   );
+  const body = m.message_type !== "location" && m.message_type !== "unknown" && (m.content || m.caption) ? (
+    <p className="mr-auto min-w-0 whitespace-pre-wrap">
+      {m.message_type === "reaction"
+        ? `Reagiu com ${m.content}`
+        : <Highlighted text={String(m.content ?? m.caption ?? "")} term={highlight ?? ""} />}
+    </p>
+  ) : null;
+  // A hora fica ao lado do texto curto e desce sozinha quando não cabe. Só quando nada vem entre os dois.
+  const metaInline = !!body && !(!mine && m.bot_choice) && !(edited && m.original_text == null);
+  const meta = (
+    <div className={`flex shrink-0 items-center justify-end gap-1 text-xs leading-5 ${metaInline ? "" : "mt-1"} ${mine ? "text-muted-foreground dark:text-white/75" : "text-muted-foreground"}`}>
+      {edited && m.original_text != null && <EditedMark original={m.original_text} />}
+      <span title={m.timestamp ? new Date(m.timestamp).toLocaleString("pt-BR") : undefined}>{time}</span>
+      {sending ? (
+        <Clock className="h-3 w-3" role="img" aria-label="Enviando" />
+      ) : failed ? (
+        <span className="font-medium text-destructive dark:text-red-300">· Não enviada</span>
+      ) : (
+        mine && m.status && <span>· {messageStatusLabel(m.status)}</span>
+      )}
+    </div>
+  );
   return (
     <div className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
       {selectable && (
@@ -3068,9 +3088,12 @@ function MessageBubble({
         {m.message_type === "unknown" && (
           <p className="italic opacity-75">{friendlyText(m.content || "[mensagem não suportada]")}</p>
         )}
-        {m.message_type !== "location" && m.message_type !== "unknown" && (m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction"
-              ? `Reagiu com ${m.content}`
-              : <Highlighted text={String(m.content ?? m.caption ?? "")} term={highlight ?? ""} />}</p>}
+        {metaInline ? (
+          <div className="flex flex-wrap items-end justify-end gap-x-2">
+            {body}
+            {meta}
+          </div>
+        ) : body}
         {!mine && m.bot_choice && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" title="Opção do menu do bot">
             <ListChecks className="h-3 w-3 shrink-0" aria-hidden /> Escolheu: <span className="font-medium text-foreground">{m.bot_choice}</span>
@@ -3084,17 +3107,7 @@ function MessageBubble({
         {edited && m.original_text == null && (
           <p className="mt-1 text-xs italic text-muted-foreground dark:text-white/75">Editada: veja o texto novo no celular</p>
         )}
-        <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-muted-foreground dark:text-white/75" : "text-muted-foreground"}`}>
-          {edited && m.original_text != null && <EditedMark original={m.original_text} />}
-          <span title={m.timestamp ? new Date(m.timestamp).toLocaleString("pt-BR") : undefined}>{time}</span>
-          {sending ? (
-            <Clock className="h-3 w-3" role="img" aria-label="Enviando" />
-          ) : failed ? (
-            <span className="font-medium text-destructive dark:text-red-300">· Não enviada</span>
-          ) : (
-            mine && m.status && <span>· {messageStatusLabel(m.status)}</span>
-          )}
-        </div>
+        {!metaInline && meta}
         {failed && (onRetry || onDiscard) && (
           <div className="mt-1.5 flex justify-end gap-1">
             {onDiscard && (

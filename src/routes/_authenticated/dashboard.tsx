@@ -1,3 +1,4 @@
+import { PENDING_COLOR } from "@/lib/labels";
 import { createFileRoute } from "@tanstack/react-router";
 import { ErrorState } from "@/components/error-state";
 import { Smartphone, Users, MessageSquare, Inbox, CheckCircle2, ArrowDownLeft, ArrowUpRight, Clock, Megaphone } from "lucide-react";
@@ -128,8 +129,8 @@ function Dashboard() {
                     </p>
                   </div>
                   <Badge
-                    variant={c.status === "pending" ? "default" : c.status === "closed" ? "outline" : "secondary"}
-                    className="text-xs"
+                    variant={c.status === "closed" ? "outline" : "secondary"}
+                    className={c.status === "pending" ? `text-xs ${PENDING_COLOR} hover:bg-[#f59e0b]` : "text-xs"}
                   >
                     {c.status === "pending" ? "Pendente" : c.status === "closed" ? "Fechada" : "Aberta"}
                   </Badge>

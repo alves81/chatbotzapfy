@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { PENDING_COLOR } from "@/lib/labels";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { FEATURES } from "@/lib/features";
 import {
@@ -18,6 +19,7 @@ import {
   KanbanSquare,
   ListChecks,
   Zap,
+  ChevronDown,
   BarChart3, MessagesSquare, Mic, Building2, Activity, Bell, Headset, UserCheck, Pin, PinOff } from "lucide-react";
 import { blockPeekUntilPointerLeaves, isPeekBlocked, toggleSidebarPinned } from "@/lib/sidebar-pin";
 import {
@@ -123,6 +125,24 @@ export function AppSidebar({
     onPeekChange(false);
     blockPeekUntilPointerLeaves();
   };
+  // Em tela baixa o menu continua abaixo do que aparece: esmaece o fim e mostra uma seta.
+  const [moreBelow, setMoreBelow] = useState(false);
+  const contentRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const update = () => setMoreBelow(node.scrollHeight - node.scrollTop - node.clientHeight > 8);
+    update();
+    const size = new ResizeObserver(update);
+    size.observe(node);
+    // Os itens dependem do papel do usuário, que chega depois.
+    const items = new MutationObserver(update);
+    items.observe(node, { childList: true, subtree: true });
+    node.addEventListener("scroll", update, { passive: true });
+    return () => {
+      size.disconnect();
+      items.disconnect();
+      node.removeEventListener("scroll", update);
+    };
+  }, []);
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { profile, signOut, hasAnyRole } = useAuth();
 
@@ -146,7 +166,7 @@ export function AppSidebar({
   useUnreadBadge(notifUnread);
   // Com o menu reduzido o número não cabe: um ponto avisa que há algo esperando.
   const dotFor = (url: string) =>
-    url === "/conversations" && pendingCount > 0 ? "bg-warning"
+    url === "/conversations" && pendingCount > 0 ? "bg-[#f59e0b]"
     : url === "/notifications" && notifUnread > 0 ? "bg-destructive"
     : url === "/company-overview" && unread > 0 ? "bg-primary"
     : null;
@@ -187,7 +207,7 @@ export function AppSidebar({
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent ref={contentRef} className={moreBelow ? "[mask-image:linear-gradient(to_bottom,black_calc(100%-3.5rem),transparent_calc(100%-0.75rem))]" : undefined}>
         {groups.map((g, gi) => {
           const items = g.items.filter(allowed);
           if (!items.length) return null;
@@ -209,7 +229,7 @@ export function AppSidebar({
                           <item.icon className="h-4 w-4" />
                           <span>{item.title}</span>
                           {item.url === "/conversations" && pendingCount > 0 && (
-                            <span aria-label={`${pendingCount} conversas pendentes`} title="Conversas pendentes" className="ml-auto rounded-full bg-warning px-1.5 text-xs font-semibold text-warning-foreground tabular-nums">{pendingCount > 99 ? "99+" : pendingCount}</span>
+                            <span aria-label={`${pendingCount} conversas pendentes`} title="Conversas pendentes" className={`ml-auto rounded-full px-1.5 text-xs font-semibold tabular-nums ${PENDING_COLOR}`}>{pendingCount > 99 ? "99+" : pendingCount}</span>
                           )}
                           {item.url === "/notifications" && notifUnread > 0 && (
                             <span aria-label={`${notifUnread} não lidas`} className="ml-auto rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">{notifUnread > 99 ? "99+" : notifUnread}</span>
@@ -227,6 +247,11 @@ export function AppSidebar({
           );
         })}
       </SidebarContent>
+      {moreBelow && (
+        <div aria-hidden className="pointer-events-none relative h-0">
+          <ChevronDown className="absolute -top-4 left-1/2 h-4 w-4 -translate-x-1/2 text-sidebar-foreground/70" />
+        </div>
+      )}
 
       <SidebarFooter>
         <div className={`flex items-center gap-2 py-2 ${collapsed ? "px-0" : "px-2"}`}>

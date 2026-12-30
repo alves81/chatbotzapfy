@@ -1,3 +1,4 @@
+import { PENDING_COLOR } from "@/lib/labels";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -56,7 +57,7 @@ export function MobileNav() {
             <span className="relative">
               <item.icon className="h-5 w-5" aria-hidden />
               {count > 0 && (
-                <span className="absolute -top-1.5 left-3 rounded-full bg-destructive px-1.5 text-xs font-semibold leading-4 text-destructive-foreground tabular-nums">
+                <span className={`absolute -top-1.5 left-3 rounded-full px-1.5 text-xs font-semibold leading-4 tabular-nums ${"badge" in item && item.badge === "pending" ? PENDING_COLOR : "bg-destructive text-destructive-foreground"}`}>
                   {count > 99 ? "99+" : count}
                   <span className="sr-only">{"badge" in item && item.badge === "pending" ? " pendentes" : " não lidas"}</span>
                 </span>

@@ -115,6 +115,8 @@ docs/                      documentação
 ### Cabeçalho estreito, botões da mensagem e número da nova conversa
 - **Cabeçalho:** abaixo de 640px e entre 768 e 1280px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.
 - **"(desconectado)"** só aparece quando o servidor informa o estado do número; enquanto a conversa carrega, a etiqueta fica neutra.
+- **Hora da mensagem:** fica ao lado do texto curto e desce sozinha quando não cabe (`metaInline`).
+- **Menu lateral em tela baixa:** o fim esmaece e mostra uma seta enquanto houver itens abaixo (`moreBelow` em `app-sidebar.tsx`).
 - **Largura da mensagem:** 75% da coluna, até 65 caracteres "0" (`65ch`), para não cansar em monitor largo.
 - **Janela do contato:** o título repete o nome da ação do menu: Editar contato, Salvar contato (sem nome) ou Editar grupo.
 - **Renomear** fica no menu "⋯" da conversa aberta, não mais em cada linha da lista. Vale para contato e grupo.
