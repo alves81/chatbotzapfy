@@ -23,7 +23,7 @@ import {
   Download,
 } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -482,7 +482,7 @@ function ContactsList({ canManage, canDelete }: { canManage: boolean; canDelete:
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => delId && remove.mutate(delId)}>
+            <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => delId && remove.mutate(delId)}>
               Remover
             </AlertDialogAction>
           </AlertDialogFooter>

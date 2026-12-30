@@ -60,7 +60,7 @@ import { groupByDay, formatListTime, formatWait, waitTone } from "@/lib/conversa
 import { AppShell } from "@/components/app-shell";
 import { contactDisplayName, formatPhoneDisplay } from "@/lib/phone";
 import { useSidebar } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,6 +68,7 @@ import { createInboundNotifier } from "@/lib/inbound-alert";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
+import { kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
 import { filterByQueue, NO_QUEUE, queueSegments as segmentsByQueue, type QueueSegment } from "@/lib/queue-filter";
 import { loadState } from "@/lib/load-state";
@@ -968,6 +969,9 @@ function Page() {
     () => visibleIds.filter((id) => selectedConvIds.has(id)).length,
     [visibleIds, selectedConvIds],
   );
+  const deleteNames = sortedAll
+    .filter((c) => selectedConvIds.has(c.id))
+    .map((c: any) => ({ id: c.id as string, name: contactDisplayName(c.contacts?.name, c.contacts?.phone) || "Sem nome" }));
   const hiddenSelectedCount = selectedConvIds.size - visibleSelectedCount;
   const allVisibleSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;
   const selectAllRef = useRef<HTMLInputElement | null>(null);
@@ -985,7 +989,8 @@ function Page() {
   useEffect(() => {
     if (!convSelectMode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !bulkBusy) clearConvSelection();
+      // O Esc que fecha a pergunta de apagar não pode levar junto a seleção.
+      if (e.key === "Escape" && !bulkBusy && !e.defaultPrevented) clearConvSelection();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1051,8 +1056,10 @@ function Page() {
 
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const kind = pickKindRef.current;
+    if (file) previewFile(file, pickKindRef.current);
+  };
+
+  const previewFile = (file: File, kind: "image" | "video" | "document" | "audio") => {
     if (file.size > 50 * 1024 * 1024) {
       toast.error("Arquivo maior que 50MB.");
       return;
@@ -1065,6 +1072,18 @@ function Page() {
     const previewUrl = URL.createObjectURL(file);
     setPending({ file, kind, previewUrl });
     setPendingCaption("");
+  };
+
+  const onPasteFile = (e: React.ClipboardEvent) => {
+    const files = pastedFiles(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    if (uploading) return;
+    const kind = kindOfFile(files[0].type);
+    // Arquivo de áudio sai sem prévia, então não pode ser enviado só por colar.
+    if (kind === "audio") return void toast.info("Para enviar um áudio, use o clipe e escolha Áudio (arquivo).");
+    if (files.length > 1) toast.info(`Só o primeiro dos ${files.length} arquivos foi colado. Envie um por vez.`);
+    previewFile(files[0], kind);
   };
 
   const uploadToBucket = async (file: File, subfolder: string) => {
@@ -2082,10 +2101,18 @@ function Page() {
                           )}
                         </div>
                       )}
+                      {/* Cópia invisível do texto: é ela que dá a altura, e o campo acompanha até 6 linhas. */}
+                      <div
+                        aria-hidden="true"
+                        className="invisible max-h-[170px] min-h-[44px] w-full min-w-0 overflow-hidden whitespace-pre-wrap border py-3 pl-11 pr-3 text-base [overflow-wrap:anywhere] md:max-h-[146px] md:text-sm"
+                      >
+                        {draft + "\u200b"}
+                      </div>
                       <Textarea
                         ref={composerRef}
                         rows={1}
-                        className="min-h-[44px] max-h-32 w-full min-w-0 resize-none py-3 pl-11 pr-3"
+                        className={`absolute inset-0 h-full min-h-0 min-w-0 resize-none py-3 pl-11 pr-3 [overflow-wrap:anywhere] ${draft ? "" : "overflow-hidden whitespace-nowrap placeholder:truncate"}`}
+                        onPaste={onPasteFile}
                         placeholder="Escreva uma mensagem… ( / para respostas rápidas)"
                         aria-label="Mensagem"
                         aria-controls={qrOpen ? "quick-replies" : undefined}
@@ -2196,6 +2223,11 @@ function Page() {
                       placeholder="Legenda (opcional)"
                       value={pendingCaption}
                       onChange={(e) => setPendingCaption(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                        e.preventDefault();
+                        if (!uploading) void sendPending();
+                      }}
                     />
                   )}
                   <DialogFooter>
@@ -2416,21 +2448,31 @@ function Page() {
 
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Apagar conversas</AlertDialogTitle>
+            <AlertDialogTitle>
+              Apagar {selectedConvIds.size === 1 ? "1 conversa" : `${selectedConvIds.size} conversas`}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza que deseja apagar {selectedConvIds.size} conversa(s) e todo o seu histórico de
-              mensagens? Esta ação não pode ser desfeita.
+              Todo o histórico de mensagens será apagado. Esta ação não pode ser desfeita.
             </AlertDialogDescription>
+            <ul className="space-y-1 text-left text-sm font-medium text-foreground">
+              {deleteNames.slice(0, 5).map((c) => <li key={c.id} className="truncate">{c.name}</li>)}
+              {selectedConvIds.size > Math.min(deleteNames.length, 5) && (
+                <li className="font-normal text-muted-foreground">
+                  e mais {selectedConvIds.size - Math.min(deleteNames.length, 5)}
+                </li>
+              )}
+            </ul>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={bulkBusy}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
               disabled={bulkBusy}
               aria-busy={bulkAction === "delete"}
               onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDeleteSelected(); }}
             >
               {bulkAction === "delete" && <Loader2 className="h-4 w-4 animate-spin" />}
-              {bulkAction === "delete" ? "Apagando..." : "Confirmar"}
+              {bulkAction === "delete" ? "Apagando..." : selectedConvIds.size === 1 ? "Apagar conversa" : `Apagar ${selectedConvIds.size} conversas`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

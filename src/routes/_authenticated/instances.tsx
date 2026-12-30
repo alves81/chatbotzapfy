@@ -23,7 +23,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -558,7 +558,7 @@ function InstancesPage() {
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => remove.mutate(inst.id)}>
+                            <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => remove.mutate(inst.id)}>
                               Remover
                             </AlertDialogAction>
                           </AlertDialogFooter>

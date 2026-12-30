@@ -29,7 +29,7 @@ import "@xyflow/react/dist/style.css";
 import { Plus, Trash2, Save, ArrowLeft, MessageSquare, HelpCircle, GitBranch, Clock, Users, Play, Square, Pencil } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { HowItWorks } from "@/components/how-it-works";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -313,7 +313,7 @@ function FlowList() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => delId && delMut.mutate(delId)}>Excluir</AlertDialogAction>
+            <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => delId && delMut.mutate(delId)}>Excluir</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

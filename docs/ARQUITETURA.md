@@ -112,6 +112,11 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Campo de digitar, colar arquivo e apagar
+- **Campo:** cresce até 6 linhas e depois rola. A altura vem de uma cópia invisível do texto, sem cálculo em JavaScript; as duas precisam ter o mesmo espaçamento e a mesma fonte.
+- **Colar:** `src/lib/paste-file.ts`. Imagem, vídeo e documento abrem a prévia que já existia; áudio não, porque sairia sem prévia. Se houver texto junto (Word, Excel), cola o texto. Na legenda, Enter envia e Shift+Enter quebra a linha.
+- **Apagar:** toda confirmação de exclusão usa o botão vermelho (`buttonVariants({ variant: "destructive" })`). Em conversas, mostra a quantidade e até 5 nomes.
+
 ### Responsável, filtro por fila e datas no Atendimento
 - **Responsável:** aparece em cada linha da lista ("Você" ou o nome curto, de `src/lib/owner-name.ts`). Some com "Apenas as minhas" ligado.
 - **Filtro por fila:** a legenda da barra filtra a lista e os números das abas (`src/lib/queue-filter.ts`, `queue_id` em `conversationStatusCounts`). Fica em `localStorage` (`inbox:queue:<usuário>`), por navegador. A barra só aparece com conversas em mais de uma fila, contando "Sem fila", ou com filtro ativo.

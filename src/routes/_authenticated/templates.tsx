@@ -7,7 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Sparkles, FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -400,7 +400,7 @@ function Page() {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction onClick={() => confirmDel && delMut.mutate(confirmDel)}>
+              <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => confirmDel && delMut.mutate(confirmDel)}>
                 Remover
               </AlertDialogAction>
             </AlertDialogFooter>

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Loader2, Plus, KeyRound, Trash2, Pencil, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -270,7 +270,7 @@ function Page() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleting && remove.mutate(deleting.id)} className="bg-destructive">
+            <AlertDialogAction onClick={() => deleting && remove.mutate(deleting.id)} className={buttonVariants({ variant: "destructive" })}>
               {remove.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Remover
             </AlertDialogAction>
           </AlertDialogFooter>
