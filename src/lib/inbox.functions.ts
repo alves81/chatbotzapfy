@@ -67,25 +67,30 @@ export const listConversations = createServerFn({ method: "GET" })
     let list = rows ?? [];
     if (data.q?.trim()) {
       const s = data.q;
-      const hits = new Map<string, string>();
+      const hits = new Map<string, { id: string; text: string }>();
       if (s.trim().length >= 3) {
         const term = `%${s.trim().replace(/[%_,()]/g, " ")}%`;
         const { data: mrows } = await context.supabase
           .from("messages")
-          .select("conversation_id, content, transcript")
+          .select("id, conversation_id, content, transcript")
           .or(`transcript.ilike.${term},content.ilike.${term}`)
           .order("timestamp", { ascending: false, nullsFirst: false })
           .limit(500);
         // Da mais nova para a mais antiga: fica o trecho mais recente de cada conversa.
         for (const m of (mrows ?? []) as any[]) {
-          if (!hits.has(m.conversation_id)) hits.set(m.conversation_id, searchExcerpt([m.content, m.transcript], s));
+          if (!hits.has(m.conversation_id)) hits.set(m.conversation_id, { id: m.id, text: searchExcerpt([m.content, m.transcript], s) });
         }
       }
       list = list.filter(
         (r: any) =>
           hits.has(r.id) ||
           matchesSearch({ name: r.contacts?.name, phone: r.contacts?.phone, lastMessage: r.last_message }, s)
-      ).map((r: any) => ({ ...r, match_text: hits.get(r.id) ?? lastMessageExcerpt(r.last_message, s) })) as typeof list;
+      ).map((r: any) => {
+        // Quem busca a pessoa quer a conversa como ela está, não uma mensagem antiga que cita o nome.
+        if (matchesSearch({ name: r.contacts?.name, phone: r.contacts?.phone }, s)) return r;
+        const hit = hits.get(r.id);
+        return { ...r, match_id: hit?.id ?? null, match_text: hit?.text ?? lastMessageExcerpt(r.last_message, s) };
+      }) as typeof list;
     }
     const robot = await onlyRobotAnswered(context.supabase, list as any[]);
     return list.map((c: any) => ({ ...c, waiting_since: waitingSince(c, robot) }));

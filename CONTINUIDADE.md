@@ -7,6 +7,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 
 ## Estado atual (30/12/2026 UTC)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `3e4cfd4` (cabeçalho no celular, botões maiores, número já escolhido, trecho na busca e "Só as minhas" lembrado, publicado em 30/12/2026 às 16:25 UTC, 13:25 em Brasília), já na `main`.
+- **Pronto e não publicado:** clique na busca abre na mensagem encontrada, na branch `feat/abrir-na-mensagem`. Aguarda OK para publicar e juntar.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -44,6 +45,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (abrir na mensagem encontrada) — NÃO PUBLICADO
+- Branch `feat/abrir-na-mensagem`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- Enviar uma mensagem com a tela parada numa antiga agora desce até o fim; antes, vindo de um link, ficava parada.
+- **Testado com servidor falso:** mensagem recente e antiga (busca páginas anteriores), conversa já aberta, clicar de novo, "Ir para a última", enviar, mensagem nova chegando, busca por nome, celular. Rascunho, gravação e rolagem repetidos. Tipos, 205 testes e build ok.
+- **Não testado:** conversa real com fotos acima da mensagem encontrada, que podem mover a tela ao carregar.
+
 ### 30/12/2026 — Claude (busca e "Só as minhas") — PUBLICADO 16:25 UTC
 - Branch `feat/busca-trecho-minhas`, criada sobre a `feat/cabecalho-botoes-numero`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - A busca passou a ler as mensagens da mais nova para a mais antiga: 35 ms na produção, com 11 mil mensagens (medido só com leitura).

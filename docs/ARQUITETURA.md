@@ -118,7 +118,8 @@ docs/                      documentação
 - **Nova conversa:** já vem com o último número usado naquele navegador pelo usuário (`inbox:new-instance:<id>`), depois o da conversa aberta, depois o único conectado (`src/lib/default-instance.ts`). Com mais de um número, o botão diz "Enviar por X".
 
 ### Busca na lista e "Só as minhas"
-- **Trecho encontrado:** na busca, `listConversations` devolve `match_text`, o trecho da mensagem mais recente que bateu, por texto ou transcrição de áudio (`searchExcerpt` em `src/lib/highlight.ts`). A lista mostra esse trecho marcado no lugar da última mensagem. Se só o nome ou o telefone bateu, mostra a última mensagem.
+- **Trecho encontrado:** na busca, `listConversations` devolve `match_text`, o trecho da mensagem mais recente que bateu, por texto ou transcrição de áudio (`searchExcerpt` em `src/lib/highlight.ts`). A lista mostra esse trecho marcado no lugar da última mensagem. Se o nome ou o telefone bateu, mostra a última mensagem, mesmo que alguma mensagem também contenha o termo.
+- **Abrir na mensagem:** junto vem `match_id`. O clique no resultado abre a conversa nessa mensagem (`openAt`), buscando as páginas anteriores se preciso. "Ir para a última" aparece enquanto a tela está parada nela. Quem bateu pelo nome ou telefone abre no fim, como sempre.
 - **Limpar:** botão "x" no campo ou Esc com o cursor nele.
 - **"Apenas as minhas"** é lembrado por usuário e navegador (`inbox:mine:<id>`). Enquanto está ligado, o botão "Só as minhas" fica à vista na lista, porque Pendentes não têm responsável e a aba fica vazia.
 

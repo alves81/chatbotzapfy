@@ -176,6 +176,7 @@ type ConvRow = {
   queues: { name: string; color: string } | null;
   /** Na busca: trecho da mensagem que bateu com o que foi digitado. */
   match_text?: string | null;
+  match_id?: string | null;
 };
 
 type SortMode = "recent" | "oldest" | "unread" | "name";
@@ -387,6 +388,11 @@ function Page() {
   const [hitIndex, setHitIndex] = useState(0);
   const [jump, setJump] = useState<string | null>(null);
   const [jumpNonce, setJumpNonce] = useState(0);
+  // Mensagem em que a conversa abre, quando ela veio de um resultado da busca da lista.
+  const [openAt, setOpenAt] = useState<{ conversation: string; message: string } | null>(null);
+  useEffect(() => setOpenAt((o) => (o && o.conversation !== selectedId ? null : o)), [selectedId]);
+  // Conversa que está parada numa mensagem antiga: mostra o atalho para a última.
+  const [landedIn, setLandedIn] = useState<string | null>(null);
   const convSearchRef = useRef<HTMLInputElement | null>(null);
   const closeConvSearch = () => {
     setConvSearchOpen(false);
@@ -797,6 +803,7 @@ function Page() {
     // Só sai do fim quem rolou para cima: foto que cresce também dispara este evento.
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
       atBottomRef.current = true;
+      setLandedIn(null);
       if (unseen) markSeen();
     } else if (el.scrollTop < lastScrollTopRef.current) atBottomRef.current = false;
     lastScrollTopRef.current = el.scrollTop;
@@ -848,7 +855,7 @@ function Page() {
         ? "Nada encontrado"
         : `${hitIndex + 1} de ${hits.length}${hits.length >= 200 ? "+" : ""}`;
 
-  const deepTarget = jump ?? (deepLink.m && selectedId === deepLink.c ? deepLink.m : null);
+  const deepTarget = jump ?? (openAt && openAt.conversation === selectedId ? openAt.message : null) ?? (deepLink.m && selectedId === deepLink.c ? deepLink.m : null);
   const selectedOlder = selectedId ? olderState[selectedId] : undefined;
   // Link para uma mensagem antiga: busca páginas anteriores até ela aparecer.
   useEffect(() => {
@@ -865,8 +872,9 @@ function Page() {
         prependAnchorRef.current = null;
         focusedRef.current = target;
         scrolledConvRef.current = selectedId;
-        atBottomRef.current = false;
         node.scrollIntoView({ block: "center" });
+        atBottomRef.current = !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        setLandedIn(atBottomRef.current ? null : selectedId);
         if (!jump) {
           node.classList.add("ring-2", "ring-primary", "rounded-lg");
           setTimeout(() => node.classList.remove("ring-2", "ring-primary", "rounded-lg"), 2500);
@@ -879,11 +887,11 @@ function Page() {
       prependAnchorRef.current = null;
       return;
     }
-    if (target && focusedRef.current === target && scrolledConvRef.current === selectedId) return;
-    if (target && (msgsPending || selectedOlder === "more" || selectedOlder === "loading")) return;
+    const last = shownMessages[shownMessages.length - 1];
+    if (target && focusedRef.current === target && scrolledConvRef.current === selectedId && !last?.pending) return;
+    if (target && focusedRef.current !== target && (msgsPending || selectedOlder === "more" || selectedOlder === "loading")) return;
     // Desce até a última ao abrir a conversa, ao enviar, ou se já estava no fim;
     // quem está lendo mensagens antigas não é puxado para baixo.
-    const last = shownMessages[shownMessages.length - 1];
     const opened = scrolledConvRef.current !== selectedId;
     if (el && (opened || atBottomRef.current || last?.pending)) {
       scrolledConvRef.current = selectedId;
@@ -897,6 +905,7 @@ function Page() {
   }, [shownMessages, selectedId]);
   const goToEnd = () => {
     atBottomRef.current = true;
+    setLandedIn(null);
     stickToBottom();
     markSeen();
     focusComposer();
@@ -943,7 +952,15 @@ function Page() {
     if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) composerRef.current?.focus({ preventScroll: true });
   };
   useEffect(() => { if (selectedId) focusComposer(); }, [selectedId]);
-  const openConversation = (id: string) => {
+  const openConversation = (id: string, message?: string | null) => {
+    setOpenAt(message ? { conversation: id, message } : null);
+    if (message) {
+      focusedRef.current = null;
+      closeConvSearch();
+      setJumpNonce((n) => n + 1);
+      if (id !== selectedId) setSelectedId(id);
+      return;
+    }
     if (id !== selectedId) return setSelectedId(id);
     atBottomRef.current = true;
     stickToBottom();
@@ -1991,13 +2008,13 @@ function Page() {
                   aria-label={
                     convSelectMode ? `Selecionar conversa com ${name}` : `Abrir conversa com ${name}`
                   }
-                  onClick={() => (convSelectMode ? toggleConv() : openConversation(c.id))}
+                  onClick={() => (convSelectMode ? toggleConv() : openConversation(c.id, listTerm ? c.match_id : null))}
                   onMouseEnter={() => prefetchConv(c.id)}
                   onMouseLeave={() => clearTimeout(prefetchTimerRef.current)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
                       e.preventDefault();
-                      convSelectMode ? toggleConv() : openConversation(c.id);
+                      convSelectMode ? toggleConv() : openConversation(c.id, listTerm ? c.match_id : null);
                     }
                   }}
                   aria-current={active || undefined}
@@ -2401,13 +2418,13 @@ function Page() {
               </div>
               </div>
               <div role="status" className="relative z-10 h-0 shrink-0">
-                {unseen > 0 && (
+                {(unseen > 0 || landedIn === selectedId) && (
                   <Button
                     size="sm"
                     className={`absolute left-1/2 h-8 -translate-x-1/2 rounded-full shadow-md ${replyTo ? "bottom-20" : "bottom-3"}`}
                     onClick={goToEnd}
                   >
-                    <ArrowDown className="h-4 w-4" aria-hidden="true" /> {unseen === 1 ? "1 nova" : `${unseen} novas`}
+                    <ArrowDown className="h-4 w-4" aria-hidden="true" /> {unseen === 0 ? "Ir para a última" : unseen === 1 ? "1 nova" : `${unseen} novas`}
                   </Button>
                 )}
               </div>
