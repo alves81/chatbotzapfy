@@ -42,11 +42,13 @@ export function SaveContactModal({
   open,
   onOpenChange,
   contactId,
+  title,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   contactId: string;
+  title: string;
   onSaved: () => void;
 }) {
   const getContactFn = useServerFn(getContact);
@@ -128,7 +130,7 @@ export function SaveContactModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Salvar contato</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">

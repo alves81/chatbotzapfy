@@ -577,6 +577,10 @@ function Page() {
   // A lista não traz o estado do número: enquanto ele não chega, não dá para dizer que está desconectado.
   const instanceStatus = (conv as any)?.instances?.status as string | undefined;
   const instanceDown = !!instanceStatus && instanceStatus !== "connected";
+  const contactName = String((conv as any)?.contacts?.name ?? "").trim();
+  const hasName = !!contactName && contactName !== String((conv as any)?.contacts?.phone);
+  // O mesmo nome no menu e no título da janela que ele abre.
+  const contactAction = (conv as any)?.is_group ? "Editar grupo" : hasName ? "Editar contato" : "Salvar contato";
 
   // Histórico por conversa: "more" = ainda há mensagens antes das que estão na tela.
   const [olderState, setOlderState] = useState<Record<string, HistoryState>>({});
@@ -2181,7 +2185,6 @@ function Page() {
                     const canClaim = cv?.status === "pending" && !cv?.assigned_user_id;
                     const isClosed = cv?.status === "closed";
                     const ct = cv?.contacts;
-                    const hasName = !!ct?.name && String(ct.name).trim() !== "" && String(ct.name).trim() !== String(ct.phone);
                     return (
                       <>
                         {canClaim ? (
@@ -2230,7 +2233,7 @@ function Page() {
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setContactModalOpen(true)}>
                               {hasName ? <UserCog className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
-                              {hasName ? "Editar contato" : "Salvar contato"}
+                              {contactAction}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onSelect={() => {
@@ -2723,6 +2726,7 @@ function Page() {
           open={contactModalOpen}
           onOpenChange={setContactModalOpen}
           contactId={(conv as any).contacts.id}
+          title={contactAction}
           onSaved={() => {
             qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
             qc.invalidateQueries({ queryKey: ["inbox-convs"] });
@@ -2890,8 +2894,10 @@ function Page() {
               ["Alt + C", "Fechar conversa"],
               ["Alt + T", "Transferir"],
               ["Alt + N", "Ir para os avisos na tela"],
+              ["Enter", "Enviar a mensagem"],
+              ["Shift + Enter", "Pular linha na mensagem"],
               ["/", "Respostas rápidas (no campo de mensagem)"],
-              ["Esc", "Cancelar a resposta a uma mensagem"],
+              ["Esc", "Cancelar a resposta a uma mensagem ou limpar a busca"],
               ["Ctrl + /", "Mostrar estes atalhos"],
             ].map(([k, d]) => (
               <div key={k} className="contents">
@@ -3001,7 +3007,7 @@ function MessageBubble({
       )}
       {mine && actions}
       <div
-        className={`max-w-[75%] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
+        className={`max-w-[min(75%,65ch)] min-w-0 break-words [overflow-wrap:anywhere] rounded-lg px-3 py-2 text-sm shadow-sm ${
           mine
             ? `${automated ? "border border-[#e0e7ff] bg-[#eef2ff] text-foreground dark:border-transparent dark:bg-[#1e2448] dark:text-white" : "border border-[#bbf7d0] bg-[#dcfce7] text-foreground dark:border-transparent dark:bg-[#14532d] dark:text-white"} ${grouped ? "rounded-tr-sm rounded-br-sm" : "rounded-br-sm"}`
             : `bg-card text-foreground border border-border ${grouped ? "rounded-tl-sm rounded-bl-sm" : "rounded-bl-sm"}`
