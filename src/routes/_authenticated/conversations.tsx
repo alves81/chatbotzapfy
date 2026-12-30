@@ -31,7 +31,6 @@ import {
   UserCog,
   ArrowRightLeft,
   Plus,
-  User,
   Users,
   ArrowDownUp,
   Clock,
@@ -69,7 +68,7 @@ import { applyMessageChange } from "@/lib/realtime-messages";
 import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ContactAvatar, useContactPhotos } from "@/components/contact-avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
@@ -414,6 +413,7 @@ function Page() {
     queryFn: () => listFn({ data: { status: filter, mine, q, show_groups: showGroups } }),
     refetchInterval: live ? LIVE_POLL_MS : 5000,
   });
+  const photos = useContactPhotos((convs as { id: string }[]).map((c) => c.id));
 
   const { data: counts } = useQuery({
     queryKey: ["inbox-counts", mine, showGroups],
@@ -1467,11 +1467,7 @@ function Page() {
                     />
                   )}
 
-                  <Avatar className="h-11 w-11">
-                    <AvatarFallback className="bg-foreground/10 text-sm">
-                      {c.is_group ? <Users className="h-5 w-5" /> : /^\p{L}/u.test(name) ? name.charAt(0).toUpperCase() : <User className="h-5 w-5" />}
-                    </AvatarFallback>
-                  </Avatar>
+                  <ContactAvatar name={name} photo={photos[c.id]} isGroup={!!c.is_group} className="h-11 w-11" />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -1558,6 +1554,12 @@ function Page() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
+                <ContactAvatar
+                  name={contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || ""}
+                  photo={selectedId ? photos[selectedId] : null}
+                  isGroup={(conv as any)?.is_group}
+                  className="hidden h-9 w-9 sm:flex"
+                />
                 <div className="min-w-0 flex-auto">
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 

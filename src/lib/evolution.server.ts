@@ -146,6 +146,21 @@ export const evolution = {
       { method: "POST", body: JSON.stringify({ numbers }) },
     );
   },
+  /** Contatos que a Evolution já guarda, com o link da foto de perfil. */
+  findContacts(cfg: EvolutionConfig, instanceName: string) {
+    return call<Array<{ remoteJid?: string; profilePicUrl?: string | null }>>(
+      cfg,
+      `/chat/findContacts/${encodeURIComponent(instanceName)}`,
+      { method: "POST", body: JSON.stringify({ where: {} }), signal: AbortSignal.timeout(15_000) },
+    );
+  },
+  profilePicture(cfg: EvolutionConfig, instanceName: string, number: string) {
+    return call<{ profilePictureUrl?: string | null }>(
+      cfg,
+      `/chat/fetchProfilePictureUrl/${encodeURIComponent(instanceName)}`,
+      { method: "POST", body: JSON.stringify({ number }), signal: AbortSignal.timeout(8_000) },
+    );
+  },
   setWebhook(cfg: EvolutionConfig, instanceName: string, url: string, token?: string) {
     const events = [
       "MESSAGES_UPSERT",
