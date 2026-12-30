@@ -6,8 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `faf6ed6` (lista compacta e dados do contato no painel, publicado em 30/12/2026 às 14:50 UTC, 11:50 em Brasília), já na `main`.
-- **Pronto e não publicado:** selo vermelho para espera acima de 1 hora, na branch `feat/cor-tempo-espera`. Aguarda OK para publicar e juntar.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `ebbb3b3` (selo vermelho para espera acima de 1 hora, publicado em 30/12/2026 às 15:14 UTC, 12:14 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -15,7 +14,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade) e F37. Pronto e não publicado: F30. Os demais aguardam o usuário escolher.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
@@ -45,7 +44,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Claude (cor do tempo de espera) — NÃO PUBLICADO
+### 30/12/2026 — Claude (cor do tempo de espera) — PUBLICADO 30/12 15:14 UTC
+- Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `feat/cor-tempo-espera`, com OK do usuário para fazer. Só aparência; sem mudança no banco nem nos outros limites.
 - **Testado com servidor falso:** aba Pendentes no computador (claro) e no celular (escuro). Contraste calculado, tipos, 190 testes e build ok.
 - **Observado, não alterado:** a espera depende de `unread_count`. Abrir a conversa zera o contador, e o cliente sai da conta de espera mesmo sem resposta. Sugerido ao usuário como próximo item.
