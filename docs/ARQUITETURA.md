@@ -104,6 +104,10 @@ docs/                      documentação
 | `POST /api/public/hooks/run-schedules` | pg_cron | — | executa agendamentos vencidos |
 | `POST /api/public/hooks/consolidate-groups` | pg_cron | — | mescla conversas de grupo duplicadas |
 
+### Atualização automática da tela
+- O build grava um número de versão no navegador e no servidor (`__APP_VERSION__`, em `vite.config.ts`). A tela logada (`useAutoUpdate`, em `src/lib/auto-update.ts`) pergunta ao servidor a cada 60 s, e ao voltar para a aba, se a versão mudou, e recarrega sozinha.
+- Só recarrega com 30 s sem uso, sem texto digitado, janela aberta, áudio tocando ou gravação em andamento. Tela nova com trabalho que se perderia ao recarregar deve usar `useUpdateGuard(ocupada, salvar)`. O Atendimento volta para a mesma conversa e aba.
+
 ### Padrão de tela (UI)
 - Toda tela usa `<AppShell title="…">` (título obrigatório, aparece na barra superior) e, no topo do conteúdo, `<PageHeader title description actions />` (`src/components/app-shell.tsx`). O botão principal ("Novo <item>") vai em `actions`, à direita. Exceções: Atendimento e editor de chatbot, que são áreas de trabalho de altura total.
 - O espaçamento vem só do `<main>` do AppShell (`p-4 md:p-6`). As telas não acrescentam padding próprio. Formulários (Configurações, IA) limitam a largura a `max-w-3xl`, alinhados à esquerda.

@@ -69,6 +69,7 @@ import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { ContactAvatar, useContactPhotos } from "@/components/contact-avatar";
+import { useUpdateGuard } from "@/lib/auto-update";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
@@ -197,6 +198,18 @@ async function isGroupConversation(id: string) {
   return !!data?.is_group;
 }
 
+type InboxFilter = "open" | "pending" | "closed" | "all";
+// Conversa e aba abertas quando a tela se atualizou sozinha.
+const RESUME_KEY = "inbox:resume";
+function readResume(): { id: string | null; filter: InboxFilter } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
 /** Aviso na tela e bipe curto de mensagem recebida. */
 function alertInbound(m: InboxMessage) {
   toast.message("Nova mensagem", { description: (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80) });
@@ -249,7 +262,7 @@ function Page() {
 
 
   const { profile, hasAnyRole } = useAuth();
-  const [filter, setFilter] = useState<"open" | "pending" | "closed" | "all">("open");
+  const [filter, setFilter] = useState<InboxFilter>(() => readResume()?.filter ?? "open");
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortMode>(() => {
@@ -262,7 +275,8 @@ function Page() {
   }, [sort]);
   const showGroups = useShowGroups();
   const deepLink = Route.useSearch();
-  const [selectedId, setSelectedId] = useState<string | null>(deepLink.c ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => readResume()?.id ?? deepLink.c ?? null);
+  useEffect(() => sessionStorage.removeItem(RESUME_KEY), []);
   useEffect(() => { if (deepLink.c) setSelectedId(deepLink.c); }, [deepLink.c]);
 
   const selectedIdRef = useRef<string | null>(null);
@@ -532,6 +546,14 @@ function Page() {
     patchPending(p.tempId, { state: "sending" });
     dispatchSend({ ...p, state: "sending" });
   };
+  useUpdateGuard(
+    recording || uploading || !!pending || !!replyTo || pendingSends.length > 0 || selectMode || convSelectMode,
+    () => {
+      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ id: selectedId, filter }));
+      // O endereço pode apontar para outra conversa, aberta antes por um link.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    },
+  );
   const sendingCount = pendingSends.filter((p) => p.state === "sending").length;
   // Ao falhar, os botões "Tentar de novo" aumentam o balão: rola até eles.
   const failedCount = pendingSends.length - sendingCount;

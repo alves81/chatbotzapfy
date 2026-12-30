@@ -6,6 +6,7 @@ import { flowStatusLabel, triggerTypeLabel } from "@/lib/labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useUpdateGuard } from "@/lib/auto-update";
 import { toast } from "sonner";
 import {
   ReactFlow,
@@ -388,6 +389,7 @@ function FlowEditor({ flowId }: { flowId: string }) {
   const [edges, setEdges] = useState<Edge[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  useUpdateGuard(dirty);
 
   useEffect(() => {
     if (!data) return;

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { createFileRoute, Outlet, Navigate } from "@tanstack/react-router";
 import { useAuth } from "@/components/auth-provider";
+import { useAutoUpdate } from "@/lib/auto-update";
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
@@ -23,6 +24,7 @@ function useSingleMediaPlayback() {
 function AuthenticatedLayout() {
   const { loading, session, codePending } = useAuth();
   useSingleMediaPlayback();
+  useAutoUpdate();
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
