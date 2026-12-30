@@ -14,14 +14,15 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F13 (só colar, falta arrastar), F14 e F26. Os demais aguardam o usuário escolher.
+- **Pronto e não publicado:** branch `feat/arrastar-aviso-desfazer`. Aguarda OK para publicar e juntar.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F13 (só colar), F14 e F26. Prontos e não publicados: F11 (falta silenciar), F13 (arrastar), F15 (só desfazer) e F18. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (169 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (172 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -44,6 +45,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (arrastar arquivo, aviso com nome e desfazer) — NÃO PUBLICADO
+- Branch `feat/arrastar-aviso-desfazer`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- **Testado com servidor falso:** arquivo solto na conversa, no campo, na lista e sem conversa aberta; dois arquivos, pasta e áudio; envio do arquivo; aviso somando mensagens, dois contatos, grupo oculto, "Abrir" e celular; fechar 4 (abertas e pendentes) e desfazer; conversa que mudou antes do desfazer. Rascunho, gravação e rolagem repetidos. Tipos, 172 testes e build ok.
+- **Não testado:** banco e WhatsApp reais.
+
 ### 30/12/2026 — Claude (campo que cresce, colar imagem e botão vermelho) — PUBLICADO 30/12 13:37 UTC
 - Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `feat/campo-colar-apagar`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.

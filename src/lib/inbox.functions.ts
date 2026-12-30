@@ -1016,6 +1016,13 @@ export const closeConversations = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const profile = await getProfile(context.supabase, String(context.userId));
+    // Situação de cada uma antes de fechar, para o "Desfazer".
+    const { data: before } = await context.supabase
+      .from("conversations")
+      .select("id, status")
+      .eq("company_id", profile.company_id)
+      .in("id", data.conversation_ids)
+      .in("status", ["open", "pending"]);
     const { data: rows, error } = await context.supabase
       .from("conversations")
       .update({ status: "closed" })
@@ -1024,7 +1031,36 @@ export const closeConversations = createServerFn({ method: "POST" })
       .select("id");
     if (error) throw new Error(error.message);
     for (const r of rows ?? []) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_closed", (r as any).id);
-    return { closed: (rows ?? []).length };
+    return { closed: (rows ?? []).length, previous: (before ?? []) as { id: string; status: "open" | "pending" }[] };
+  });
+
+/** Desfaz o fechamento em massa. Só mexe nas que continuam fechadas: se o cliente já escreveu, vale a situação nova. */
+export const undoCloseConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { previous: { id: string; status: "open" | "pending" }[] }) =>
+    z
+      .object({ previous: z.array(z.object({ id: z.string().uuid(), status: z.enum(["open", "pending"]) })).min(1).max(200) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    let reopened = 0;
+    for (const status of ["open", "pending"] as const) {
+      const ids = data.previous.filter((p) => p.status === status).map((p) => p.id);
+      if (!ids.length) continue;
+      const { data: rows, error } = await context.supabase
+        .from("conversations")
+        .update({ status })
+        .eq("company_id", profile.company_id)
+        .eq("status", "closed")
+        .in("id", ids)
+        .select("id");
+      if (error) throw new Error(error.message);
+      reopened += (rows ?? []).length;
+      if (status === "open")
+        for (const r of rows ?? []) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_opened", (r as any).id);
+    }
+    return { reopened };
   });
 
 export const deleteConversations = createServerFn({ method: "POST" })

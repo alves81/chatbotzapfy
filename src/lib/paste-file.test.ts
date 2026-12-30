@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindOfFile, pastedFiles } from "./paste-file";
+import { hasFolder, kindOfFile, pastedFiles } from "./paste-file";
 
 const png = new File(["x"], "image.png", { type: "image/png" });
 const area = (files: File[], text = "") => ({ files, getData: (t: string) => (t === "text/plain" ? text : "") });
@@ -12,6 +12,11 @@ describe("colar arquivo", () => {
   });
   it("pega a imagem copiada", () => {
     expect(pastedFiles(area([png]))).toEqual([png]);
+  });
+  it("reconhece pasta arrastada", () => {
+    const item = (isDirectory: boolean) => ({ kind: "file", webkitGetAsEntry: () => ({ isDirectory }) });
+    expect(hasFolder([item(false), item(true)])).toBe(true);
+    expect(hasFolder([item(false), { kind: "string" }])).toBe(false);
   });
   it("deixa o texto ser colado normalmente", () => {
     expect(pastedFiles(area([], "oi"))).toEqual([]);

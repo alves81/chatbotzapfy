@@ -1,11 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import { createInboundNotifier } from "./inbound-alert";
+import { createInboundNotifier, inboundAlertText } from "./inbound-alert";
 
 function setup(showGroups: boolean, isGroup = async (id: string) => id === "grupo") {
   const notify = vi.fn();
   const lookup = vi.fn(isGroup);
   return { notify, lookup, send: createInboundNotifier({ showGroups: () => showGroups, isGroup: lookup, notify }) };
 }
+
+describe("inboundAlertText", () => {
+  it("mostra contato, fila e quem falou no grupo", () => {
+    expect(inboundAlertText({ name: "Maria", text: "oi", count: 1 })).toEqual({ title: "Maria", description: "oi" });
+    expect(inboundAlertText({ name: "Maria", text: "caiu", count: 3, queue: "Suporte" })).toEqual({ title: "Maria · 3 mensagens", description: "Suporte · caiu" });
+    expect(inboundAlertText({ name: "Obras", text: "cheguei", count: 1, author: "João" }).description).toBe("João: cheguei");
+  });
+  it("corta texto longo", () => {
+    expect(inboundAlertText({ name: "M", text: "a".repeat(100), count: 1 }).description).toBe(`${"a".repeat(80)}…`);
+  });
+});
 
 describe("createInboundNotifier", () => {
   it("silencia grupo quando 'Mostrar grupos' está desmarcado e consulta a conversa uma vez só", async () => {

@@ -1,3 +1,12 @@
+/** Texto do aviso de mensagem nova: o nome do contato e, em sequência, quantas já chegaram. */
+export function inboundAlertText(a: { name: string; text: string; count: number; author?: string | null; queue?: string | null }) {
+  const text = a.text.length > 80 ? `${a.text.slice(0, 80).trimEnd()}…` : a.text;
+  return {
+    title: a.count > 1 ? `${a.name} · ${a.count} mensagens` : a.name,
+    description: [a.queue, a.author ? `${a.author}: ${text}` : text].filter(Boolean).join(" · "),
+  };
+}
+
 type InboundMessage = { id: string; conversation_id?: string };
 
 /**

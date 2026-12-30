@@ -112,6 +112,12 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Arrastar arquivo, aviso de mensagem e desfazer
+- **Arrastar:** soltar sobre a conversa aberta abre a mesma prévia de colar. Fora dela, soltar não faz nada; sem esse bloqueio o navegador abriria o arquivo no lugar do Zapin. Pasta e áudio são recusados com aviso.
+- **Aviso de mensagem:** um por conversa (`id` `msg-<conversa>`), com nome, fila e contagem; "Abrir" leva à conversa. Texto em `inboundAlertText` (`src/lib/inbound-alert.ts`).
+- **Desfazer:** `closeConversations` devolve a situação anterior e `undoCloseConversations` a restaura, só nas que continuam fechadas, com `conversation_opened` em `activity_logs`. Os avisos com "Desfazer" ficam 10 s.
+- **`markOwnChange`** (`company-alerts.tsx`): quem fechou ou desfez não recebe também o aviso geral "Uma conversa foi fechada", que cobria o botão. Os outros gestores continuam recebendo.
+
 ### Campo de digitar, colar arquivo e apagar
 - **Campo:** cresce até 6 linhas e depois rola. A altura vem de uma cópia invisível do texto, sem cálculo em JavaScript; as duas precisam ter o mesmo espaçamento e a mesma fonte.
 - **Colar:** `src/lib/paste-file.ts`. Imagem, vídeo e documento abrem a prévia que já existia; áudio não, porque sairia sem prévia. Se houver texto junto (Word, Excel), cola o texto. Na legenda, Enter envia e Shift+Enter quebra a linha.

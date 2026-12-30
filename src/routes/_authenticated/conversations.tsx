@@ -64,11 +64,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { createInboundNotifier } from "@/lib/inbound-alert";
+import { createInboundNotifier, inboundAlertText } from "@/lib/inbound-alert";
+import { markOwnChange } from "@/components/company-alerts";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
-import { kindOfFile, pastedFiles } from "@/lib/paste-file";
+import { hasFolder, kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
 import { filterByQueue, NO_QUEUE, queueSegments as segmentsByQueue, type QueueSegment } from "@/lib/queue-filter";
 import { loadState } from "@/lib/load-state";
@@ -101,7 +102,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { LastMessage, mediaKind } from "@/components/last-message";
+import { LastMessage, lastMessageText, mediaKind } from "@/components/last-message";
 import { QuotePreview, type Quote } from "@/components/quote-preview";
 import { AudioPlayer } from "@/components/audio-player";
 import { ImageViewer, type ViewerImage } from "@/components/image-viewer";
@@ -119,6 +120,7 @@ import {
   renameConversation,
 
   closeConversations,
+  undoCloseConversations,
   deleteConversations,
   conversationStatusCounts,
   getConversation,
@@ -209,11 +211,15 @@ function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
 }
 
-async function isGroupConversation(id: string) {
-  const { data, error } = await supabase.from("conversations").select("is_group").eq("id", id).maybeSingle();
+type AlertConv = { is_group?: boolean | null; contacts?: { name: string | null; phone: string | null } | null; queues?: { name: string } | null };
+async function fetchAlertConv(id: string): Promise<AlertConv | null> {
+  const { data, error } = await supabase.from("conversations").select("is_group, contacts(name, phone), queues(name)").eq("id", id).maybeSingle();
   if (error) throw error;
-  return !!data?.is_group;
+  return data as AlertConv | null;
 }
+
+// Tempo para dar conta de ler e clicar em "Desfazer".
+const UNDO_MS = 10_000;
 
 type InboxFilter = "open" | "pending" | "closed" | "all";
 type ReplyTarget = Quote & { id: string };
@@ -235,9 +241,8 @@ function readResume(): Resume | null {
   }
 }
 
-/** Aviso na tela e bipe curto de mensagem recebida. */
-function alertInbound(m: InboxMessage) {
-  toast.message("Nova mensagem", { description: (m.content ?? m.caption ?? `[${m.message_type}]`).slice(0, 80) });
+/** Bipe curto de mensagem recebida. */
+function beep() {
   try {
     const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
     const oscillator = ctx.createOscillator();
@@ -373,6 +378,7 @@ function Page() {
   const [bulkAction, setBulkAction] = useState<null | "close" | "delete">(null);
   const bulkBusy = bulkAction !== null;
   const closeConvsFn = useServerFn(closeConversations);
+  const undoCloseFn = useServerFn(undoCloseConversations);
   const deleteConvsFn = useServerFn(deleteConversations);
   const isSuperAdmin = (profile as any)?.role === "super_admin";
   const canDeleteConvs = hasAnyRole(["super_admin", "admin", "supervisor"]);
@@ -390,6 +396,21 @@ function Page() {
   const refreshLists = () => {
     qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    qc.invalidateQueries({ queryKey: ["inbox-conv"] });
+  };
+  const undoClose = async (previous: { id: string; status: "open" | "pending" }[]) => {
+    markOwnChange(previous.map((p) => p.id));
+    try {
+      const { reopened } = await undoCloseFn({ data: { previous } });
+      const left = previous.length - reopened;
+      toast.success(reopened === 1 ? "1 conversa reaberta" : `${reopened} conversas reabertas`, {
+        description: left > 0 ? `${left} já ${left === 1 ? "tinha" : "tinham"} mudado de situação e não ${left === 1 ? "foi alterada" : "foram alteradas"}.` : undefined,
+      });
+    } catch (e: any) {
+      toast.error(friendlyBulkError(e, "Não foi possível desfazer"));
+    } finally {
+      refreshLists();
+    }
   };
   const friendlyBulkError = (e: any, fallback: string) => {
     const msg = String(e?.message ?? "");
@@ -400,9 +421,13 @@ function Page() {
   const handleCloseSelected = async () => {
     if (bulkBusy || selectedConvIds.size === 0) return;
     setBulkAction("close");
+    markOwnChange(Array.from(selectedConvIds));
     try {
-      const res: any = await closeConvsFn({ data: { conversation_ids: Array.from(selectedConvIds) } });
-      toast.success(`${res?.closed ?? 0} conversas fechadas`);
+      const { closed, previous } = await closeConvsFn({ data: { conversation_ids: Array.from(selectedConvIds) } });
+      toast.success(closed === 1 ? "1 conversa fechada" : `${closed} conversas fechadas`, {
+        duration: UNDO_MS,
+        action: previous.length ? { label: "Desfazer", onClick: () => void undoClose(previous) } : undefined,
+      });
       clearConvSelection();
       refreshLists();
     } catch (e: any) {
@@ -536,9 +561,47 @@ function Page() {
     }, 150);
   };
   const lastInboundRef = useRef<{ conversation?: string; at: string } | null>(null);
+  // Um aviso por conversa: as mensagens seguintes somam no mesmo, em vez de empilhar.
+  const alertCountRef = useRef(new Map<string, number>());
+  const alertInbound = async (m: InboxMessage) => {
+    beep();
+    const id = m.conversation_id;
+    if (!id) return;
+    const count = (alertCountRef.current.get(id) ?? 0) + 1;
+    alertCountRef.current.set(id, count);
+    const listed = qc.getQueriesData<any[]>({ queryKey: ["inbox-convs"] }).flatMap(([, rows]) => rows ?? []).find((c) => c.id === id);
+    const cv: AlertConv | null = listed ?? (await fetchAlertConv(id).catch(() => null));
+    // Enquanto buscava o nome, chegou outra: o aviso dela já conta com esta.
+    if (alertCountRef.current.get(id) !== count) return;
+    const { title, description } = inboundAlertText({
+      name: contactDisplayName(cv?.contacts?.name, cv?.contacts?.phone) || "Nova mensagem",
+      text: m.content || m.caption || lastMessageText(`[${m.message_type}]`),
+      count,
+      author: cv?.is_group ? m.participant_name : null,
+      queue: cv?.queues?.name,
+    });
+    const forget = () => alertCountRef.current.delete(id);
+    toast.message(title, {
+      id: `msg-${id}`,
+      description,
+      duration: 6_000,
+      onDismiss: forget,
+      onAutoClose: forget,
+      action: id === selectedIdRef.current ? undefined : { label: "Abrir", onClick: () => { forget(); setSelectedId(id); } },
+    });
+  };
   const [notifyInbound] = useState(() =>
-    createInboundNotifier<InboxMessage>({ showGroups: getShowGroups, isGroup: isGroupConversation, notify: alertInbound }),
+    createInboundNotifier<InboxMessage>({
+      showGroups: getShowGroups,
+      isGroup: async (id) => !!(await fetchAlertConv(id))?.is_group,
+      notify: (m) => void alertInbound(m),
+    }),
   );
+  useEffect(() => {
+    if (!selectedId) return;
+    alertCountRef.current.delete(selectedId);
+    toast.dismiss(`msg-${selectedId}`);
+  }, [selectedId]);
   const msgById = useMemo(() => new Map((messages as InboxMessage[]).map((x) => [x.id, x])), [messages]);
   const quoteOf = (id: string) => {
     const q = msgById.get(id);
@@ -870,6 +933,7 @@ function Page() {
         : (target ? `Conversa atribuída a ${target}` : "Conversa sem responsável");
       const convId = ctx.id;
       toast.success(text, {
+        duration: UNDO_MS,
         action: {
           label: "Desfazer",
           onClick: () =>
@@ -886,19 +950,25 @@ function Page() {
   const statusMut = useMutation({
     mutationFn: (s: "open" | "pending" | "closed") =>
       statusFn({ data: { id: selectedId!, status: s } }),
-    onMutate: () => ({ id: selectedId, prev: ((conv as any)?.status ?? null) as "open" | "pending" | "closed" | null }),
+    onMutate: () => {
+      if (selectedId) markOwnChange([selectedId]);
+      return { id: selectedId, prev: ((conv as any)?.status ?? null) as "open" | "pending" | "closed" | null };
+    },
     onSuccess: (_r, s, ctx) => {
       refreshConv(ctx?.id ?? selectedId);
       if (!ctx?.id || !ctx.prev || ctx.prev === s) return;
       const convId = ctx.id;
       const prev = ctx.prev;
       toast.success(STATUS_DONE[s] ?? "Status atualizado", {
+        duration: UNDO_MS,
         action: {
           label: "Desfazer",
-          onClick: () =>
+          onClick: () => {
+            markOwnChange([convId]);
             statusFn({ data: { id: convId, status: prev } })
               .then(() => refreshConv(convId))
-              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer"))),
+              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
+          },
         },
       });
     },
@@ -1078,12 +1148,63 @@ function Page() {
     const files = pastedFiles(e.clipboardData);
     if (!files.length) return;
     e.preventDefault();
+    previewFirst(files);
+  };
+
+  const previewFirst = (files: File[]) => {
     if (uploading) return;
     const kind = kindOfFile(files[0].type);
-    // Arquivo de áudio sai sem prévia, então não pode ser enviado só por colar.
+    // Arquivo de áudio sai sem prévia, então não pode ser enviado só por colar ou soltar.
     if (kind === "audio") return void toast.info("Para enviar um áudio, use o clipe e escolha Áudio (arquivo).");
-    if (files.length > 1) toast.info(`Só o primeiro dos ${files.length} arquivos foi colado. Envie um por vez.`);
+    if (files.length > 1) toast.info(`Só o primeiro dos ${files.length} arquivos entrou. Envie um por vez.`);
     previewFile(files[0], kind);
+  };
+
+  // Arrastar arquivo do computador para a conversa aberta.
+  const [dropping, setDropping] = useState(false);
+  const innerDragRef = useRef(false);
+  const canDrop = !!selectedId && !recordingHere && !uploading && !pending;
+  const isFileDrag = (e: { dataTransfer: DataTransfer | null }) => !innerDragRef.current && !!e.dataTransfer?.types.includes("Files");
+  useEffect(() => {
+    // Fora da conversa, soltar um arquivo abriria ele no lugar do Zapin e perderia os rascunhos.
+    const block = (e: DragEvent) => {
+      if (e.type === "drop") setDropping(false);
+      if (e.defaultPrevented || !isFileDrag(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+    };
+    // Foto da própria conversa sendo arrastada não é arquivo novo.
+    const start = () => { innerDragRef.current = true; };
+    const end = () => { innerDragRef.current = false; };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    window.addEventListener("dragstart", start);
+    window.addEventListener("dragend", end);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+      window.removeEventListener("dragstart", start);
+      window.removeEventListener("dragend", end);
+    };
+  }, []);
+  const dropZone = {
+    onDragOver: (e: React.DragEvent) => {
+      if (!canDrop || !isFileDrag(e) || document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDropping(true);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!dropping) return;
+      e.preventDefault();
+      setDropping(false);
+      if (hasFolder(e.dataTransfer.items)) return void toast.info("Não dá para enviar uma pasta. Arraste o arquivo.");
+      const files = Array.from(e.dataTransfer.files);
+      if (files.length) previewFirst(files);
+    },
   };
 
   const uploadToBucket = async (file: File, subfolder: string) => {
@@ -1702,7 +1823,18 @@ function Page() {
         </div>
 
         {/* CENTER — chat */}
-        <div className={`min-h-0 min-w-0 flex-col rounded-lg border bg-card ${selectedId ? "flex" : "hidden md:flex"}`}>
+        <div {...dropZone} className={`relative min-h-0 min-w-0 flex-col rounded-lg border bg-card ${selectedId ? "flex" : "hidden md:flex"}`}>
+          {dropping && canDrop && (
+            <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-card/95 p-6 text-center">
+              <div className="min-w-0 max-w-full">
+                <Paperclip className="mx-auto mb-2 h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                <p className="truncate font-medium">
+                  Solte para enviar a {contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "este contato"}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">Você confere antes de enviar.</p>
+              </div>
+            </div>
+          )}
           {!selectedId ? (
             <div className="grid flex-1 place-items-center text-center text-sm text-muted-foreground">
               <div>

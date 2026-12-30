@@ -8,6 +8,13 @@ export function kindOfFile(type: string): PastedKind {
   return "document";
 }
 
+type DragItems = ArrayLike<{ kind: string; webkitGetAsEntry?: () => { isDirectory: boolean } | null }>;
+
+/** Pasta arrastada chega como um arquivo vazio; precisa ser reconhecida antes de abrir a prévia. */
+export function hasFolder(items: DragItems): boolean {
+  return Array.from(items).some((i) => i.kind === "file" && !!i.webkitGetAsEntry?.()?.isDirectory);
+}
+
 /** Arquivos colados. Word e Excel copiam o texto junto com uma imagem dele: nesse caso vale o texto. */
 export function pastedFiles(data: { files: ArrayLike<File>; getData: (type: string) => string } | null): File[] {
   if (!data?.files.length || data.getData("text/plain").trim()) return [];

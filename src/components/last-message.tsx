@@ -15,6 +15,11 @@ export function mediaKind(type: string | null | undefined) {
   return MEDIA[`[${type}]` as keyof typeof MEDIA] as (typeof MEDIA)[keyof typeof MEDIA] | undefined;
 }
 
+/** O mesmo texto da prévia, sem ícone, para avisos. */
+export function lastMessageText(text: string) {
+  return MEDIA[text as keyof typeof MEDIA]?.label ?? text;
+}
+
 /** Prévia da última mensagem na lista de conversas. */
 export function LastMessage({ text }: { text: string | null | undefined }) {
   const media = MEDIA[text as keyof typeof MEDIA];
