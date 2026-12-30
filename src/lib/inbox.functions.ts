@@ -1,5 +1,6 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
-import { answeredOnlyByRobot, AUTOMATIC_ORIGINS, lastIsOurs, waitingSince } from "@/lib/waiting";
+import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
+import { claimsOnReply } from "@/lib/claim";
 import { matchesSearch } from "@/lib/conv-search";
 import { searchExcerpt } from "@/lib/highlight";
 import { createServerFn } from "@tanstack/react-start";
@@ -92,8 +93,8 @@ export const listConversations = createServerFn({ method: "GET" })
         return { ...r, match_id: hit?.id ?? null, match_text: hit?.text ?? lastMessageExcerpt(r.last_message, s) };
       }) as typeof list;
     }
-    const robot = await onlyRobotAnswered(context.supabase, list as any[]);
-    return list.map((c: any) => ({ ...c, waiting_since: waitingSince(c, robot) }));
+    const waiting = await waitingContexts(context.supabase, list as any[]);
+    return list.map((c: any) => ({ ...c, waiting_since: waitingSince(c, waiting.get(c.id)) }));
   });
 
 /** Trecho da última mensagem, se a busca bateu nela. Mídia fica como "[audio]" e tem prévia própria. */
@@ -102,26 +103,53 @@ function lastMessageExcerpt(text: string | null, term: string): string | null {
   return searchExcerpt([text], term);
 }
 
-/** Consulta só as conversas em que a última mensagem é nossa. Se falhar, a lista abre sem essa conferência. */
-async function onlyRobotAnswered(supabase: any, list: any[]): Promise<Set<string>> {
-  const ours = list.filter(lastIsOurs).slice(0, 100);
-  if (!ours.length) return new Set();
-  const since = (rows: any[]) => rows.map((c) => c.last_inbound_at as string).reduce((a, b) => (Date.parse(a) < Date.parse(b) ? a : b));
-  const sent = (rows: any[]) =>
-    supabase
-      .from("messages")
-      .select("conversation_id, timestamp")
-      .in("conversation_id", rows.map((c) => c.id))
-      .eq("from_me", true)
-      .gte("timestamp", since(rows))
-      .order("timestamp", { ascending: false })
-      .limit(1000);
-  const { data: automatic } = await sent(ours).in("origin", AUTOMATIC_ORIGINS);
-  const ids = new Set((automatic ?? []).map((m: any) => m.conversation_id));
-  const suspects = ours.filter((c) => ids.has(c.id));
-  if (!suspects.length) return new Set();
-  const { data: human, error } = await sent(suspects).or(`origin.is.null,origin.not.in.(${AUTOMATIC_ORIGINS.join(",")})`);
-  return error ? new Set() : answeredOnlyByRobot(suspects, automatic ?? [], human ?? []);
+/** Quantas mensagens olhar por conversa. Quem escreveu mais que isso sem resposta espera, no mínimo, desde a mais antiga delas. */
+const WAITING_MESSAGES = 30;
+/** Com cerca de 90 ids na consulta, o cabeçalho da resposta passa do limite do nginx e vem erro 502. */
+const IDS_PER_QUERY = 50;
+/** O registro de reabertura sai depois da mensagem que reabriu; a folga evita deixá-la de fora. */
+const REOPEN_SLACK_MS = 10 * 60_000;
+
+/** O que é preciso para calcular a espera. Se falhar, a lista abre com a data da última mensagem do cliente. */
+async function waitingContexts(supabase: any, list: any[]): Promise<Map<string, WaitingContext>> {
+  const ids = list.filter(needsWaitingContext).map((c) => c.id as string);
+  const chunks = Array.from({ length: Math.ceil(ids.length / IDS_PER_QUERY) }, (_, i) => ids.slice(i * IDS_PER_QUERY, (i + 1) * IDS_PER_QUERY));
+  const out = new Map<string, WaitingContext>();
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const [msgs, logs] = await Promise.all([
+        supabase
+          .from("conversations")
+          .select("id, messages(timestamp, from_me, origin, message_type)")
+          .in("id", chunk)
+          .order("timestamp", { referencedTable: "messages", ascending: false })
+          .limit(WAITING_MESSAGES, { referencedTable: "messages" }),
+        supabase
+          .from("activity_logs")
+          .select("entity_id, action, created_at, details")
+          .in("action", ["conversation_closed", "conversation_received"])
+          .in("entity_id", chunk)
+          .order("created_at", { ascending: false })
+          .limit(1000),
+      ]);
+      if (msgs.error || logs.error) {
+        console.warn("[espera] consulta falhou:", (msgs.error ?? logs.error).message);
+        return;
+      }
+      const closed = new Map<string, number>();
+      for (const l of logs.data as any[]) {
+        // "Recebida" também é gravada quando a conversa nasce; aí não houve fechamento.
+        if (l.action === "conversation_received" && !l.details?.reopened) continue;
+        const t = Date.parse(l.created_at) - (l.action === "conversation_received" ? REOPEN_SLACK_MS : 0);
+        closed.set(l.entity_id, Math.max(t, closed.get(l.entity_id) ?? -Infinity));
+      }
+      for (const c of msgs.data as any[]) {
+        const t = closed.get(c.id);
+        out.set(c.id, { messages: c.messages ?? [], closedAt: t === undefined ? null : new Date(t).toISOString() });
+      }
+    }),
+  );
+  return out;
 }
 
 export const conversationStatusCounts = createServerFn({ method: "GET" })
@@ -263,7 +291,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
       if (upErr) throw upErr;
     });
 
-    return { ok: true, retries };
+    return { ok: true, retries, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
   });
 
 export const sendInboxTemplate = createServerFn({ method: "POST" })
@@ -296,7 +324,7 @@ export const sendInboxTemplate = createServerFn({ method: "POST" })
       .from("conversations")
       .update({ last_message: body.slice(0, 200), last_message_at: now })
       .eq("id", data.conversation_id);
-    return { ok: true };
+    return { ok: true, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
   });
 
 /** Carrega a conversa (RLS), o remetente do provedor e aplica a janela de 24h da Meta. */
@@ -304,7 +332,7 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
   const { data: conv, error } = await supabase
     .from("conversations")
     .select(
-      "id, company_id, contact_id, instance_id, last_inbound_at, remote_jid, contacts(phone, name), instances(id, provider)"
+      "id, company_id, contact_id, instance_id, last_inbound_at, remote_jid, status, assigned_user_id, is_group, contacts(phone, name), instances(id, provider)"
     )
     .eq("id", conversation_id)
     .maybeSingle();
@@ -319,6 +347,24 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
   const sender = await getSender(String((conv as any).instance_id));
   const number = toWaNumber(String(phone));
   return { conv, number, sender };
+}
+
+/**
+ * Depois de enviar: a pendente sem dono passa a ser de quem respondeu. Nunca toma a conversa que
+ * alguém pegou nesse meio tempo, e uma falha aqui não invalida a mensagem, que já saiu.
+ */
+async function claimOnReply(supabase: any, conv: any, userId: string): Promise<boolean> {
+  if (!claimsOnReply(conv)) return false;
+  const { data, error } = await supabase
+    .from("conversations")
+    .update({ assigned_user_id: userId, status: "open" })
+    .eq("id", conv.id)
+    .eq("status", "pending")
+    .is("assigned_user_id", null)
+    .select("id");
+  if (error || !data?.length) return false;
+  await logConvEvent(supabase, conv.company_id, userId, "conversation_opened", conv.id);
+  return true;
 }
 
 /** Resposta citada: só cita se a mensagem é desta conversa e tem id no WhatsApp. */
@@ -415,7 +461,7 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
       .from("conversations")
       .update({ last_message: preview, last_message_at: new Date().toISOString() })
       .eq("id", data.conversation_id);
-    return { ok: true };
+    return { ok: true, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
   });
 
 export const sendInboxAudio = createServerFn({ method: "POST" })
@@ -454,7 +500,7 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
       .from("conversations")
       .update({ last_message: "[audio]", last_message_at: new Date().toISOString() })
       .eq("id", data.conversation_id);
-    return { ok: true, message_id: messageId };
+    return { ok: true, message_id: messageId, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
   });
 
 export const assignConversation = createServerFn({ method: "POST" })
@@ -880,13 +926,45 @@ export const claimConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const me = String(context.userId);
+    // Só pega se ninguém pegou: de dois cliques ao mesmo tempo, o banco deixa passar um.
+    const { data: rows, error } = await context.supabase
       .from("conversations")
-      .update({ assigned_user_id: String(context.userId), status: "open" })
-      .eq("id", data.id);
+      .update({ assigned_user_id: me, status: "open" })
+      .eq("id", data.id)
+      .is("assigned_user_id", null)
+      .select("id");
     if (error) throw new Error(error.message);
-    const profile = await getProfile(context.supabase, String(context.userId));
-    await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_opened", data.id);
+    if (!rows?.length) {
+      const { data: conv } = await context.supabase.from("conversations").select("assigned_user_id").eq("id", data.id).maybeSingle();
+      if (!conv) throw new Error("Conversa não encontrada");
+      if (conv.assigned_user_id === me) return { ok: true as const, takenBy: null };
+      const { data: owner } = conv.assigned_user_id
+        ? await context.supabase.from("users").select("name").eq("id", conv.assigned_user_id).maybeSingle()
+        : { data: null };
+      return { ok: false as const, takenBy: owner?.name ?? "Outro atendente" };
+    }
+    const profile = await getProfile(context.supabase, me);
+    await logConvEvent(context.supabase, profile.company_id, me, "conversation_opened", data.id);
+    return { ok: true as const, takenBy: null };
+  });
+
+/** Desfaz o "Pegar": a conversa volta a ficar sem dono, se ainda for de quem pegou. */
+export const releaseConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; status: "open" | "pending" }) =>
+    z.object({ id: z.string().uuid(), status: z.enum(["open", "pending"]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("conversations")
+      .update({ assigned_user_id: null, status: data.status })
+      .eq("id", data.id)
+      .eq("assigned_user_id", String(context.userId))
+      .eq("status", "open")
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("A conversa já mudou depois disso. Confira o responsável.");
     return { ok: true };
   });
 

@@ -139,7 +139,9 @@ docs/                      documentação
 - **"Apenas as minhas"** é lembrado por usuário e navegador (`inbox:mine:<id>`). Enquanto está ligado, o botão "Só as minhas" fica à vista na lista, porque Pendentes não têm responsável e a aba fica vazia.
 
 ### Espera do cliente até a resposta
-- `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts` com `last_inbound_at` e `last_message_at`. Sem coluna nova.
+- `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
+- Consultas com lista de ids: no máximo 50 por vez. Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.
+- "Aguardando há mais tempo" (padrão em Pendentes) segue essa espera (`waitingFirst`); as já respondidas ficam depois.
 - A espera termina quando uma pessoa responde (Zapin ou celular) ou a conversa é fechada. Abrir a conversa não termina. Mensagens de robô, resposta automática, IA e campanha ou agendada não contam como resposta.
 - Conta desde a última mensagem do cliente. "Próxima ao fechar" usa a mesma regra. Em grupo vale a não lida, como antes.
 - **Filtro "Esperando resposta":** botão abaixo das abas, com a quantidade na aba e na fila abertas; ordena da espera mais longa para a mais curta (`onlyWaiting`). Some em Fechadas, durante a busca e quando ninguém espera. Não fica salvo entre visitas.
@@ -246,6 +248,12 @@ docs/                      documentação
 
 ### 7.3 Ciclo da conversa
 `pending` (nova, sem responsável) → **Pegar atendimento** (`claimConversation`: `open` + `assigned_user_id`) ou **Transferir** → **Fechar** (`closed`) → nova mensagem do cliente → `pending`. Ações gravam `activity_logs` (`conversation_opened/closed/transferred`, `messages_forwarded`) por `logConvEvent`.
+
+Regras de quem atende (`src/lib/claim.ts`):
+- **Pegar** aparece em toda conversa sem responsável, pendente ou aberta (o robô transfere para a fila como aberta). Grupo só quando pendente. Em Abertas, a linha mostra "Sem dono".
+- Só pega se ninguém pegou: a condição vai no próprio UPDATE. Quem perde a disputa vê o nome de quem pegou.
+- **Responder a uma pendente sem dono já pega** (texto, áudio, arquivo e template), depois de a mensagem sair (`claimOnReply`). Em aberta sem dono, responder não pega.
+- Os dois têm "Desfazer" (`releaseConversation`), que só vale se a conversa ainda for de quem pegou. No template da Meta não há aviso nem Desfazer.
 
 ### 7.4 Agendamentos e campanhas
 Campanha → linhas em `campaign_recipients` + um `schedule` (`once`) por contato, com `next_run_at` escalonado. pg_cron (1/min) → `run-schedules` (até 50 por vez): envia pelo provedor da instância (Meta: só template aprovado, `buildTemplateComponents`), grava `schedule_executions`, marca `sent`/`error` ou calcula o próximo `next_run_at` (recorrentes); atualiza contadores/status da campanha.

@@ -77,11 +77,12 @@ import { outbox, useOutbox } from "@/lib/outbox";
 import { readResume, resumeConversation, saveResume, type InboxFilter, type ReplyTarget } from "@/lib/inbox-resume";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
+import { canClaim } from "@/lib/claim";
 import { countNewAfter } from "@/lib/conv-search";
 import { friendlyText, mapUrl } from "@/lib/message-text";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { nextConversation } from "@/lib/next-conversation";
-import { onlyWaiting } from "@/lib/waiting";
+import { onlyWaiting, waitingFirst } from "@/lib/waiting";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { hasFolder, kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
@@ -154,6 +155,7 @@ import {
   listTeamUsers,
   listQueuesForSelect,
   claimConversation,
+  releaseConversation,
 } from "@/lib/inbox.functions";
 
 
@@ -298,6 +300,7 @@ function Page() {
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
   const claimFn = useServerFn(claimConversation);
+  const releaseFn = useServerFn(releaseConversation);
 
 
   const { session, profile, hasAnyRole } = useAuth();
@@ -706,6 +709,34 @@ function Page() {
     () => new Set(pendingSends.filter((p) => p.state === "failed").map((p) => p.conversationId)),
     [pendingSends],
   );
+  const refreshOwner = (id: string) => {
+    qc.invalidateQueries({ queryKey: ["inbox-conv", id] });
+    qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+  };
+  /** A conversa passou a ser do atendente. Desfazer devolve como estava, sem dono. */
+  const claimedToast = (id: string, title: string, was: "open" | "pending", description?: string) =>
+    toast.success(title, {
+      description,
+      duration: UNDO_MS,
+      action: {
+        label: "Desfazer",
+        onClick: () => {
+          markOwnChange([id]);
+          releaseFn({ data: { id, status: was } })
+            .then(() => {
+              toast.success(was === "pending" ? "A conversa voltou para Pendentes" : "A conversa voltou a ficar sem responsável");
+              refreshOwner(id);
+            })
+            .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
+        },
+      },
+    });
+  const claimedByReply = (r: { claimed?: boolean } | undefined, id: string, to?: string) => {
+    if (!r?.claimed) return;
+    claimedToast(id, "Atendimento iniciado", "pending", `Você respondeu${to ? ` ${to}` : ""} e agora é o responsável.`);
+    refreshOwner(id);
+  };
   const dispatchSend = (p: PendingSend) =>
     void outbox.enqueue(async () => {
       try {
@@ -722,9 +753,11 @@ function Page() {
             },
           });
           autoTranscribe(r?.message_id, p.conversationId);
+          claimedByReply(r, p.conversationId, p.to);
         } else {
           const res: any = await sendFn({ data: { conversation_id: p.conversationId, text: p.text, reply_to_message_id: p.replyToId } });
           if (res?.retries) toast.success(`Enviada após ${plural(res.retries, "nova tentativa automática", "novas tentativas automáticas")}`);
+          claimedByReply(res, p.conversationId, p.to);
         }
         await qc.refetchQueries({ queryKey: ["inbox-msgs", p.conversationId] });
         qc.invalidateQueries({ queryKey: ["inbox-convs"] });
@@ -1113,15 +1146,19 @@ function Page() {
     });
 
   const claimMut = useMutation({
-    mutationFn: () => claimFn({ data: { id: selectedId! } }),
-    onSuccess: () => {
-      toast.success("Atendimento iniciado");
-      qc.invalidateQueries({ queryKey: ["inbox-conv", selectedId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-      qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    mutationFn: (v: { id: string; was: "open" | "pending" }) => claimFn({ data: { id: v.id } }),
+    onSuccess: (r, v) => {
+      if (r.ok) claimedToast(v.id, "Atendimento iniciado", v.was);
+      else toast.info(`${r.takenBy} acabou de pegar esta conversa`, { description: "Ela continua com quem pegou primeiro." });
+      refreshOwner(v.id);
+      if (r.ok && selectedIdRef.current === v.id) focusComposer();
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao atender")),
   });
+  const claimable = canClaim(conv as any);
+  const claim = () => {
+    if (selectedId && claimable && !claimMut.isPending) claimMut.mutate({ id: selectedId, was: (conv as any).status });
+  };
 
   // Em Pendentes, o padrão é quem espera há mais tempo primeiro.
   const effectiveSort: SortMode = filter === "pending" && sort === "recent" ? "oldest" : sort;
@@ -1133,8 +1170,7 @@ function Page() {
     const ts = (v: string | null) => (v ? new Date(v).getTime() : 0);
     switch (effectiveSort) {
       case "oldest":
-        arr.sort((a, b) => ts(a.last_message_at) - ts(b.last_message_at));
-        break;
+        return waitingFirst(arr);
       case "unread":
         arr.sort((a, b) => {
           const u = (b.unread_count ?? 0) - (a.unread_count ?? 0);
@@ -1255,7 +1291,7 @@ function Page() {
       if (e.altKey && !e.ctrlKey && selectedIdRef.current) {
         const k = e.key.toLowerCase();
         const cv = conv as any;
-        if (k === "p" && cv?.status === "pending" && !cv?.assigned_user_id) { e.preventDefault(); claimMut.mutate(); return; }
+        if (k === "p" && canClaim(cv)) { e.preventDefault(); claim(); return; }
         if (k === "c" && cv && cv.status !== "closed") { e.preventDefault(); statusMut.mutate("closed"); return; }
         if (k === "t") { e.preventDefault(); setTransferModalOpen(true); return; }
       }
@@ -1393,8 +1429,9 @@ function Page() {
           },
         });
         autoTranscribe(r?.message_id, selectedId);
+        claimedByReply(r, selectedId, currentName);
       } else {
-        await sendMediaFn({
+        const r = await sendMediaFn({
           data: {
             conversation_id: selectedId,
             storage_path: path,
@@ -1405,6 +1442,7 @@ function Page() {
             reply_to_message_id: replyTo?.id ?? null,
           },
         });
+        claimedByReply(r, selectedId, currentName);
       }
       clearReply(selectedId, replyTo?.id);
       URL.revokeObjectURL(pending.previewUrl);
@@ -1521,7 +1559,14 @@ function Page() {
       .channel(`inbox-${profile.company_id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: company }, onMessage("INSERT"))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: company }, onMessage("UPDATE"))
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: company }, refreshList)
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversations", filter: company }, (payload: any) => {
+        // Outro atendente pegou, transferiu ou fechou a conversa aberta aqui: o cabeçalho acompanha.
+        const id = selectedIdRef.current;
+        const shown: any = id && payload.new?.id === id ? qc.getQueryData(["inbox-conv", id]) : null;
+        if (shown && (shown.status !== payload.new.status || (shown.assigned_user_id ?? null) !== (payload.new.assigned_user_id ?? null)))
+          qc.invalidateQueries({ queryKey: ["inbox-conv", id] });
+        refreshList();
+      })
       .subscribe((status) => {
         const ok = status === "SUBSCRIBED";
         setLive(ok);
@@ -2028,6 +2073,7 @@ function Page() {
                     lastAt: formatListTime(c.last_message_at),
                     lastMessage: c.last_message ? lastMessageText(c.last_message) : null,
                     owner: c.assigned_user_id && !mine ? (c.assigned_user_id === userId ? "você" : (ownerNames.get(c.assigned_user_id) ?? "outro atendente")) : null,
+                    unowned: c.status === "open" && canClaim(c),
                     queue: c.queues?.name,
                   })}
                   onClick={() => (convSelectMode ? toggleConv() : openConversation(c.id, listTerm ? c.match_id : null))}
@@ -2111,6 +2157,12 @@ function Page() {
                           <span className="truncate">
                             {c.assigned_user_id === userId ? "Você" : (ownerNames.get(c.assigned_user_id) ?? "Outro")}
                           </span>
+                        </span>
+                      )}
+                      {/* Em Pendentes ninguém tem dono; em Abertas, é o que falta alguém pegar. */}
+                      {c.status === "open" && canClaim(c) && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground">
+                          <UserPlus className="h-3 w-3 shrink-0" aria-hidden="true" /> Sem dono
                         </span>
                       )}
                       {unread && (
@@ -2213,13 +2265,12 @@ function Page() {
                 <div className="flex shrink-0 items-center justify-end gap-1.5">
                   {(() => {
                     const cv = conv as any;
-                    const canClaim = cv?.status === "pending" && !cv?.assigned_user_id;
                     const isClosed = cv?.status === "closed";
                     const ct = cv?.contacts;
                     return (
                       <>
-                        {canClaim ? (
-                          <Button size="sm" className={HEADER_WIDE} onClick={() => claimMut.mutate()} disabled={claimMut.isPending} title="Pegar atendimento (Alt+P)">
+                        {claimable ? (
+                          <Button size="sm" className={HEADER_WIDE} onClick={claim} disabled={claimMut.isPending} title="Pegar atendimento (Alt+P)">
                             <UserPlus className="h-4 w-4" /> Pegar atendimento
                           </Button>
                         ) : isClosed ? (
@@ -2297,7 +2348,7 @@ function Page() {
                                 <CheckSquare className="h-4 w-4" /> Selecionar mensagens
                               </DropdownMenuItem>
                             )}
-                            {canClaim && (
+                            {claimable && (
                               <DropdownMenuItem onSelect={() => statusMut.mutate("closed")}>
                                 <CheckCircle2 className="h-4 w-4" /> Fechar conversa
                               </DropdownMenuItem>
@@ -2476,8 +2527,8 @@ function Page() {
                 )}
               </div>
               <div className="border-t p-3">
-                {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
-                  <Button className={`mb-2 flex w-full ${HEADER_NARROW}`} onClick={() => claimMut.mutate()} disabled={claimMut.isPending}>
+                {claimable && (
+                  <Button className={`mb-2 flex w-full ${HEADER_NARROW}`} onClick={claim} disabled={claimMut.isPending}>
                     <UserPlus className="h-4 w-4" /> Pegar atendimento
                   </Button>
                 )}

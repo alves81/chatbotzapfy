@@ -12,6 +12,8 @@ type LabelInput = {
   lastAt?: string | null;
   lastMessage?: string | null;
   owner?: string | null;
+  /** Aberta e sem responsável. */
+  unowned?: boolean;
   queue?: string | null;
 };
 
@@ -31,6 +33,7 @@ export function conversationLabel(c: LabelInput): string {
     message && `última mensagem: ${message}`,
     !c.waiting && c.lastAt,
     c.owner && `responsável: ${c.owner}`,
+    c.unowned && "sem responsável",
     c.queue && `fila ${c.queue}`,
   ]
     .filter(Boolean)
