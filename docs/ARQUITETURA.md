@@ -112,6 +112,11 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Próxima conversa, textos do balão e gaveta do contato
+- **Próxima ao fechar:** o aviso "Conversa fechada" oferece quem espera resposta há mais tempo na aba e fila abertas ou, sem ninguém esperando, a de baixo na lista. Nunca a de outro atendente (`src/lib/next-conversation.ts`).
+- **Textos do balão:** `friendlyText` (`src/lib/message-text.ts`) troca, só na tela, "[mensagem não suportada: x]" e o JSON cru gravado até 12/12/2026. Localização vira link do Google Maps. O banco não muda.
+- **Gaveta do contato:** abaixo de 1024px, responsável, fila e notas abrem ao tocar no nome do contato ou em "Dados, fila e notas" no menu. É o mesmo `contextPanel` da coluna da direita.
+
 ### Busca em todas as abas e botão de mensagens novas
 - **Busca:** com texto no campo, `listConversations` recebe `status: "all"` e olha as 1000 conversas mais recentes (sem busca, 300). A tela mostra primeiro as da aba e fila abertas e, abaixo, "Em outras abas". Comparação em `matchesSearch` (`src/lib/conv-search.ts`): ignora acento e aceita telefone formatado. O texto das mensagens antigas ainda diferencia acento, porque é procurado no banco.
 - **Mensagens novas:** quem está lendo as antigas vê "2 novas" acima do campo. Conta só as do cliente depois da última vista (`countNewAfter`); some ao chegar ao fim.

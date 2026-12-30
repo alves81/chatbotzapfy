@@ -24,6 +24,7 @@ import {
   Paperclip,
   Image as ImageIcon,
   Video as VideoIcon,
+  MapPin,
   Mic,
   X,
   Music,
@@ -71,6 +72,9 @@ import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
 import { countNewAfter } from "@/lib/conv-search";
+import { friendlyText, mapUrl } from "@/lib/message-text";
+import { nextConversation } from "@/lib/next-conversation";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { hasFolder, kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
 import { filterByQueue, NO_QUEUE, queueSegments as segmentsByQueue, type QueueSegment } from "@/lib/queue-filter";
@@ -342,6 +346,15 @@ function Page() {
   const setReplyTo = (r: ReplyTarget | null) => { if (selectedId) setReplies((m) => withEntry(m, selectedId, r)); };
   // Busca dentro da conversa aberta: "jump" é a mensagem para onde a tela deve ir.
   const [convSearchOpen, setConvSearchOpen] = useState(false);
+  // Gaveta com responsável, fila e notas, para telas sem a coluna da direita.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => setDetailsOpen(false), [selectedId]);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const close = () => setDetailsOpen(false);
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, []);
   const [convSearch, setConvSearch] = useState("");
   const [convSearchTerm, setConvSearchTerm] = useState("");
   const [hitIndex, setHitIndex] = useState(0);
@@ -982,24 +995,37 @@ function Page() {
       statusFn({ data: { id: selectedId!, status: s } }),
     onMutate: () => {
       if (selectedId) markOwnChange([selectedId]);
-      return { id: selectedId, prev: ((conv as any)?.status ?? null) as "open" | "pending" | "closed" | null };
+      return {
+        id: selectedId,
+        prev: ((conv as any)?.status ?? null) as "open" | "pending" | "closed" | null,
+        // Escolhida antes de a conversa sair da lista.
+        next: selectedId ? nextConversation(sortedConvs, selectedId, userId ?? null) : null,
+      };
     },
     onSuccess: (_r, s, ctx) => {
       refreshConv(ctx?.id ?? selectedId);
       if (!ctx?.id || !ctx.prev || ctx.prev === s) return;
       const convId = ctx.id;
       const prev = ctx.prev;
+      const undo = {
+        label: "Desfazer",
+        onClick: () => {
+          markOwnChange([convId]);
+          statusFn({ data: { id: convId, status: prev } })
+            .then(() => refreshConv(convId))
+            .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
+        },
+      };
+      const next = s === "closed" ? ctx.next : null;
       toast.success(STATUS_DONE[s] ?? "Status atualizado", {
         duration: UNDO_MS,
-        action: {
-          label: "Desfazer",
-          onClick: () => {
-            markOwnChange([convId]);
-            statusFn({ data: { id: convId, status: prev } })
-              .then(() => refreshConv(convId))
-              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
-          },
-        },
+        ...(next
+          ? {
+              description: `A seguir: ${contactDisplayName(next.contacts?.name, next.contacts?.phone) || "sem nome"}`,
+              action: { label: "Próxima", onClick: () => openConversation(next.id) },
+              cancel: undo,
+            }
+          : { action: undo }),
       });
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao atualizar status")),
@@ -1475,6 +1501,88 @@ function Page() {
 
 
 
+  // Ao lado da conversa em telas largas; numa gaveta nas menores.
+  const contextPanel = (
+    <>
+      <div>
+        <p className="text-xs font-medium uppercase text-muted-foreground">Contato</p>
+        <p className="text-sm font-semibold">{contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "—"}</p>
+        <p className="text-xs tabular-nums text-muted-foreground">{formatPhoneDisplay((conv as any)?.contacts?.phone)}</p>
+        {(conv as any)?.contacts?.email && (
+          <p className="text-xs text-muted-foreground">{(conv as any).contacts.email}</p>
+        )}
+      </div>
+      <div>
+        <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Responsável</p>
+        <Select
+          value={(conv as any)?.assigned_user_id ?? "__none"}
+          onValueChange={(v) => assignMut.mutate({ user_id: v === "__none" ? null : v })}
+        >
+          <SelectTrigger className="h-8">
+            <SelectValue placeholder="Atribuir…" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none">Sem responsável</SelectItem>
+            {users.map((u: any) => (
+              <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div>
+        <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Fila</p>
+        <Select
+          value={(conv as any)?.queue_id ?? "__none"}
+          onValueChange={(v) => assignMut.mutate({ queue_id: v === "__none" ? null : v })}
+        >
+          <SelectTrigger className="h-8">
+            <SelectValue placeholder="Fila…" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none">Sem fila</SelectItem>
+            {queues.map((q: any) => (
+              <SelectItem key={q.id} value={q.id}><QueueChip queue={q} /></SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="border-t pt-3">
+        <p className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-muted-foreground">
+          <StickyNote className="h-3 w-3" /> Notas internas
+        </p>
+        <div className="mb-2 space-y-2">
+          {notes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma nota.</p>}
+          {notes.map((n: any) => (
+            <div key={n.id} className="rounded border border-warning/30 bg-warning/5 p-2 text-xs">
+              <div className="mb-0.5 flex items-center justify-between text-xs text-muted-foreground">
+                <span>{n.users?.name ?? "?"}</span>
+                <span>{new Date(n.created_at).toLocaleString("pt-BR")}</span>
+              </div>
+              <p>{n.content}</p>
+            </div>
+          ))}
+        </div>
+        <Textarea
+          rows={2}
+          value={noteDraft}
+          onChange={(e) => selectedId && setNoteDrafts((m) => withEntry(m, selectedId, e.target.value))}
+          placeholder="Adicionar nota interna…"
+          className="text-xs"
+        />
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2 w-full"
+          onClick={() => selectedId && noteMut.mutate({ id: selectedId, content: noteDraft })}
+          disabled={!noteDraft.trim() || noteMut.isPending}
+        >
+          Adicionar nota
+        </Button>
+      </div>
+    </>
+  );
+
   return (
     <AppShell title="Atendimento" hideMobileNav={!!selectedId} compact>
       <CollapseSidebarOnChat active={!!selectedId} />
@@ -1918,7 +2026,13 @@ function Page() {
                   isGroup={(conv as any)?.is_group}
                   className="hidden h-9 w-9 sm:flex"
                 />
-                <div className="min-w-0 flex-auto">
+                <div className="relative min-w-0 flex-auto">
+                  <button
+                    type="button"
+                    className="absolute -inset-1 z-10 rounded-md sm:-left-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                    aria-label="Ver dados do contato, fila e notas"
+                    onClick={() => setDetailsOpen(true)}
+                  />
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 
                     {(conv as any)?.is_group && (
@@ -1929,6 +2043,7 @@ function Page() {
                     <span className="truncate">
                       {contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "…"}
                     </span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground lg:hidden" aria-hidden="true" />
                   </p>
                   <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
                     <span className="truncate">
@@ -1995,6 +2110,9 @@ function Page() {
                           <DropdownMenuContent align="end" className="w-52">
                             <DropdownMenuItem className="sm:hidden" onSelect={openConvSearch}>
                               <Search className="h-4 w-4" /> Buscar nesta conversa
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="lg:hidden" onSelect={() => setDetailsOpen(true)}>
+                              <StickyNote className="h-4 w-4" /> Dados, fila e notas
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setContactModalOpen(true)}>
                               {hasName ? <UserCog className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
@@ -2452,88 +2570,17 @@ function Page() {
         {/* RIGHT — context */}
         <div className={`hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-3 ${selectedId ? "lg:flex" : ""}`}>
           {!selectedId ? null : (
-            <>
-              <div>
-                <p className="text-xs font-medium uppercase text-muted-foreground">Contato</p>
-                <p className="text-sm font-semibold">{contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "—"}</p>
-                <p className="text-xs tabular-nums text-muted-foreground">{formatPhoneDisplay((conv as any)?.contacts?.phone)}</p>
-                {(conv as any)?.contacts?.email && (
-                  <p className="text-xs text-muted-foreground">{(conv as any).contacts.email}</p>
-                )}
-              </div>
-              <div>
-                <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Responsável</p>
-                <Select
-                  value={(conv as any)?.assigned_user_id ?? "__none"}
-                  onValueChange={(v) => assignMut.mutate({ user_id: v === "__none" ? null : v })}
-                >
-                  <SelectTrigger className="h-8">
-                    <SelectValue placeholder="Atribuir…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">Sem responsável</SelectItem>
-                    {users.map((u: any) => (
-                      <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Fila</p>
-                <Select
-                  value={(conv as any)?.queue_id ?? "__none"}
-                  onValueChange={(v) => assignMut.mutate({ queue_id: v === "__none" ? null : v })}
-                >
-                  <SelectTrigger className="h-8">
-                    <SelectValue placeholder="Fila…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">Sem fila</SelectItem>
-                    {queues.map((q: any) => (
-                      <SelectItem key={q.id} value={q.id}><QueueChip queue={q} /></SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="border-t pt-3">
-                <p className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-muted-foreground">
-                  <StickyNote className="h-3 w-3" /> Notas internas
-                </p>
-                <div className="mb-2 space-y-2">
-                  {notes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma nota.</p>}
-                  {notes.map((n: any) => (
-                    <div key={n.id} className="rounded border border-warning/30 bg-warning/5 p-2 text-xs">
-                      <div className="mb-0.5 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>{n.users?.name ?? "?"}</span>
-                        <span>{new Date(n.created_at).toLocaleString("pt-BR")}</span>
-                      </div>
-                      <p>{n.content}</p>
-                    </div>
-                  ))}
-                </div>
-                <Textarea
-                  rows={2}
-                  value={noteDraft}
-                  onChange={(e) => selectedId && setNoteDrafts((m) => withEntry(m, selectedId, e.target.value))}
-                  placeholder="Adicionar nota interna…"
-                  className="text-xs"
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mt-2 w-full"
-                  onClick={() => selectedId && noteMut.mutate({ id: selectedId, content: noteDraft })}
-                  disabled={!noteDraft.trim() || noteMut.isPending}
-                >
-                  Adicionar nota
-                </Button>
-              </div>
-            </>
+            contextPanel
           )}
         </div>
       </div>
       </div>
+      <Sheet open={detailsOpen && !!selectedId} onOpenChange={setDetailsOpen}>
+        <SheetContent className="flex w-[85%] flex-col gap-3 overflow-y-auto p-4 lg:hidden" aria-describedby={undefined}>
+          <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+          {contextPanel}
+        </SheetContent>
+      </Sheet>
       {selectedId && (conv as any)?.contacts?.id && (
         <SaveContactModal
           open={contactModalOpen}
@@ -2728,7 +2775,10 @@ function quoteFrom(m: InboxMessage): Quote {
   const media = mediaKind(m.message_type);
   return {
     type: m.message_type,
-    text: String(m.content ?? m.caption ?? (m.message_type === "document" ? m.file_name : null) ?? (media ? "" : `[${m.message_type}]`)),
+    text:
+      m.message_type === "location"
+        ? (m.caption ?? "")
+        : friendlyText(String(m.content ?? m.caption ?? (m.message_type === "document" ? m.file_name : null) ?? (media ? "" : "Mensagem não suportada"))),
     imageUrl: m.message_type === "image" ? m.media_url : null,
     mine: isOutbound(m.from_me),
   };
@@ -2847,7 +2897,22 @@ function MessageBubble({
         {m.message_type === "sticker" && m.media_url && (
           <img src={m.media_url} alt="" className="mb-1 h-24 w-24" />
         )}
-        {(m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction"
+        {m.message_type === "location" && (
+          <>
+            {mapUrl(m.content) ? (
+              <a href={mapUrl(m.content)!} target="_blank" rel="noreferrer" className="flex items-center gap-1 underline">
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> Localização: ver no mapa
+              </a>
+            ) : (
+              <p className="flex items-center gap-1"><MapPin className="h-4 w-4 shrink-0" aria-hidden="true" /> Localização</p>
+            )}
+            {m.caption && <p className="whitespace-pre-wrap">{m.caption}</p>}
+          </>
+        )}
+        {m.message_type === "unknown" && (
+          <p className="italic opacity-75">{friendlyText(m.content || "[mensagem não suportada]")}</p>
+        )}
+        {m.message_type !== "location" && m.message_type !== "unknown" && (m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction"
               ? `Reagiu com ${m.content}`
               : splitHighlight(String(m.content ?? m.caption ?? ""), highlight ?? "").map((p, i) =>
                   p.hit ? (
@@ -2863,8 +2928,10 @@ function MessageBubble({
             <ListChecks className="h-3 w-3 shrink-0" aria-hidden /> Escolheu: <span className="font-medium text-foreground">{m.bot_choice}</span>
           </p>
         )}
-        {m.message_type !== "text" && !m.media_url && !m.content && (
-          <p className="italic opacity-75">[{m.message_type}]</p>
+        {!["text", "location", "unknown"].includes(m.message_type) && !m.media_url && !m.content && (
+          <p className="italic opacity-75">
+            {mediaKind(m.message_type) ? `${mediaKind(m.message_type)!.label} não carregou. Veja no celular.` : "Mensagem não suportada. Veja no celular."}
+          </p>
         )}
         {edited && m.original_text == null && (
           <p className="mt-1 text-xs italic text-muted-foreground dark:text-white/75">Editada: veja o texto novo no celular</p>
