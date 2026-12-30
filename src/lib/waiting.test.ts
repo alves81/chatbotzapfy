@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answeredOnlyByRobot, waitingSince } from "./waiting";
+import { answeredOnlyByRobot, onlyWaiting, waitingSince } from "./waiting";
 
 const none = new Set<string>();
 const T = (h: number) => `2026-12-30T${String(h).padStart(2, "0")}:00:00+00:00`;
@@ -28,6 +28,12 @@ describe("waitingSince", () => {
     expect(waitingSince(row({ last_inbound_at: null }), none)).toBeNull();
     expect(waitingSince(row({ last_inbound_at: null, unread_count: 1 }), none)).toBe(T(10));
   });
+});
+
+it("onlyWaiting: tira quem não espera e põe a espera mais longa primeiro", () => {
+  const rows = [{ waiting_since: T(11) }, { waiting_since: null }, { waiting_since: T(9) }];
+  expect(onlyWaiting(rows).map((r) => r.waiting_since)).toEqual([T(9), T(11)]);
+  expect(rows[0].waiting_since).toBe(T(11));
 });
 
 describe("answeredOnlyByRobot", () => {

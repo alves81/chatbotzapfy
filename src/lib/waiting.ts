@@ -36,3 +36,8 @@ export function answeredOnlyByRobot(rows: Row[], automatic: Sent[], human: Sent[
     sent.some((m) => m.conversation_id === c.id && at(m.timestamp) >= at(c.last_inbound_at));
   return new Set(rows.filter((c) => lastIsOurs(c) && after(automatic, c) && !after(human, c)).map((c) => c.id));
 }
+
+/** Só quem espera resposta, da espera mais longa para a mais curta. */
+export function onlyWaiting<T extends { waiting_since: string | null }>(rows: T[]): T[] {
+  return rows.filter((c) => c.waiting_since).sort((a, b) => at(a.waiting_since) - at(b.waiting_since));
+}

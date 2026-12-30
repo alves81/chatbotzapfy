@@ -75,6 +75,7 @@ import { withEntry } from "@/lib/by-conversation";
 import { countNewAfter } from "@/lib/conv-search";
 import { friendlyText, mapUrl } from "@/lib/message-text";
 import { nextConversation } from "@/lib/next-conversation";
+import { onlyWaiting } from "@/lib/waiting";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { hasFolder, kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
@@ -309,6 +310,7 @@ function Page() {
   const { profile, hasAnyRole } = useAuth();
   const [filter, setFilter] = useState<InboxFilter>(() => readResume()?.filter ?? "open");
   const [mine, setMine] = useState(false);
+  const [waitingOnly, setWaitingOnly] = useState(false);
   // Fila escolhida na barra, lembrada por atendente neste navegador.
   const userId = (profile as any)?.id as string | undefined;
   const [queueFilter, setQueueFilter] = useState<Omit<QueueSegment, "count"> | null>(null);
@@ -1095,11 +1097,15 @@ function Page() {
     }
     return arr;
   }, [convs, effectiveSort]);
-  const sortedAll = useMemo(
-    () => (listTerm && filter !== "all" ? sortedRows.filter((c) => c.status === filter) : sortedRows),
-    [sortedRows, listTerm, filter],
-  );
+  // A busca procura em tudo, e em Fechadas ninguém espera.
+  const canFilterWaiting = !listTerm && filter !== "closed";
+  const waitingActive = waitingOnly && canFilterWaiting;
+  const sortedAll = useMemo(() => {
+    const rows = listTerm && filter !== "all" ? sortedRows.filter((c) => c.status === filter) : sortedRows;
+    return waitingActive ? onlyWaiting(rows) : rows;
+  }, [sortedRows, listTerm, filter, waitingActive]);
   const sortedConvs = useMemo(() => filterByQueue(sortedAll, queueFilter?.id ?? null), [sortedAll, queueFilter]);
+  const waitingCount = useMemo(() => sortedConvs.filter((c) => c.waiting_since).length, [sortedConvs]);
   const queueSegments = useMemo(() => segmentsByQueue(sortedAll, queueFilter), [sortedAll, queueFilter]);
   // Resultados da busca que a aba ou a fila escolhida esconderia.
   const otherConvs = useMemo(() => {
@@ -1689,7 +1695,9 @@ function Page() {
                         <SelectItem value="name">Por nome (A-Z)</SelectItem>
                       </SelectContent>
                     </Select>
-                    {filter === "pending" && sort === "recent" && (
+                    {waitingActive ? (
+                      <p className="text-xs text-muted-foreground">Em Esperando resposta, quem espera há mais tempo vem primeiro.</p>
+                    ) : filter === "pending" && sort === "recent" && (
                       <p className="text-xs text-muted-foreground">Em Pendentes, quem espera há mais tempo vem primeiro.</p>
                     )}
                   </div>
@@ -1814,6 +1822,21 @@ function Page() {
             )}
 
 
+            {canFilterWaiting && (waitingActive || waitingCount > 0) && (
+              <button
+                type="button"
+                aria-pressed={waitingActive}
+                onClick={() => setWaitingOnly((v) => !v)}
+                title={waitingActive ? "Mostrar todas as conversas" : "Mostrar só quem espera resposta, da espera mais longa para a mais curta"}
+                className={`mb-0! inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  waitingActive ? "border-primary bg-primary/10 text-foreground dark:bg-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                Esperando resposta <span className="font-semibold tabular-nums text-foreground">{waitingCount}</span>
+                {waitingActive && <X className="h-3.5 w-3.5" aria-hidden="true" />}
+              </button>
+            )}
             {(queueSegments.length > 1 || queueFilter) && (
               <QueueFiberBar segments={queueSegments} selectedId={queueFilter?.id ?? null} onSelect={chooseQueue} className="mt-3" />
             )}
@@ -1856,7 +1879,9 @@ function Page() {
             {convsState === "ready" && !listTerm && sortedConvs.length === 0 && (
               <div className="space-y-1 p-6 text-center text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">
-                  {{ open: "Nenhuma conversa aberta", pending: "Nenhuma conversa pendente", closed: "Nenhuma conversa fechada", all: "Nenhuma conversa" }[filter]}
+                  {waitingActive
+                    ? "Ninguém esperando resposta"
+                    : { open: "Nenhuma conversa aberta", pending: "Nenhuma conversa pendente", closed: "Nenhuma conversa fechada", all: "Nenhuma conversa" }[filter]}
                   {queueFilter && (queueFilter.id === NO_QUEUE ? " sem fila" : ` em ${queueFilter.name}`)}
                 </p>
                 {queueFilter && (
@@ -1864,7 +1889,12 @@ function Page() {
                     Ver todas as filas
                   </Button>
                 )}
-                <p className={queueFilter ? "hidden" : undefined}>
+                {waitingActive && (
+                  <Button size="sm" variant="outline" className="my-1" onClick={() => setWaitingOnly(false)}>
+                    Mostrar todas as conversas
+                  </Button>
+                )}
+                <p className={queueFilter || waitingActive ? "hidden" : undefined}>
                   {filter === "pending"
                     ? "Ninguém esperando atendimento agora."
                     : "Use o botão + para iniciar uma conversa."}
