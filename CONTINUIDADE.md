@@ -6,8 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `3e4cfd4` (cabeçalho no celular, botões maiores, número já escolhido, trecho na busca e "Só as minhas" lembrado, publicado em 30/12/2026 às 16:25 UTC, 13:25 em Brasília), já na `main`.
-- **Pronto e não publicado:** clique na busca abre na mensagem encontrada, na branch `feat/abrir-na-mensagem`. Aguarda OK para publicar e juntar.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `b9b7581` (clique na busca abre na mensagem encontrada, publicado em 30/12/2026 às 16:36 UTC, 13:36 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -45,7 +44,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Claude (abrir na mensagem encontrada) — NÃO PUBLICADO
+### 30/12/2026 — Claude (abrir na mensagem encontrada) — PUBLICADO 16:36 UTC
 - Branch `feat/abrir-na-mensagem`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - Enviar uma mensagem com a tela parada numa antiga agora desce até o fim; antes, vindo de um link, ficava parada.
 - **Testado com servidor falso:** mensagem recente e antiga (busca páginas anteriores), conversa já aberta, clicar de novo, "Ir para a última", enviar, mensagem nova chegando, busca por nome, celular. Rascunho, gravação e rolagem repetidos. Tipos, 205 testes e build ok.
