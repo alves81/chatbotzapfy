@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { inChunks } from "@/lib/in-chunks";
 
 async function getCompanyId(supabase: any, userId: string) {
   const { data } = await supabase.from("users").select("company_id").eq("id", userId).maybeSingle();
@@ -169,13 +170,12 @@ export const contactsReport = createServerFn({ method: "POST" })
     const contactIds = (contacts ?? []).map((c: any) => c.id);
     let tagsAgg: { tag: string; color: string; count: number }[] = [];
     if (contactIds.length) {
-      const { data: links } = await context.supabase
-        .from("contact_tags")
-        .select("tag_id, tags(name, color)")
-        .in("contact_id", contactIds);
+      const links = await inChunks<any>(contactIds, (ids) =>
+        context.supabase.from("contact_tags").select("tag_id, tags(name, color)").in("contact_id", ids),
+      );
       const map = new Map<string, { tag: string; color: string; count: number }>();
-      for (const l of links ?? []) {
-        const t: any = (l as any).tags;
+      for (const l of links) {
+        const t = l.tags;
         if (!t?.name) continue;
         const k = t.name as string;
         const cur = map.get(k) ?? { tag: k, color: t.color ?? "#888", count: 0 };

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { inChunks } from "@/lib/in-chunks";
 import { MANAGER_ROLES, requireRole } from "@/lib/authz";
 import { phoneKey, phoneVariants, pickByPhone } from "./phone";
 
@@ -73,9 +74,10 @@ export const listContacts = createServerFn({ method: "POST" })
     const from = (data.page - 1) * data.page_size;
     const to = from + data.page_size - 1;
 
+    const columns: string = "id, name, phone, email, city, state, company_name, created_at";
     let q = context.supabase
       .from("contacts")
-      .select("id, name, phone, email, city, state, company_name, created_at", { count: "exact" })
+      .select(data.tag_id ? `${columns}, contact_tags!inner(tag_id)` : columns, { count: "exact" })
       .eq("company_id", profile.company_id)
       .order("created_at", { ascending: false })
       .range(from, to);
@@ -85,39 +87,21 @@ export const listContacts = createServerFn({ method: "POST" })
       q = q.or(`name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`);
     }
 
-    let contactIdsByTag: string[] | null = null;
-    if (data.tag_id) {
-      const { data: ct, error: ctErr } = await context.supabase
-        .from("contact_tags")
-        .select("contact_id")
-        .eq("company_id", profile.company_id)
-        .eq("tag_id", data.tag_id);
-      if (ctErr) throw new Error(ctErr.message);
-      contactIdsByTag = (ct ?? []).map((r: any) => r.contact_id);
-      if (contactIdsByTag.length === 0) return { rows: [], total: 0 };
-      q = q.in("id", contactIdsByTag);
-    }
+    if (data.tag_id) q = q.eq("contact_tags.tag_id", data.tag_id);
 
     const { data: rows, error, count } = await q;
     if (error) throw new Error(error.message);
 
     // load tags per contact
     const ids = (rows ?? []).map((r: any) => r.id);
-    let tagsByContact: Record<string, { id: string; name: string; color: string }[]> = {};
-    if (ids.length) {
-      const { data: links } = await context.supabase
-        .from("contact_tags")
-        .select("contact_id, tag:tags(id, name, color)")
-        .in("contact_id", ids);
-      for (const l of links ?? []) {
-        const arr = tagsByContact[(l as any).contact_id] ?? [];
-        if ((l as any).tag) arr.push((l as any).tag);
-        tagsByContact[(l as any).contact_id] = arr;
-      }
-    }
+    const tagsByContact: Record<string, { id: string; name: string; color: string }[]> = {};
+    const links = await inChunks<any>(ids, (part) =>
+      context.supabase.from("contact_tags").select("contact_id, tag:tags(id, name, color)").in("contact_id", part),
+    );
+    for (const l of links) if (l.tag) (tagsByContact[l.contact_id] ??= []).push(l.tag);
 
     return {
-      rows: (rows ?? []).map((r: any) => ({ ...r, tags: tagsByContact[r.id] ?? [] })),
+      rows: (rows ?? []).map(({ contact_tags: _, ...r }: any) => ({ ...r, tags: tagsByContact[r.id] ?? [] })),
       total: count ?? 0,
     };
   });
@@ -251,13 +235,10 @@ export const bulkTagContacts = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const profile = await getProfile(context.supabase, String(context.userId));
-    const { data: owned, error: ownErr } = await context.supabase
-      .from("contacts")
-      .select("id")
-      .eq("company_id", profile.company_id)
-      .in("id", data.ids);
-    if (ownErr) throw new Error(ownErr.message);
-    const ids = (owned ?? []).map((r: any) => r.id as string);
+    const owned = await inChunks<any>(data.ids, (part) =>
+      context.supabase.from("contacts").select("id").eq("company_id", profile.company_id).in("id", part),
+    );
+    const ids = owned.map((r) => r.id as string);
     if (!ids.length) return { count: 0 };
     if (data.mode === "add") {
       const { error } = await context.supabase.from("contact_tags").upsert(
@@ -266,12 +247,9 @@ export const bulkTagContacts = createServerFn({ method: "POST" })
       );
       if (error) throw new Error(error.message);
     } else {
-      const { error } = await context.supabase
-        .from("contact_tags")
-        .delete()
-        .eq("tag_id", data.tag_id)
-        .in("contact_id", ids);
-      if (error) throw new Error(error.message);
+      await inChunks(ids, (part) =>
+        context.supabase.from("contact_tags").delete().eq("tag_id", data.tag_id).in("contact_id", part),
+      );
     }
     return { count: ids.length };
   });
@@ -282,14 +260,10 @@ export const bulkDeleteContacts = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ ids: bulkIdsSchema }).parse(input))
   .handler(async ({ data, context }) => {
     const profile = await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
-    const { data: removed, error } = await context.supabase
-      .from("contacts")
-      .delete()
-      .eq("company_id", profile.company_id)
-      .in("id", data.ids)
-      .select("id");
-    if (error) throw new Error(error.message);
-    return { count: (removed ?? []).length };
+    const removed = await inChunks<any>(data.ids, (part) =>
+      context.supabase.from("contacts").delete().eq("company_id", profile.company_id).in("id", part).select("id"),
+    );
+    return { count: removed.length };
   });
 
 const importRowSchema = z.object({
@@ -354,10 +328,10 @@ export const bulkImportContacts = createServerFn({ method: "POST" })
     if (cleaned.length === 0)
       return { created: 0, updated: 0, skipped: invalid + duplicatedInFile, invalid, duplicatedInFile };
 
-    // Check existing, em qualquer formato do mesmo número. Em lotes: a lista vai na URL da consulta.
+    // Check existing, em qualquer formato do mesmo número. Lotes de 20: cada celular vira 6 telefones na URL.
     const existingMap = new Map<string, string>();
-    for (let i = 0; i < cleaned.length; i += 60) {
-      const batch = cleaned.slice(i, i + 60);
+    for (let i = 0; i < cleaned.length; i += 20) {
+      const batch = cleaned.slice(i, i + 20);
       const { data: found, error } = await context.supabase
         .from("contacts")
         .select("id, phone")

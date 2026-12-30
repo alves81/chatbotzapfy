@@ -140,7 +140,7 @@ docs/                      documentação
 
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
-- Consultas com lista de ids: no máximo 50 por vez (`inChunks` e `chunk`, em `src/lib/in-chunks.ts`). Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.
+- Consultas com lista de ids: no máximo 50 por vez (`inChunks` e `chunk`, em `src/lib/in-chunks.ts`). Vale para ler, alterar e apagar. Para filtrar por etiqueta, usar a junção `contact_tags!inner`, sem lista de ids. Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.
 - "Aguardando há mais tempo" (padrão em Pendentes) segue essa espera (`waitingFirst`); as já respondidas ficam depois.
 - A espera termina quando uma pessoa responde (Zapin ou celular) ou a conversa é fechada. Abrir a conversa não termina. Mensagens de robô, resposta automática, IA e campanha ou agendada não contam como resposta.
 - Conta desde a última mensagem do cliente. "Próxima ao fechar" usa a mesma regra. Em grupo vale a não lida, como antes.

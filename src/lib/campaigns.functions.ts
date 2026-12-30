@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { inChunks } from "@/lib/in-chunks";
 import { requireRole, MANAGER_ROLES } from "@/lib/authz";
 
 const campaignSchema = z
@@ -116,30 +117,24 @@ export const createCampaign = createServerFn({ method: "POST" })
     }
     if (!baseMessage.trim()) throw new Error("Mensagem vazia");
 
-    let contactsQuery = context.supabase
-      .from("contacts")
-      .select("id, name, phone")
-      .eq("company_id", profile.company_id)
-      .order("name", { ascending: true });
+    const contactsQuery = (columns = "id, name, phone") =>
+      context.supabase.from("contacts").select(columns).eq("company_id", profile.company_id).order("name", { ascending: true });
 
+    let contacts: any[];
     if (data.recipient_type === "manual") {
-      contactsQuery = contactsQuery.in("id", data.contact_ids ?? []);
+      contacts = await inChunks<any>(data.contact_ids ?? [], (ids) => contactsQuery().in("id", ids));
+      contacts.sort((a, b) => (a.name ?? "\uffff").localeCompare(b.name ?? "\uffff"));
+    } else {
+      const byTag = data.recipient_type === "tag";
+      const q = byTag
+        ? contactsQuery("id, name, phone, contact_tags!inner(tag_id)").eq("contact_tags.tag_id", data.recipient_tag_id!)
+        : contactsQuery();
+      const { data: rows, error: contactsErr } = await q.limit(5000);
+      if (contactsErr) throw new Error(contactsErr.message);
+      contacts = rows ?? [];
+      if (byTag && !contacts.length) throw new Error("Nenhum contato encontrado para esta tag");
     }
-    if (data.recipient_type === "tag") {
-      const { data: links, error: linksErr } = await context.supabase
-        .from("contact_tags")
-        .select("contact_id")
-        .eq("company_id", profile.company_id)
-        .eq("tag_id", data.recipient_tag_id!);
-      if (linksErr) throw new Error(linksErr.message);
-      const ids = Array.from(new Set((links ?? []).map((l: any) => l.contact_id)));
-      if (ids.length === 0) throw new Error("Nenhum contato encontrado para esta tag");
-      contactsQuery = contactsQuery.in("id", ids);
-    }
-
-    const { data: contacts, error: contactsErr } = await contactsQuery.limit(5000);
-    if (contactsErr) throw new Error(contactsErr.message);
-    const uniqueContacts = Array.from(new Map((contacts ?? []).map((c: any) => [c.id, c])).values()) as Array<{
+    const uniqueContacts = Array.from(new Map(contacts.map((c) => [c.id, c])).values()) as Array<{
       id: string;
       name: string | null;
       phone: string;

@@ -1,7 +1,7 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
 import { claimsOnReply } from "@/lib/claim";
-import { chunk } from "@/lib/in-chunks";
+import { chunk, inChunks } from "@/lib/in-chunks";
 import { matchesSearch } from "@/lib/conv-search";
 import { searchExcerpt } from "@/lib/highlight";
 import { createServerFn } from "@tanstack/react-start";
@@ -980,23 +980,20 @@ export const deleteMessages = createServerFn({ method: "POST" })
     const profile = await getProfile(context.supabase, String(context.userId));
     if (profile.role !== "super_admin") throw new Error("Sem permissão");
 
-    const { data: rows, error: selErr } = await context.supabase
-      .from("messages")
-      .select("id, content, caption, message_type, from_me, timestamp")
-      .eq("conversation_id", data.conversation_id)
-      .eq("company_id", profile.company_id)
-      .in("id", data.message_ids);
-    if (selErr) throw new Error(selErr.message);
-    const found = (rows ?? []) as any[];
+    const found = await inChunks<any>(data.message_ids, (part) =>
+      context.supabase
+        .from("messages")
+        .select("id, content, caption, message_type, from_me, timestamp")
+        .eq("conversation_id", data.conversation_id)
+        .eq("company_id", profile.company_id)
+        .in("id", part),
+    );
     if (found.length === 0) return { deleted: 0 };
 
     const ids = found.map((r) => r.id as string);
-    const { error: delErr } = await context.supabase
-      .from("messages")
-      .delete()
-      .eq("company_id", profile.company_id)
-      .in("id", ids);
-    if (delErr) throw new Error(delErr.message);
+    await inChunks(ids, (part) =>
+      context.supabase.from("messages").delete().eq("company_id", profile.company_id).in("id", part),
+    );
 
     await context.supabase.from("activity_logs").insert({
       company_id: profile.company_id,
@@ -1165,21 +1162,24 @@ export const closeConversations = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const profile = await getProfile(context.supabase, String(context.userId));
     // Situação de cada uma antes de fechar, para o "Desfazer".
-    const { data: before } = await context.supabase
-      .from("conversations")
-      .select("id, status")
-      .eq("company_id", profile.company_id)
-      .in("id", data.conversation_ids)
-      .in("status", ["open", "pending"]);
-    const { data: rows, error } = await context.supabase
-      .from("conversations")
-      .update({ status: "closed" })
-      .eq("company_id", profile.company_id)
-      .in("id", data.conversation_ids)
-      .select("id");
-    if (error) throw new Error(error.message);
-    for (const r of rows ?? []) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_closed", (r as any).id);
-    return { closed: (rows ?? []).length, previous: (before ?? []) as { id: string; status: "open" | "pending" }[] };
+    const previous = await inChunks<any>(data.conversation_ids, (part) =>
+      context.supabase
+        .from("conversations")
+        .select("id, status")
+        .eq("company_id", profile.company_id)
+        .in("id", part)
+        .in("status", ["open", "pending"]),
+    );
+    const rows = await inChunks<any>(data.conversation_ids, (part) =>
+      context.supabase
+        .from("conversations")
+        .update({ status: "closed" })
+        .eq("company_id", profile.company_id)
+        .in("id", part)
+        .select("id"),
+    );
+    for (const r of rows) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_closed", r.id);
+    return { closed: rows.length, previous: previous as { id: string; status: "open" | "pending" }[] };
   });
 
 /** Desfaz o fechamento em massa. Só mexe nas que continuam fechadas: se o cliente já escreveu, vale a situação nova. */
@@ -1196,17 +1196,18 @@ export const undoCloseConversations = createServerFn({ method: "POST" })
     for (const status of ["open", "pending"] as const) {
       const ids = data.previous.filter((p) => p.status === status).map((p) => p.id);
       if (!ids.length) continue;
-      const { data: rows, error } = await context.supabase
-        .from("conversations")
-        .update({ status })
-        .eq("company_id", profile.company_id)
-        .eq("status", "closed")
-        .in("id", ids)
-        .select("id");
-      if (error) throw new Error(error.message);
-      reopened += (rows ?? []).length;
+      const rows = await inChunks<any>(ids, (part) =>
+        context.supabase
+          .from("conversations")
+          .update({ status })
+          .eq("company_id", profile.company_id)
+          .eq("status", "closed")
+          .in("id", part)
+          .select("id"),
+      );
+      reopened += rows.length;
       if (status === "open")
-        for (const r of rows ?? []) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_opened", (r as any).id);
+        for (const r of rows) await logConvEvent(context.supabase, profile.company_id, String(context.userId), "conversation_opened", r.id);
     }
     return { reopened };
   });
@@ -1221,44 +1222,34 @@ export const deleteConversations = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const profile = await requireRole(context.supabase, String(context.userId), MANAGER_ROLES);
 
-    const { data: convs, error: selErr } = await context.supabase
-      .from("conversations")
-      .select("id, contact_id, remote_jid, is_group, contacts(name, phone)")
-      .eq("company_id", profile.company_id)
-      .in("id", data.conversation_ids);
-    if (selErr) throw new Error(selErr.message);
-    const found = (convs ?? []) as any[];
+    const found = await inChunks<any>(data.conversation_ids, (part) =>
+      context.supabase
+        .from("conversations")
+        .select("id, contact_id, remote_jid, is_group, contacts(name, phone)")
+        .eq("company_id", profile.company_id)
+        .in("id", part),
+    );
     if (found.length === 0) return { deleted: 0 };
     const ids = found.map((c) => c.id as string);
 
     // Count messages per conversation before deleting
-    const { data: msgs } = await context.supabase
-      .from("messages")
-      .select("id, conversation_id")
-      .eq("company_id", profile.company_id)
-      .in("conversation_id", ids);
+    const msgs = await inChunks<any>(ids, (part) =>
+      context.supabase.from("messages").select("id, conversation_id").eq("company_id", profile.company_id).in("conversation_id", part),
+    );
     const perConv: Record<string, number> = {};
-    for (const m of (msgs ?? []) as any[]) {
-      perConv[m.conversation_id] = (perConv[m.conversation_id] ?? 0) + 1;
-    }
+    for (const m of msgs) perConv[m.conversation_id] = (perConv[m.conversation_id] ?? 0) + 1;
 
-    const { error: msgErr } = await context.supabase
-      .from("messages")
-      .delete()
-      .eq("company_id", profile.company_id)
-      .in("conversation_id", ids);
-    if (msgErr) throw new Error(msgErr.message);
+    await inChunks(ids, (part) =>
+      context.supabase.from("messages").delete().eq("company_id", profile.company_id).in("conversation_id", part),
+    );
 
     // Remove dependent rows that would block conversation deletion
-    await context.supabase.from("internal_notes").delete().in("conversation_id", ids);
-    await context.supabase.from("deals").update({ conversation_id: null }).in("conversation_id", ids);
+    await inChunks(ids, (part) => context.supabase.from("internal_notes").delete().in("conversation_id", part));
+    await inChunks(ids, (part) => context.supabase.from("deals").update({ conversation_id: null }).in("conversation_id", part));
 
-    const { error: convErr } = await context.supabase
-      .from("conversations")
-      .delete()
-      .eq("company_id", profile.company_id)
-      .in("id", ids);
-    if (convErr) throw new Error(convErr.message);
+    await inChunks(ids, (part) =>
+      context.supabase.from("conversations").delete().eq("company_id", profile.company_id).in("id", part),
+    );
 
     await context.supabase.from("activity_logs").insert({
       company_id: profile.company_id,
@@ -1421,13 +1412,10 @@ export const mergeDuplicateGroup = createServerFn({ method: "POST" })
     const ids = data.duplicate_ids.filter((id) => id !== data.keep_id);
     if (ids.length === 0) return { merged: 0, messages_moved: 0 };
 
-    const { data: owned, error: ownErr } = await context.supabase
-      .from("conversations")
-      .select("id")
-      .eq("company_id", profile.company_id)
-      .in("id", [data.keep_id, ...ids]);
-    if (ownErr) throw new Error(ownErr.message);
-    const ownedIds = new Set(((owned ?? []) as any[]).map((r) => r.id as string));
+    const owned = await inChunks<any>([data.keep_id, ...ids], (part) =>
+      context.supabase.from("conversations").select("id").eq("company_id", profile.company_id).in("id", part),
+    );
+    const ownedIds = new Set(owned.map((r) => r.id as string));
     if (!ownedIds.has(data.keep_id)) throw new Error("Conversa principal não encontrada");
     const targets = ids.filter((id) => ownedIds.has(id));
     if (targets.length === 0) return { merged: 0, messages_moved: 0 };
@@ -1435,21 +1423,15 @@ export const mergeDuplicateGroup = createServerFn({ method: "POST" })
     let messagesMoved = 0;
     for (const from of targets) messagesMoved += await moveConversationMessages(context.supabase, data.keep_id, from);
 
-    await context.supabase
-      .from("internal_notes")
-      .update({ conversation_id: data.keep_id })
-      .in("conversation_id", targets);
-    await context.supabase
-      .from("deals")
-      .update({ conversation_id: data.keep_id })
-      .in("conversation_id", targets);
-
-    const { error: delErr } = await context.supabase
-      .from("conversations")
-      .delete()
-      .eq("company_id", profile.company_id)
-      .in("id", targets);
-    if (delErr) throw new Error(delErr.message);
+    await inChunks(targets, (part) =>
+      context.supabase.from("internal_notes").update({ conversation_id: data.keep_id }).in("conversation_id", part),
+    );
+    await inChunks(targets, (part) =>
+      context.supabase.from("deals").update({ conversation_id: data.keep_id }).in("conversation_id", part),
+    );
+    await inChunks(targets, (part) =>
+      context.supabase.from("conversations").delete().eq("company_id", profile.company_id).in("id", part),
+    );
 
     // Recalcula a última mensagem da conversa mantida
     const { data: last } = await context.supabase
@@ -1600,40 +1582,37 @@ export const listConversationAudit = createServerFn({ method: "POST" })
     const companyId =
       profile.role === "super_admin" ? data.company_id ?? null : profile.company_id;
 
-    let q = context.supabase
-      .from("activity_logs")
-      .select("id, company_id, user_id, action, entity_id, details, created_at, users(name, email), companies(name)")
-      .in("action", data.action ? [data.action] : AUDIT_ACTIONS)
-      .order("created_at", { ascending: false })
-      .limit(300);
-    if (companyId) q = q.eq("company_id", companyId);
-    if (data.conversation_id) q = q.eq("entity_id", data.conversation_id);
+    const logs = (entityIds?: string[]) => {
+      let q = context.supabase
+        .from("activity_logs")
+        .select("id, company_id, user_id, action, entity_id, details, created_at, users(name, email), companies(name)")
+        .in("action", data.action ? [data.action] : AUDIT_ACTIONS)
+        .order("created_at", { ascending: false })
+        .limit(300);
+      if (companyId) q = q.eq("company_id", companyId);
+      if (data.conversation_id) q = q.eq("entity_id", data.conversation_id);
+      return entityIds ? q.in("entity_id", entityIds) : q;
+    };
+    let list: any[];
     if (data.instance_id) {
       let cq = context.supabase.from("conversations").select("id").eq("instance_id", data.instance_id).limit(1000);
       if (companyId) cq = cq.eq("company_id", companyId);
-      const { data: convs } = await cq;
-      const ids = ((convs ?? []) as any[]).map((c) => c.id as string);
-      if (ids.length === 0) return [];
-      q = q.in("entity_id", ids);
+      const { data: convs, error } = await cq;
+      if (error) throw new Error(error.message);
+      const found = await inChunks<any>((convs ?? []).map((c: any) => c.id as string), logs);
+      list = found.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 300);
+    } else {
+      const { data: rows, error } = await logs();
+      if (error) throw new Error(error.message);
+      list = rows ?? [];
     }
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    const list = (rows ?? []) as any[];
 
-    const convIds = [...new Set(list.map((r) => r.entity_id).filter(Boolean))] as string[];
-    const convMap = new Map<string, { name: string | null; instance: string | null }>();
-    if (convIds.length) {
-      const { data: convs } = await context.supabase
-        .from("conversations")
-        .select("id, contacts(name, phone), instances(instance_name)")
-        .in("id", convIds.slice(0, 300));
-      for (const c of (convs ?? []) as any[]) {
-        convMap.set(c.id, {
-          name: c.contacts?.name ?? c.contacts?.phone ?? null,
-          instance: c.instances?.instance_name ?? null,
-        });
-      }
-    }
+    const convs = await inChunks<any>(list.map((r) => r.entity_id).filter(Boolean), (ids) =>
+      context.supabase.from("conversations").select("id, contacts(name, phone), instances(instance_name)").in("id", ids),
+    );
+    const convMap = new Map<string, { name: string | null; instance: string | null }>(
+      convs.map((c) => [c.id, { name: c.contacts?.name ?? c.contacts?.phone ?? null, instance: c.instances?.instance_name ?? null }]),
+    );
     return list.map((r) => ({
       id: r.id as string,
       company_name: (r.companies?.name ?? null) as string | null,
