@@ -7,6 +7,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 
 ## Estado atual (30/12/2026 UTC)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `dea2833` (filtro "Esperando resposta", publicado em 30/12/2026 às 15:38 UTC, 12:38 em Brasília), já na `main`.
+- **Pronto e não publicado:** avisos no tema escuro, na branch `fix/avisos-tema-escuro`. Aguarda OK para publicar e juntar.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -44,6 +45,10 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (avisos no tema escuro) — NÃO PUBLICADO
+- Branch `fix/avisos-tema-escuro`, com OK do usuário. Causa: o `Toaster` não recebia o tema e ficava sempre claro. Correção só em `src/components/ui/sonner.tsx`; vale para todas as telas.
+- **Testado com servidor falso:** aviso verde, vermelho e neutro no escuro; verde e neutro no claro; trocar o tema com o aviso aberto; recarregar. Tipos, 199 testes e build ok.
+
 ### 30/12/2026 — Claude (filtro "Esperando resposta") — PUBLICADO 30/12 15:38 UTC
 - Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `feat/filtro-esperando`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
