@@ -208,7 +208,13 @@ type InboxMessage = {
   original_text?: string | null;
 };
 
-const WAIT_COLOR = { late: "text-destructive", warn: "text-[#b45309] dark:text-warning", ok: "text-muted-foreground" };
+const WAIT_COLOR = {
+  // Mais de 1 h: selo tingido, para não se confundir com quem espera há 20 min.
+  overdue: "rounded-full bg-destructive/10 px-1.5 font-semibold leading-[18px] text-[#b91c1c] dark:bg-destructive/20 dark:text-[#fca5a5]",
+  late: "text-destructive",
+  warn: "text-[#b45309] dark:text-warning",
+  ok: "text-muted-foreground",
+};
 // Âmbar fixo nos dois temas: o `warning` do tema claro não dá contraste com texto dentro.
 const LIVE_POLL_MS = 30_000;
 /** Conversas visitadas ficam guardadas por 30 min e reabrem na hora. */
@@ -1934,7 +1940,7 @@ function Page() {
                           <span className="shrink-0 rounded bg-secondary px-1.5 text-xs font-medium leading-4 text-secondary-foreground">{conversationStatusLabel(c.status)}</span>
                         )}
                       </span>
-                      <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${wait !== null ? `font-medium ${WAIT_COLOR[waitTone(wait)]}` : "text-muted-foreground"}`}>
+                      <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${wait !== null ? "font-medium" : "text-muted-foreground"}`}>
                         {!convSelectMode && (
                           <button
                             type="button"
@@ -1952,7 +1958,7 @@ function Page() {
                         )}
                         {/* Quem espera resposta mostra há quanto tempo, no lugar da hora. */}
                         <time
-                          className="inline-flex items-center gap-1"
+                          className={`inline-flex items-center gap-1 ${wait !== null ? WAIT_COLOR[waitTone(wait)] : ""}`}
                           dateTime={c.last_message_at ?? undefined}
                           title={c.last_message_at ? `${wait !== null ? "Cliente esperando desde " : ""}${new Date(c.last_message_at).toLocaleString("pt-BR")}` : undefined}
                         >

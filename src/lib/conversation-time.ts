@@ -63,10 +63,10 @@ export function formatWait(ms: number): string {
   return `há ${Math.floor(h / 24)} d`;
 }
 
-export type WaitTone = "ok" | "warn" | "late";
-/** Escala do prazo de resposta: até 5 min ok, até 15 min atenção, depois atrasado. */
+export type WaitTone = "ok" | "warn" | "late" | "overdue";
+/** Escala do prazo de resposta: até 5 min ok, até 15 min atenção, até 1 h atrasado, depois muito atrasado. */
 export function waitTone(ms: number): WaitTone {
   if (ms <= 5 * 60000) return "ok";
   if (ms <= 15 * 60000) return "warn";
-  return "late";
+  return ms <= 60 * 60000 ? "late" : "overdue";
 }

@@ -57,7 +57,7 @@ Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts
 - Ações destrutivas pedem confirmação; o que é leve usa Desfazer.
 - Botões só com ícone sempre têm `aria-label` com o item ("Excluir Paula Rodrigues").
 - Atendimento: Ctrl+K busca, Alt+↓/↑ troca, Alt+P pega, Alt+C fecha, Alt+T transfere, "?" legenda, "/" respostas rápidas.
-- Tempo de espera: até 5 min neutro, até 15 min laranja, depois vermelho.
+- Tempo de espera: até 5 min neutro, até 15 min laranja, até 1 h vermelho, depois selo vermelho tingido.
 
 ## Tema escuro
 Disponível pelo botão do topo; padrão é o claro. Editor de chatbot (React Flow) segue o tema via `colorMode`.

@@ -113,7 +113,7 @@ docs/                      documentação
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
 ### Lista compacta e dados do contato
-- **Lista:** quem espera resposta mostra "há 14 min" no lugar do horário (o horário fica ao passar o mouse). "Pendente" e "Fechada" só aparecem na aba Todas e em "Em outras abas"; "Novo" continua. A terceira linha existe só quando há fila.
+- **Lista:** quem espera resposta mostra "há 14 min" no lugar do horário (o horário fica ao passar o mouse). Cor em `waitTone`: até 5 min neutro, até 15 min laranja, até 1 h vermelho, depois selo vermelho. "Pendente" e "Fechada" só aparecem na aba Todas e em "Em outras abas"; "Novo" continua. A terceira linha existe só quando há fila.
 - **Painel:** `src/components/contact-details.tsx` mostra etiquetas, empresa, CPF/CNPJ (`src/lib/tax-id.ts`), cidade, e-mail e observações, só os preenchidos, com atalho para a janela de editar que já existia. Os dados vêm no `getConversation`, sem consulta a mais.
 
 ### Encaminhar, "atendente" e atalhos
