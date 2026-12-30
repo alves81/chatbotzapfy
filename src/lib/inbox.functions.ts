@@ -124,7 +124,7 @@ export const getConversation = createServerFn({ method: "GET" })
     const { data: row, error } = await context.supabase
       .from("conversations")
       .select(
-        "id, status, unread_count, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, last_inbound_at, contacts(id, name, phone, email, notes), instances(id, name, instance_name, status, provider)"
+        "id, status, unread_count, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, last_inbound_at, contacts(id, name, phone, email, notes, city, state, company_name, cpf_cnpj, contact_tags(tags(id, name, color))), instances(id, name, instance_name, status, provider)"
       )
       .eq("id", data.id)
       .maybeSingle();

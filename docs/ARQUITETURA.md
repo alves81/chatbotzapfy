@@ -112,6 +112,10 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Lista compacta e dados do contato
+- **Lista:** quem espera resposta mostra "há 14 min" no lugar do horário (o horário fica ao passar o mouse). "Pendente" e "Fechada" só aparecem na aba Todas e em "Em outras abas"; "Novo" continua. A terceira linha existe só quando há fila.
+- **Painel:** `src/components/contact-details.tsx` mostra etiquetas, empresa, CPF/CNPJ (`src/lib/tax-id.ts`), cidade, e-mail e observações, só os preenchidos, com atalho para a janela de editar que já existia. Os dados vêm no `getConversation`, sem consulta a mais.
+
 ### Encaminhar, "atendente" e atalhos
 - **Encaminhar:** uma janela só, `ForwardMessagesModal`, para uma ou várias mensagens (a antiga `ForwardModal` saiu). Sem busca, lista as conversas recentes do número escolhido; com busca, primeiro quem já tem conversa, depois os demais contatos (`src/lib/forward-targets.ts`). Até 20 contatos por vez. Mensagem não suportada não pode mais ser encaminhada.
 - **Vocabulário:** o papel `operator` aparece como "Atendente". "Responsável" é quem cuida de uma conversa. As notas antigas de transferência continuam com "Operador:".

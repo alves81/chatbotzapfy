@@ -110,6 +110,7 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LastMessage, lastMessageText, mediaKind } from "@/components/last-message";
+import { ContactDetails } from "@/components/contact-details";
 import { QuotePreview, type Quote } from "@/components/quote-preview";
 import { AudioPlayer } from "@/components/audio-player";
 import { ImageViewer, type ViewerImage } from "@/components/image-viewer";
@@ -1516,14 +1517,14 @@ function Page() {
   // Ao lado da conversa em telas largas; numa gaveta nas menores.
   const contextPanel = (
     <>
-      <div>
-        <p className="text-xs font-medium uppercase text-muted-foreground">Contato</p>
-        <p className="text-sm font-semibold">{contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "—"}</p>
-        <p className="text-xs tabular-nums text-muted-foreground">{formatPhoneDisplay((conv as any)?.contacts?.phone)}</p>
-        {(conv as any)?.contacts?.email && (
-          <p className="text-xs text-muted-foreground">{(conv as any).contacts.email}</p>
-        )}
-      </div>
+      <ContactDetails
+        contact={(conv as any)?.contacts ?? null}
+        isGroup={!!(conv as any)?.is_group}
+        onEdit={() => {
+          setDetailsOpen(false);
+          setContactModalOpen(true);
+        }}
+      />
       <div>
         <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Responsável</p>
         <Select
@@ -1819,12 +1820,11 @@ function Page() {
             {convsState === "loading" && (
               <div role="status" aria-label="Carregando conversas">
                 {[60, 44, 72, 52, 64, 40].map((w, i) => (
-                  <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                    <Skeleton className="h-11 w-11 shrink-0 rounded-full bg-muted" />
+                  <div key={i} className="flex items-center gap-3 px-3 py-1.5">
+                    <Skeleton className="h-10 w-10 shrink-0 rounded-full bg-muted" />
                     <div className="flex-1 space-y-2 py-1">
                       <Skeleton className="h-3.5 bg-muted" style={{ width: `${w}%` }} />
                       <Skeleton className="h-3 w-4/5 bg-muted" />
-                      <Skeleton className="h-3 w-1/4 bg-muted" />
                     </div>
                   </div>
                 ))}
@@ -1870,6 +1870,9 @@ function Page() {
               const name = contactDisplayName(c.contacts?.name, c.contacts?.phone) || "?";
               const unread = c.unread_count > 0;
               const wait = unread && c.status !== "closed" && c.last_message_at ? Date.now() - new Date(c.last_message_at).getTime() : null;
+              const isNew = unread && c.status === "pending";
+              // A situação só aparece quando a aba aberta (ou o selo "Novo") já não a diz.
+              const showStatus = elsewhere || (filter === "all" && c.status !== "open" && !isNew);
               const checked = selectedConvIds.has(c.id);
               const toggleConv = () =>
                 setSelectedConvIds((prev) => {
@@ -1902,7 +1905,7 @@ function Page() {
                     }
                   }}
                   aria-current={active || undefined}
-                  className={`group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                  className={`group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                     active ? "bg-primary/10 dark:bg-primary/15" : "hover:bg-muted"
                   }`}
                 >
@@ -1918,17 +1921,20 @@ function Page() {
                     />
                   )}
 
-                  <ContactAvatar name={name} photo={photos[c.id]} isGroup={!!c.is_group} className="h-11 w-11" />
+                  <ContactAvatar name={name} photo={photos[c.id]} isGroup={!!c.is_group} className="h-10 w-10" />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className={`truncate text-[15px] leading-6 ${unread ? "font-semibold" : "font-normal"}`}>{name}</span>
-                        {unread && c.status === "pending" && (
+                        <span className={`truncate text-[15px] leading-5 ${unread ? "font-semibold" : "font-normal"}`}>{name}</span>
+                        {isNew && (
                           <span className={`shrink-0 rounded px-1.5 text-xs font-semibold leading-4 ${NEW_CONTACT_COLOR}`}>Novo</span>
                         )}
+                        {showStatus && (
+                          <span className="shrink-0 rounded bg-secondary px-1.5 text-xs font-medium leading-4 text-secondary-foreground">{conversationStatusLabel(c.status)}</span>
+                        )}
                       </span>
-                      <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${unread ? "font-medium text-primary" : "text-muted-foreground"}`}>
+                      <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${wait !== null ? `font-medium ${WAIT_COLOR[waitTone(wait)]}` : "text-muted-foreground"}`}>
                         {!convSelectMode && (
                           <button
                             type="button"
@@ -1944,12 +1950,18 @@ function Page() {
                             <Pencil className="h-3 w-3" />
                           </button>
                         )}
-                        <time dateTime={c.last_message_at ?? undefined} title={c.last_message_at ? new Date(c.last_message_at).toLocaleString("pt-BR") : undefined}>
-                          {formatListTime(c.last_message_at)}
+                        {/* Quem espera resposta mostra há quanto tempo, no lugar da hora. */}
+                        <time
+                          className="inline-flex items-center gap-1"
+                          dateTime={c.last_message_at ?? undefined}
+                          title={c.last_message_at ? `${wait !== null ? "Cliente esperando desde " : ""}${new Date(c.last_message_at).toLocaleString("pt-BR")}` : undefined}
+                        >
+                          {wait !== null && <Clock className="h-3 w-3" aria-hidden="true" />}
+                          {wait !== null ? formatWait(wait) : formatListTime(c.last_message_at)}
                         </time>
                       </span>
                     </div>
-                    <div className={`flex items-center justify-between gap-2 text-[13px] leading-5 ${unread ? "text-foreground" : "text-muted-foreground"}`}>
+                    <div className={`flex items-center justify-between gap-2 text-[13px] leading-[18px] ${unread ? "text-foreground" : "text-muted-foreground"}`}>
                       {!active && drafts[c.id]?.trim() ? (
                         <span className="min-w-0 truncate">
                           <span className="font-medium text-success">Rascunho:</span> {drafts[c.id]}
@@ -1970,26 +1982,11 @@ function Page() {
                         </span>
                       )}
                       {unread && (
-                        <Badge className="h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs tabular-nums" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
+                        <Badge className="h-[18px] min-w-[18px] shrink-0 justify-center rounded-full px-1.5 text-xs tabular-nums" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
                       )}
                       </span>
                     </div>
-                    {(c.queues || wait !== null || c.status !== "open" || elsewhere) && (
-                      <div className="mt-1 flex items-center gap-2">
-                        {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
-                        {wait !== null && (
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums ${WAIT_COLOR[waitTone(wait)]}`}
-                            title="Tempo desde a última mensagem do cliente"
-                          >
-                            <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(wait)}
-                          </span>
-                        )}
-                        {(c.status !== "open" || elsewhere) && (
-                          <Badge variant="secondary" className="h-5 text-xs">{conversationStatusLabel(c.status)}</Badge>
-                        )}
-                      </div>
-                    )}
+                    {c.queues && <QueueChip queue={c.queues} className="max-w-full leading-4" />}
                   </div>
                 </div>
                 </Fragment>
