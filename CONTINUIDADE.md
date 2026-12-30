@@ -14,6 +14,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 29/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
+- **Crítica do Atendimento (30/12/2026, nada corrigido ainda):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Aguarda o usuário escolher o que corrigir. Mais graves, com correção sugerida em primeiro lugar, em `src/routes/_authenticated/conversations.tsx`: o texto digitado (`draft`), a gravação de áudio e a nota interna (`noteDraft`) não são separados por conversa e passam para o próximo cliente aberto; sem conexão ou carregando, a lista diz "Ninguém esperando atendimento agora".
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
