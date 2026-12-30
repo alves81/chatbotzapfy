@@ -174,11 +174,14 @@ type ConvRow = {
   contacts: { name: string | null; phone: string } | null;
   instances: { name: string } | null;
   queues: { name: string; color: string } | null;
+  /** Na busca: trecho da mensagem que bateu com o que foi digitado. */
+  match_text?: string | null;
 };
 
 type SortMode = "recent" | "oldest" | "unread" | "name";
 const SORT_KEY = "inbox:sort";
 const QUEUE_KEY = "inbox:queue:";
+const MINE_KEY = "inbox:mine:";
 function readQueueFilter(userId: string): Omit<QueueSegment, "count"> | null {
   try {
     return JSON.parse(window.localStorage.getItem(QUEUE_KEY + userId) ?? "null");
@@ -320,8 +323,16 @@ function Page() {
   const userId = (profile as any)?.id as string | undefined;
   const [queueFilter, setQueueFilter] = useState<Omit<QueueSegment, "count"> | null>(null);
   useEffect(() => {
-    if (userId) setQueueFilter(readQueueFilter(userId));
+    if (!userId) return;
+    setQueueFilter(readQueueFilter(userId));
+    setMine(window.localStorage.getItem(MINE_KEY + userId) === "1");
   }, [userId]);
+  const chooseMine = (on: boolean) => {
+    setMine(on);
+    if (!userId) return;
+    if (on) window.localStorage.setItem(MINE_KEY + userId, "1");
+    else window.localStorage.removeItem(MINE_KEY + userId);
+  };
   const chooseQueue = (s: Omit<QueueSegment, "count"> | null) => {
     const next = s && { id: s.id, name: s.name, color: s.color };
     setQueueFilter(next);
@@ -1668,12 +1679,31 @@ function Page() {
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <Input
                   ref={searchRef}
-                  className="pl-8"
+                  className={q ? "pl-8 pr-9" : "pl-8"}
                   placeholder="Buscar nome, telefone…"
                   aria-label="Buscar conversas (Ctrl+K)"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape" || !q) return;
+                    e.preventDefault();
+                    setQ("");
+                  }}
                 />
+                {q && (
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Limpar busca"
+                    title="Limpar busca (Esc)"
+                    onClick={() => {
+                      setQ("");
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </div>
               <Popover>
                 <PopoverTrigger asChild>
@@ -1707,7 +1737,7 @@ function Page() {
                     )}
                   </div>
                   <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="h-4 w-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+                    <input type="checkbox" className="h-4 w-4" checked={mine} onChange={(e) => chooseMine(e.target.checked)} />
                     Apenas as minhas
                   </label>
                   <label className="flex items-center gap-2 text-sm">
@@ -1827,13 +1857,28 @@ function Page() {
             )}
 
 
+            {(mine || (canFilterWaiting && (waitingActive || waitingCount > 0))) && (
+            <div className="mb-0! flex flex-wrap gap-1.5">
+            {/* Filtro lembrado entre visitas: sempre à vista, para ninguém achar que a lista está vazia. */}
+            {mine && (
+              <button
+                type="button"
+                aria-pressed
+                onClick={() => chooseMine(false)}
+                title="Mostrar também as conversas dos outros e as sem responsável"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/20"
+              >
+                <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                Só as minhas <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
             {canFilterWaiting && (waitingActive || waitingCount > 0) && (
               <button
                 type="button"
                 aria-pressed={waitingActive}
                 onClick={() => setWaitingOnly((v) => !v)}
                 title={waitingActive ? "Mostrar todas as conversas" : "Mostrar só quem espera resposta, da espera mais longa para a mais curta"}
-                className={`mb-0! inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   waitingActive ? "border-primary bg-primary/10 text-foreground dark:bg-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
@@ -1841,6 +1886,8 @@ function Page() {
                 Esperando resposta <span className="font-semibold tabular-nums text-foreground">{waitingCount}</span>
                 {waitingActive && <X className="h-3.5 w-3.5" aria-hidden="true" />}
               </button>
+            )}
+            </div>
             )}
             {(queueSegments.length > 1 || queueFilter) && (
               <QueueFiberBar segments={queueSegments} selectedId={queueFilter?.id ?? null} onSelect={chooseQueue} className="mt-3" />
@@ -1876,7 +1923,7 @@ function Page() {
                 <p className="font-medium text-foreground">Nenhuma conversa encontrada</p>
                 <p>
                   {mine
-                    ? "A busca olhou só as suas conversas. Desligue “Apenas as minhas” nos filtros para procurar em todas."
+                    ? "A busca olhou só as suas conversas. Toque em “Só as minhas” para procurar em todas."
                     : "Procurei em todas as abas. Confira o nome ou o número digitado."}
                 </p>
               </div>
@@ -1899,8 +1946,15 @@ function Page() {
                     Mostrar todas as conversas
                   </Button>
                 )}
+                {mine && !queueFilter && !waitingActive && (
+                  <Button size="sm" variant="outline" className="my-1" onClick={() => chooseMine(false)}>
+                    Ver as de todos
+                  </Button>
+                )}
                 <p className={queueFilter || waitingActive ? "hidden" : undefined}>
-                  {filter === "pending"
+                  {mine
+                    ? "A lista está mostrando só as conversas em que você é responsável."
+                    : filter === "pending"
                     ? "Ninguém esperando atendimento agora."
                     : "Use o botão + para iniciar uma conversa."}
                 </p>
@@ -2004,7 +2058,11 @@ function Page() {
                       </span>
                     </div>
                     <div className={`flex items-center justify-between gap-2 text-[13px] leading-[18px] ${unread ? "text-foreground" : "text-muted-foreground"}`}>
-                      {!active && drafts[c.id]?.trim() ? (
+                      {listTerm && c.match_text ? (
+                        <span className="min-w-0 truncate" title="Trecho encontrado na conversa">
+                          <Highlighted text={c.match_text} term={listTerm} />
+                        </span>
+                      ) : !active && drafts[c.id]?.trim() ? (
                         <span className="min-w-0 truncate">
                           <span className="font-medium text-success">Rascunho:</span> {drafts[c.id]}
                         </span>
@@ -2845,6 +2903,19 @@ function quoteFrom(m: InboxMessage): Quote {
   };
 }
 
+/** Texto com o que foi buscado marcado. */
+function Highlighted({ text, term }: { text: string; term: string }) {
+  return splitHighlight(text, term).map((p, i) =>
+    p.hit ? (
+      <mark key={i} className="rounded-sm bg-amber-300/80 text-foreground dark:bg-amber-500/50">
+        {p.text}
+      </mark>
+    ) : (
+      p.text
+    ),
+  );
+}
+
 function MessageBubble({
   m,
   isGroup = false,
@@ -2976,15 +3047,7 @@ function MessageBubble({
         )}
         {m.message_type !== "location" && m.message_type !== "unknown" && (m.content || m.caption) && <p className="whitespace-pre-wrap">{m.message_type === "reaction"
               ? `Reagiu com ${m.content}`
-              : splitHighlight(String(m.content ?? m.caption ?? ""), highlight ?? "").map((p, i) =>
-                  p.hit ? (
-                    <mark key={i} className="rounded-sm bg-amber-300/80 text-inherit dark:bg-amber-500/50">
-                      {p.text}
-                    </mark>
-                  ) : (
-                    p.text
-                  ),
-                )}</p>}
+              : <Highlighted text={String(m.content ?? m.caption ?? "")} term={highlight ?? ""} />}</p>}
         {!mine && m.bot_choice && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" title="Opção do menu do bot">
             <ListChecks className="h-3 w-3 shrink-0" aria-hidden /> Escolheu: <span className="font-medium text-foreground">{m.bot_choice}</span>

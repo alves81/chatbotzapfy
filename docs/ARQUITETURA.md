@@ -117,6 +117,11 @@ docs/                      documentação
 - **Responder e encaminhar:** 28px com mouse, 36 x 44px no toque.
 - **Nova conversa:** já vem com o último número usado naquele navegador pelo usuário (`inbox:new-instance:<id>`), depois o da conversa aberta, depois o único conectado (`src/lib/default-instance.ts`). Com mais de um número, o botão diz "Enviar por X".
 
+### Busca na lista e "Só as minhas"
+- **Trecho encontrado:** na busca, `listConversations` devolve `match_text`, o trecho da mensagem mais recente que bateu, por texto ou transcrição de áudio (`searchExcerpt` em `src/lib/highlight.ts`). A lista mostra esse trecho marcado no lugar da última mensagem. Se só o nome ou o telefone bateu, mostra a última mensagem.
+- **Limpar:** botão "x" no campo ou Esc com o cursor nele.
+- **"Apenas as minhas"** é lembrado por usuário e navegador (`inbox:mine:<id>`). Enquanto está ligado, o botão "Só as minhas" fica à vista na lista, porque Pendentes não têm responsável e a aba fica vazia.
+
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts` com `last_inbound_at` e `last_message_at`. Sem coluna nova.
 - A espera termina quando uma pessoa responde (Zapin ou celular) ou a conversa é fechada. Abrir a conversa não termina. Mensagens de robô, resposta automática, IA e campanha ou agendada não contam como resposta.

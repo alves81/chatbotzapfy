@@ -1,6 +1,7 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
 import { answeredOnlyByRobot, AUTOMATIC_ORIGINS, lastIsOurs, waitingSince } from "@/lib/waiting";
 import { matchesSearch } from "@/lib/conv-search";
+import { searchExcerpt } from "@/lib/highlight";
 import { createServerFn } from "@tanstack/react-start";
 import { isMessageTimestamp, MESSAGE_PAGE, REFRESH_CAP } from "@/lib/message-history";
 import { z } from "zod";
@@ -66,25 +67,35 @@ export const listConversations = createServerFn({ method: "GET" })
     let list = rows ?? [];
     if (data.q?.trim()) {
       const s = data.q;
-      let hits = new Set<string>();
+      const hits = new Map<string, string>();
       if (s.trim().length >= 3) {
         const term = `%${s.trim().replace(/[%_,()]/g, " ")}%`;
         const { data: mrows } = await context.supabase
           .from("messages")
-          .select("conversation_id")
+          .select("conversation_id, content, transcript")
           .or(`transcript.ilike.${term},content.ilike.${term}`)
+          .order("timestamp", { ascending: false, nullsFirst: false })
           .limit(500);
-        hits = new Set(((mrows ?? []) as any[]).map((m) => m.conversation_id as string));
+        // Da mais nova para a mais antiga: fica o trecho mais recente de cada conversa.
+        for (const m of (mrows ?? []) as any[]) {
+          if (!hits.has(m.conversation_id)) hits.set(m.conversation_id, searchExcerpt([m.content, m.transcript], s));
+        }
       }
       list = list.filter(
         (r: any) =>
           hits.has(r.id) ||
           matchesSearch({ name: r.contacts?.name, phone: r.contacts?.phone, lastMessage: r.last_message }, s)
-      );
+      ).map((r: any) => ({ ...r, match_text: hits.get(r.id) ?? lastMessageExcerpt(r.last_message, s) })) as typeof list;
     }
     const robot = await onlyRobotAnswered(context.supabase, list as any[]);
     return list.map((c: any) => ({ ...c, waiting_since: waitingSince(c, robot) }));
   });
+
+/** Trecho da última mensagem, se a busca bateu nela. Mídia fica como "[audio]" e tem prévia própria. */
+function lastMessageExcerpt(text: string | null, term: string): string | null {
+  if (!text || /^\[\w+\]$/.test(text) || !matchesSearch({ lastMessage: text }, term)) return null;
+  return searchExcerpt([text], term);
+}
 
 /** Consulta só as conversas em que a última mensagem é nossa. Se falhar, a lista abre sem essa conferência. */
 async function onlyRobotAnswered(supabase: any, list: any[]): Promise<Set<string>> {
