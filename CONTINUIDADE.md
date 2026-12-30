@@ -6,8 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `a6fa559` (espera do cliente até a resposta, publicado em 30/12/2026 às 15:26 UTC, 12:26 em Brasília), já na `main`.
-- **Pronto e não publicado:** filtro "Esperando resposta", na branch `feat/filtro-esperando`. Aguarda OK para publicar e juntar.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `dea2833` (filtro "Esperando resposta", publicado em 30/12/2026 às 15:38 UTC, 12:38 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -45,7 +44,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Claude (filtro "Esperando resposta") — NÃO PUBLICADO
+### 30/12/2026 — Claude (filtro "Esperando resposta") — PUBLICADO 30/12 15:38 UTC
+- Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `feat/filtro-esperando`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - **Testado com servidor falso:** as quatro abas, busca, responder com o filtro ligado, fechar todas as visíveis e desfazer, lista vazia, celular e tema escuro. Rascunho, gravação e rolagem repetidos. Tipos, 199 testes e build ok.
 - **Não testado:** dados reais e o filtro junto com uma fila escolhida.
