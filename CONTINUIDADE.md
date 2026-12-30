@@ -7,6 +7,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 
 ## Estado atual (30/12/2026 UTC)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `a303fde` (teclado, leitor de tela e foco das janelas, publicado em 30/12/2026 às 17:58 UTC, 14:58 em Brasília), já na `main`.
+- **Pronto e não publicado:** painel do contato em gaveta nas telas médias, na branch `feat/painel-em-gaveta`. Aguarda OK para publicar e juntar.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -14,7 +15,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Também publicados às 16:25 UTC: F40, F41, F48, F51, F52, F54 e parte do F39 (cabeçalho). Publicados às 17:06 UTC: F19, F33, F57. Publicados às 17:17 UTC: F42, F49, F53. Publicados às 17:30 UTC: F50, F56, F60. Publicados às 17:41 UTC: F25, F55, F58. Publicados às 17:58 UTC: F43 a F47, F59, F61. Os demais aguardam o usuário escolher.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Também publicados às 16:25 UTC: F40, F41, F48, F51, F52, F54 e parte do F39 (cabeçalho). Publicados às 17:06 UTC: F19, F33, F57. Publicados às 17:17 UTC: F42, F49, F53. Publicados às 17:30 UTC: F50, F56, F60. Publicados às 17:41 UTC: F25, F55, F58. Publicados às 17:58 UTC: F43 a F47, F59, F61. Pronto e não publicado: F39. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
@@ -44,6 +45,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (painel do contato em gaveta) — NÃO PUBLICADO
+- Branch `feat/painel-em-gaveta`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- **Também:** de 1024 a 1280px, Transferir e Buscar voltaram ao cabeçalho; ao fechar qualquer gaveta (`ui/sheet`) o foco volta a quem abriu.
+- **Testado com servidor falso:** de 390 a 1400px, com o menu reduzido e fixo, nos dois temas; editar o contato pela gaveta; alargar a janela com ela aberta. Rascunho, gravação e rolagem repetidos. Tipos, 210 testes e build ok.
+- **Resta da crítica:** F31 ("Fechar" em contorno), que depende do usuário.
+
 ### 30/12/2026 — Claude (teclado e leitor de tela) — PUBLICADO 17:58 UTC
 - Branch `feat/teclado-leitor-de-tela`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - **Também:** rótulos ligados aos campos das janelas e do painel, botão "Pular para o campo de mensagem" (só aparece com Tab), textos de 11px para 12px e etiqueta do número com respiro.

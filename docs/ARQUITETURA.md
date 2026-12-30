@@ -113,7 +113,7 @@ docs/                      documentação
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
 ### Cabeçalho estreito, botões da mensagem e número da nova conversa
-- **Cabeçalho:** abaixo de 640px e entre 768 e 1280px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.
+- **Cabeçalho:** abaixo de 640px e entre 768 e 1024px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.
 - **"(desconectado)"** só aparece quando o servidor informa o estado do número; enquanto a conversa carrega, a etiqueta fica neutra.
 - **Lista pelo teclado:** é uma parada só no Tab (`tabStopId`); setas, Home e End andam sem abrir, porque abrir marca como lida. Enter abre e leva ao campo. O texto falado em cada linha vem de `conversationLabel` (`src/lib/conversation-label.ts`).
 - **Leitor de tela:** a mensagem que o cliente manda na conversa aberta é falada por uma região `role="log"` escondida; a conversa que abre e as antigas não são.
@@ -155,7 +155,7 @@ docs/                      documentação
 ### Próxima conversa, textos do balão e gaveta do contato
 - **Próxima ao fechar:** o aviso "Conversa fechada" oferece quem espera resposta há mais tempo na aba e fila abertas ou, sem ninguém esperando, a de baixo na lista. Nunca a de outro atendente (`src/lib/next-conversation.ts`).
 - **Textos do balão:** `friendlyText` (`src/lib/message-text.ts`) troca, só na tela, "[mensagem não suportada: x]" e o JSON cru gravado até 12/12/2026. Localização vira link do Google Maps. O banco não muda.
-- **Gaveta do contato:** abaixo de 1024px, responsável, fila e notas abrem ao tocar no nome do contato ou em "Dados, fila e notas" no menu. É o mesmo `contextPanel` da coluna da direita.
+- **Gaveta do contato:** com menos de 1200px livres ao lado do menu (`PANEL_BESIDE_MIN`, medido na tela e não pela largura da janela, porque o menu fixo aberto toma 208px), responsável, fila e notas abrem ao tocar no nome do contato, no botão de painel do cabeçalho (a partir de 1024px) ou em "Dados, fila e notas" no menu. É o mesmo `contextPanel` da coluna da direita.
 
 ### Busca em todas as abas e botão de mensagens novas
 - **Busca:** com texto no campo, `listConversations` recebe `status: "all"` e olha as 1000 conversas mais recentes (sem busca, 300). A tela mostra primeiro as da aba e fila abertas e, abaixo, "Em outras abas". Comparação em `matchesSearch` (`src/lib/conv-search.ts`): ignora acento e aceita telefone formatado. O texto das mensagens antigas ainda diferencia acento, porque é procurado no banco.

@@ -41,6 +41,7 @@ import {
   ArrowDownUp,
   Clock,
   RotateCw,
+  PanelRight,
   Smartphone,
   CalendarClock,
   ListChecks,
@@ -217,9 +218,11 @@ type InboxMessage = {
   original_text?: string | null;
 };
 
-// Cabeçalho da conversa: no celular e entre 768 e 1280px a coluna é estreita, e essas ações vão para o menu "⋯".
-const HEADER_WIDE = "hidden sm:max-md:inline-flex xl:inline-flex";
-const HEADER_NARROW = "sm:max-md:hidden xl:hidden";
+// Cabeçalho da conversa: no celular e entre 768 e 1024px a coluna é estreita, e essas ações vão para o menu "⋯".
+const HEADER_WIDE = "hidden sm:max-md:inline-flex lg:inline-flex";
+const HEADER_NARROW = "sm:max-md:hidden lg:hidden";
+/** Abaixo disso os dados do contato abrem numa gaveta, para a conversa não ficar espremida. */
+const PANEL_BESIDE_MIN = 1200;
 const WAIT_COLOR = {
   // Mais de 1 h: selo tingido, para não se confundir com quem espera há 20 min.
   overdue: "rounded-full bg-destructive/10 px-1.5 font-semibold leading-[18px] text-[#b91c1c] dark:bg-destructive/20 dark:text-[#fca5a5]",
@@ -377,11 +380,16 @@ function Page() {
   // Gaveta com responsável, fila e notas, para telas sem a coluna da direita.
   const [detailsOpen, setDetailsOpen] = useState(false);
   useEffect(() => setDetailsOpen(false), [selectedId]);
-  useEffect(() => {
-    const wide = window.matchMedia("(min-width: 1024px)");
-    const close = () => setDetailsOpen(false);
-    wide.addEventListener("change", close);
-    return () => wide.removeEventListener("change", close);
+  // Mede o espaço que sobra ao lado do menu: com ele fixo aberto, a mesma janela tem 208px a menos.
+  const [panelBeside, setPanelBeside] = useState(false);
+  useEffect(() => setDetailsOpen(false), [panelBeside]);
+  const columnsRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const measure = () => setPanelBeside(node.clientWidth >= PANEL_BESIDE_MIN);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
   const [convSearch, setConvSearch] = useState("");
   const [convSearchTerm, setConvSearchTerm] = useState("");
@@ -1700,7 +1708,14 @@ function Page() {
           </Button>
         </div>
       )}
-      <div className={`grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px] xl:grid-cols-[360px_minmax(0,1fr)_280px]" : ""}`}>
+      <div
+        ref={columnsRef}
+        className={`grid min-h-0 flex-1 gap-3 ${
+          selectedId && panelBeside
+            ? "grid-cols-[360px_minmax(0,1fr)_280px]"
+            : "grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]"
+        }`}
+      >
 
         {/* LEFT — list */}
         {/* Celular: nova conversa no alcance do polegar */}
@@ -2184,12 +2199,14 @@ function Page() {
                   className="hidden h-9 w-9 sm:flex"
                 />
                 <div className="@container relative min-w-0 flex-1">
-                  <button
-                    type="button"
-                    className="absolute -inset-1 z-10 rounded-md sm:-left-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-                    aria-label="Ver dados do contato, fila e notas"
-                    onClick={() => setDetailsOpen(true)}
-                  />
+                  {!panelBeside && (
+                    <button
+                      type="button"
+                      className="absolute -inset-1 z-10 rounded-md sm:-left-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label="Ver dados do contato, fila e notas"
+                      onClick={() => setDetailsOpen(true)}
+                    />
+                  )}
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
 
                     {(conv as any)?.is_group && (
@@ -2200,7 +2217,7 @@ function Page() {
                     <span className="truncate">
                       {contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "…"}
                     </span>
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground lg:hidden" aria-hidden="true" />
+                    {!panelBeside && <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                   </p>
                   <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
                     <span className="hidden truncate @min-[13rem]:inline">
@@ -2257,6 +2274,18 @@ function Page() {
                         >
                           <Search className="h-4 w-4" />
                         </Button>
+                        {!panelBeside && (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="hidden h-9 w-9 lg:inline-flex"
+                            onClick={() => setDetailsOpen(true)}
+                            aria-label="Dados do contato, fila e notas"
+                            title="Dados do contato, fila e notas"
+                          >
+                            <PanelRight className="h-4 w-4" />
+                          </Button>
+                        )}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button size="icon" variant="outline" className="h-9 w-9" aria-label="Mais ações da conversa">
@@ -2270,9 +2299,11 @@ function Page() {
                             <DropdownMenuItem className={HEADER_NARROW} onSelect={openConvSearch}>
                               <Search className="h-4 w-4" /> Buscar nesta conversa
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="lg:hidden" onSelect={() => setDetailsOpen(true)}>
-                              <StickyNote className="h-4 w-4" /> Dados, fila e notas
-                            </DropdownMenuItem>
+                            {!panelBeside && (
+                              <DropdownMenuItem onSelect={() => setDetailsOpen(true)}>
+                                <StickyNote className="h-4 w-4" /> Dados, fila e notas
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem onSelect={() => setContactModalOpen(true)}>
                               {hasName ? <UserCog className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                               {contactAction}
@@ -2759,15 +2790,15 @@ function Page() {
         </div>
 
         {/* RIGHT — context */}
-        <div className={`hidden min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-3 ${selectedId ? "lg:flex" : ""}`}>
+        <div className={`${selectedId && panelBeside ? "flex" : "hidden"} min-h-0 min-w-0 flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-3`}>
           {!selectedId ? null : (
             contextPanel
           )}
         </div>
       </div>
       </div>
-      <Sheet open={detailsOpen && !!selectedId} onOpenChange={setDetailsOpen}>
-        <SheetContent className="flex w-[85%] flex-col gap-3 overflow-y-auto p-4 lg:hidden" aria-describedby={undefined}>
+      <Sheet open={detailsOpen && !!selectedId && !panelBeside} onOpenChange={setDetailsOpen}>
+        <SheetContent className="flex w-[85%] flex-col gap-3 overflow-y-auto p-4" aria-describedby={undefined}>
           <SheetTitle className="sr-only">Dados do contato</SheetTitle>
           {contextPanel}
         </SheetContent>
