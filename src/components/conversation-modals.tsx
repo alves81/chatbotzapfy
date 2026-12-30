@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { defaultInstance } from "@/lib/default-instance";
 import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -411,13 +412,20 @@ export function TransferModal({
 
 /* -------------------- New Conversation Modal -------------------- */
 
+const LAST_INSTANCE_KEY = "inbox:new-instance:";
+
 export function NewConversationModal({
   open,
   onOpenChange,
+  userId,
+  currentInstanceId,
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  userId: string | null;
+  /** Número da conversa aberta na tela. */
+  currentInstanceId: string | null;
   onCreated: (conversationId: string) => void;
 }) {
   const listInstancesFn = useServerFn(listInstancesForInbox);
@@ -475,6 +483,18 @@ export function NewConversationModal({
     }
   }, [open]);
 
+  // Depois da limpeza acima. Refaz a escolha se o número escolhido desconectar com a janela aberta.
+  useEffect(() => {
+    if (!open || !connected.length || connected.some((i) => i.id === instanceId)) return;
+    let last: string | null = null;
+    try {
+      last = window.localStorage.getItem(LAST_INSTANCE_KEY + userId);
+    } catch {
+      // Sem acesso ao armazenamento: segue pela conversa aberta.
+    }
+    setInstanceId(defaultInstance(connected.map((i) => i.id), last, currentInstanceId) ?? "");
+  }, [open, connected, instanceId, userId, currentInstanceId]);
+
   const { data: results = [] } = useQuery({
     queryKey: ["inbox-contact-search", q],
     queryFn: () => searchFn({ data: { q } }),
@@ -511,6 +531,11 @@ export function NewConversationModal({
       }),
     onSuccess: (r: any) => {
       toast.success("Conversa criada");
+      try {
+        window.localStorage.setItem(LAST_INSTANCE_KEY + userId, instanceId);
+      } catch {
+        // Só perde a lembrança do número.
+      }
       onCreated(r.conversation_id);
       onOpenChange(false);
     },
@@ -674,7 +699,7 @@ export function NewConversationModal({
             Cancelar
           </Button>
           <Button onClick={() => mut.mutate()} disabled={!canSend || mut.isPending}>
-            {mut.isPending ? "Enviando…" : "Enviar"}
+            {mut.isPending ? "Enviando…" : connected.length > 1 && instanceId ? `Enviar por ${connected.find((i) => i.id === instanceId)?.name ?? "…"}` : "Enviar"}
           </Button>
         </DialogFooter>
       </DialogContent>

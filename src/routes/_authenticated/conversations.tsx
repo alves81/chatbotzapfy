@@ -74,6 +74,7 @@ import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
 import { countNewAfter } from "@/lib/conv-search";
 import { friendlyText, mapUrl } from "@/lib/message-text";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { nextConversation } from "@/lib/next-conversation";
 import { onlyWaiting } from "@/lib/waiting";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -210,6 +211,9 @@ type InboxMessage = {
   original_text?: string | null;
 };
 
+// Cabeçalho da conversa: no celular e entre 768 e 1280px a coluna é estreita, e essas ações vão para o menu "⋯".
+const HEADER_WIDE = "hidden sm:max-md:inline-flex xl:inline-flex";
+const HEADER_NARROW = "sm:max-md:hidden xl:hidden";
 const WAIT_COLOR = {
   // Mais de 1 h: selo tingido, para não se confundir com quem espera há 20 min.
   overdue: "rounded-full bg-destructive/10 px-1.5 font-semibold leading-[18px] text-[#b91c1c] dark:bg-destructive/20 dark:text-[#fca5a5]",
@@ -310,6 +314,7 @@ function Page() {
   const { profile, hasAnyRole } = useAuth();
   const [filter, setFilter] = useState<InboxFilter>(() => readResume()?.filter ?? "open");
   const [mine, setMine] = useState(false);
+  const isMobile = useIsMobile();
   const [waitingOnly, setWaitingOnly] = useState(false);
   // Fila escolhida na barra, lembrada por atendente neste navegador.
   const userId = (profile as any)?.id as string | undefined;
@@ -2075,7 +2080,7 @@ function Page() {
                   isGroup={(conv as any)?.is_group}
                   className="hidden h-9 w-9 sm:flex"
                 />
-                <div className="relative min-w-0 flex-auto">
+                <div className="@container relative min-w-0 flex-1">
                   <button
                     type="button"
                     className="absolute -inset-1 z-10 rounded-md sm:-left-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
@@ -2095,15 +2100,15 @@ function Page() {
                     <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground lg:hidden" aria-hidden="true" />
                   </p>
                   <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
-                    <span className="truncate">
+                    <span className="hidden truncate @min-[13rem]:inline">
                       {(conv as any)?.is_group
                         ? ((conv as any)?.remote_jid ?? "")
                         : formatPhoneDisplay((conv as any)?.contacts?.phone)}
                     </span>
-                    <span className="shrink-0">·</span>
+                    <span className="hidden shrink-0 @min-[13rem]:inline">·</span>
                     <Badge
                       variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
-                      className="h-4 shrink-0 gap-1 text-xs"
+                      className="h-4 max-w-full shrink-0 gap-1 text-xs"
                       title={(conv as any)?.instances?.status === "connected" ? "Número de WhatsApp conectado" : "Número de WhatsApp desconectado: novas mensagens podem não chegar aqui"}
                     >
                       <Smartphone className="h-3 w-3" />
@@ -2123,7 +2128,7 @@ function Page() {
                     return (
                       <>
                         {canClaim ? (
-                          <Button size="sm" onClick={() => claimMut.mutate()} disabled={claimMut.isPending} title="Pegar atendimento (Alt+P)">
+                          <Button size="sm" className={HEADER_WIDE} onClick={() => claimMut.mutate()} disabled={claimMut.isPending} title="Pegar atendimento (Alt+P)">
                             <UserPlus className="h-4 w-4" /> Pegar atendimento
                           </Button>
                         ) : isClosed ? (
@@ -2135,14 +2140,14 @@ function Page() {
                             <CheckCircle2 className="h-4 w-4" /> Fechar
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" onClick={() => setTransferModalOpen(true)} title="Transferir (Alt+T)">
+                        <Button size="sm" variant="outline" className={HEADER_WIDE} onClick={() => setTransferModalOpen(true)} title="Transferir (Alt+T)">
                           <ArrowRightLeft className="h-4 w-4" /> <span className="hidden xl:inline">Transferir</span>
                           <span className="sr-only xl:hidden">Transferir</span>
                         </Button>
                         <Button
                           size="icon"
                           variant={convSearchOpen ? "secondary" : "outline"}
-                          className="hidden h-9 w-9 sm:inline-flex"
+                          className={`h-9 w-9 ${HEADER_WIDE}`}
                           onClick={() => (convSearchOpen ? closeConvSearch() : openConvSearch())}
                           aria-label="Buscar nesta conversa"
                           aria-pressed={convSearchOpen}
@@ -2157,7 +2162,10 @@ function Page() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem className="sm:hidden" onSelect={openConvSearch}>
+                            <DropdownMenuItem className={HEADER_NARROW} onSelect={() => setTransferModalOpen(true)}>
+                              <ArrowRightLeft className="h-4 w-4" /> Transferir
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className={HEADER_NARROW} onSelect={openConvSearch}>
                               <Search className="h-4 w-4" /> Buscar nesta conversa
                             </DropdownMenuItem>
                             <DropdownMenuItem className="lg:hidden" onSelect={() => setDetailsOpen(true)}>
@@ -2346,6 +2354,11 @@ function Page() {
                 )}
               </div>
               <div className="border-t p-3">
+                {(conv as any)?.status === "pending" && !(conv as any)?.assigned_user_id && (
+                  <Button className={`mb-2 flex w-full ${HEADER_NARROW}`} onClick={() => claimMut.mutate()} disabled={claimMut.isPending}>
+                    <UserPlus className="h-4 w-4" /> Pegar atendimento
+                  </Button>
+                )}
                 {(conv as any)?.instances?.provider === "meta" &&
                   !canSendFreeform("meta", (conv as any)?.last_inbound_at) && (
                     <MetaTemplateSender
@@ -2478,7 +2491,7 @@ function Page() {
                         rows={1}
                         className={`absolute inset-0 h-full min-h-0 min-w-0 resize-none py-3 pl-11 pr-3 [overflow-wrap:anywhere] ${draft ? "" : "overflow-hidden whitespace-nowrap placeholder:truncate"}`}
                         onPaste={onPasteFile}
-                        placeholder="Escreva uma mensagem… ( / para respostas rápidas)"
+                        placeholder={isMobile ? "Mensagem" : "Escreva uma mensagem… ( / para respostas rápidas)"}
                         aria-label="Mensagem"
                         aria-controls={qrOpen ? "quick-replies" : undefined}
                         aria-expanded={qrOpen}
@@ -2659,6 +2672,8 @@ function Page() {
       <NewConversationModal
         open={newConvOpen}
         onOpenChange={setNewConvOpen}
+        userId={userId ?? null}
+        currentInstanceId={(conv as any)?.instance_id ?? null}
         onCreated={(cid) => {
           setSelectedId(cid);
           qc.invalidateQueries({ queryKey: ["inbox-convs"] });
@@ -2870,17 +2885,18 @@ function MessageBubble({
   const edited = !!m.edited_at;
   const canReply = !!onReply && (!!quotable || !!mediaKind(m.message_type)) && !sending && !failed;
   const canForward = !!onForward && m.message_type !== "unknown" && (!!quotable || isForwardableMedia(m)) && !sending && !failed;
-  const actionClass = "rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10";
+  // 28px com mouse; no toque, 36 x 44px.
+  const actionClass = "grid h-7 w-7 place-items-center rounded text-muted-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-9 hover:bg-black/10 dark:hover:bg-white/10";
   const actions = (canReply || canForward) && (
     <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
       {canReply && (
         <button type="button" onClick={onReply} className={actionClass} title="Responder" aria-label="Responder">
-          <Reply className="h-3.5 w-3.5" />
+          <Reply className="h-4 w-4" />
         </button>
       )}
       {canForward && (
         <button type="button" onClick={onForward} className={actionClass} title="Encaminhar" aria-label="Encaminhar">
-          <Forward className="h-3.5 w-3.5" />
+          <Forward className="h-4 w-4" />
         </button>
       )}
     </div>

@@ -7,6 +7,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 
 ## Estado atual (30/12/2026 UTC)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c554941` (avisos no tema escuro, publicado em 30/12/2026 às 15:48 UTC, 12:48 em Brasília), já na `main`.
+- **Pronto e não publicado:** cabeçalho no celular, botões maiores e número já escolhido na nova conversa, na branch `feat/cabecalho-botoes-numero`. Aguarda OK para publicar e juntar.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -14,14 +15,14 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Os demais aguardam o usuário escolher.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Prontos e não publicados: F40, F41, F48 e parte do F39 (cabeçalho). Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (199 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (202 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -44,6 +45,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (cabeçalho, botões e número) — NÃO PUBLICADO
+- Branch `feat/cabecalho-botoes-numero`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- **Testado com servidor falso:** larguras 390, 700, 800, 1100, 1280 e 1400; toque; transferir pelo menu e pegar atendimento no celular; nova conversa sem pista, com conversa aberta e com o último número usado. Rascunho, gravação e rolagem repetidos. Tipos, 202 testes e build ok.
+- **Não testado:** celular de verdade.
+
 ### 30/12/2026 — Claude (avisos no tema escuro) — PUBLICADO 30/12 15:48 UTC
 - Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `fix/avisos-tema-escuro`, com OK do usuário. Causa: o `Toaster` não recebia o tema e ficava sempre claro. Correção só em `src/components/ui/sonner.tsx`; vale para todas as telas.
