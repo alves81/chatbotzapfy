@@ -109,8 +109,14 @@ docs/                      documentação
 - Só recarrega com 30 s sem uso, sem texto digitado, janela aberta, áudio tocando ou gravação em andamento. Tela nova com trabalho que se perderia ao recarregar deve usar `useUpdateGuard(ocupada, salvar)`. O Atendimento volta para a mesma conversa e aba, com os rascunhos.
 
 ### Rascunhos e gravação por conversa
-- No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
+- No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`) e, a cada mudança, no `sessionStorage` (`src/lib/inbox-resume.ts`), junto com a aba e a conversa aberta. Sobrevivem à troca de tela e ao recarregar; somem ao fechar a aba do navegador ou ao sair da conta. No celular, voltar ao Atendimento mostra a lista. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
+
+### Mensagens que não saíram
+- Texto e áudio gravado passam por uma fila fora da tela (`src/lib/outbox.ts`): o envio continua, e a falha fica guardada, mesmo que o atendente vá para outra tela. A lista mostra "Mensagem não enviada" e o balão tem "Tentar de novo" e "Descartar".
+- Texto que falhou volta depois de recarregar. Áudio fica só na memória: enquanto houver um não enviado, a tela não se atualiza sozinha (`useOutboxGuard`) e o navegador avisa antes de fechar.
+- Ao tentar de novo, o áudio que já subiu para o armazenamento não sobe outra vez (`audio.path`).
+- Não cobre: arquivo anexado ainda não enviado e gravação em andamento, que se perdem ao sair do Atendimento.
 
 ### Cabeçalho estreito, botões da mensagem e número da nova conversa
 - **Cabeçalho:** abaixo de 640px e entre 768 e 1024px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.

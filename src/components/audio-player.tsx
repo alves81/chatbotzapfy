@@ -23,7 +23,7 @@ export function AudioPlayer({ src, mine = false }: { src: string; mine?: boolean
     const a = audioRef.current;
     if (!a) return;
     const onTime = () => setCurrent(a.currentTime);
-    const onLoaded = () => setDuration(a.duration || 0);
+    const onLoaded = () => setDuration(Number.isFinite(a.duration) ? a.duration : 0);
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     a.addEventListener("timeupdate", onTime);

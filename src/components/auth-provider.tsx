@@ -5,6 +5,14 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ACCESS_DISABLED_MSG, SESSION_INCOMPLETE_MSG, isAccessDisabled, isSessionIncomplete } from "@/lib/access";
 import { needsCode } from "@/lib/mfa";
+import { clearResume } from "@/lib/inbox-resume";
+import { outbox } from "@/lib/outbox";
+
+/** Ao sair, nada do que era do atendente fica no navegador. */
+const clearInboxWork = () => {
+  outbox.clear();
+  clearResume();
+};
 
 export type AppRole = "super_admin" | "admin" | "supervisor" | "operator";
 
@@ -53,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const endSession = (reason: string) => {
     toast.error(reason, { id: "access-disabled" });
     setProfile(null);
-    void supabase.auth.signOut({ scope: "local" });
+    void supabase.auth.signOut({ scope: "local" }).then(clearInboxWork);
   };
 
   const loadProfile = async (s: Session | null) => {
@@ -104,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       await supabase.auth.signOut();
       setProfile(null);
+      clearInboxWork();
     },
     hasRole: (role) => profile?.role === role,
     hasAnyRole: (roles) => !!profile && roles.includes(profile.role),

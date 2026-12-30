@@ -30,4 +30,12 @@ describe("visiblePending", () => {
   it("falha sempre aparece", () => {
     expect(visiblePending([saved("ok")], [p("1", "ok", "failed")]).map((x) => x.tempId)).toEqual(["1"]);
   });
+
+  it("áudio some só quando o mesmo arquivo aparece gravado", () => {
+    const audio = (path?: string) => ({ ...p("1", ""), audio: { file: {} as File, url: "blob:x", path } });
+    const row = { ...saved("", "2026-12-20T12:00:01.000Z"), content: null, media_url: "https://x/sign/media/c/inbox/audio/a.webm?token=1" };
+    expect(visiblePending([row], [audio("c/inbox/audio/a.webm")])).toEqual([]);
+    expect(visiblePending([row], [audio("c/inbox/audio/b.webm")])).toHaveLength(1);
+    expect(visiblePending([row], [audio()])).toHaveLength(1);
+  });
 });

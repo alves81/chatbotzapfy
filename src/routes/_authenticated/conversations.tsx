@@ -73,6 +73,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { createInboundNotifier, inboundAlertText } from "@/lib/inbound-alert";
 import { markOwnChange } from "@/components/company-alerts";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
+import { outbox, useOutbox } from "@/lib/outbox";
+import { readResume, resumeConversation, saveResume, type InboxFilter, type ReplyTarget } from "@/lib/inbox-resume";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
 import { countNewAfter } from "@/lib/conv-search";
@@ -248,26 +250,6 @@ async function fetchAlertConv(id: string): Promise<AlertConv | null> {
 
 // Tempo para dar conta de ler e clicar em "Desfazer".
 
-type InboxFilter = "open" | "pending" | "closed" | "all";
-type ReplyTarget = Quote & { id: string };
-// Conversa, aba e rascunhos de quando a tela se atualizou sozinha.
-const RESUME_KEY = "inbox:resume";
-type Resume = {
-  id: string | null;
-  filter: InboxFilter;
-  drafts?: Record<string, string>;
-  notes?: Record<string, string>;
-  replies?: Record<string, ReplyTarget>;
-};
-function readResume(): Resume | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? "null");
-  } catch {
-    return null;
-  }
-}
-
 /** Bipe curto de mensagem recebida. */
 function beep() {
   try {
@@ -318,8 +300,11 @@ function Page() {
   const claimFn = useServerFn(claimConversation);
 
 
-  const { profile, hasAnyRole } = useAuth();
-  const [filter, setFilter] = useState<InboxFilter>(() => readResume()?.filter ?? "open");
+  const { session, profile, hasAnyRole } = useAuth();
+  // Disponível antes do perfil: o que ficou guardado precisa estar na primeira pintura.
+  const authId = session?.user.id ?? "";
+  const [resume] = useState(() => readResume(authId));
+  const [filter, setFilter] = useState<InboxFilter>(() => resume?.filter ?? "open");
   const [mine, setMine] = useState(false);
   const isMobile = useIsMobile();
   const [waitingOnly, setWaitingOnly] = useState(false);
@@ -362,17 +347,16 @@ function Page() {
   }, [sort]);
   const showGroups = useShowGroups();
   const deepLink = Route.useSearch();
-  const [selectedId, setSelectedId] = useState<string | null>(() => readResume()?.id ?? deepLink.c ?? null);
-  useEffect(() => sessionStorage.removeItem(RESUME_KEY), []);
+  const [selectedId, setSelectedId] = useState<string | null>(() => resumeConversation(resume, deepLink.c, window.innerWidth < 768));
   useEffect(() => { if (deepLink.c) setSelectedId(deepLink.c); }, [deepLink.c]);
 
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
   // Texto, citação e nota ficam presos à conversa em que começaram: trocar de cliente nunca os leva junto.
-  const [drafts, setDrafts] = useState<Record<string, string>>(() => readResume()?.drafts ?? {});
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => resume?.drafts ?? {});
   const draft = (selectedId && drafts[selectedId]) || "";
   const setDraft = (text: string) => { if (selectedId) setDrafts((m) => withEntry(m, selectedId, text)); };
-  const [replies, setReplies] = useState<Record<string, ReplyTarget>>(() => readResume()?.replies ?? {});
+  const [replies, setReplies] = useState<Record<string, ReplyTarget>>(() => resume?.replies ?? {});
   const replyTo = (selectedId && replies[selectedId]) || null;
   const setReplyTo = (r: ReplyTarget | null) => { if (selectedId) setReplies((m) => withEntry(m, selectedId, r)); };
   // Busca dentro da conversa aberta: "jump" é a mensagem para onde a tela deve ir.
@@ -420,7 +404,10 @@ function Page() {
     const t = setTimeout(() => setConvSearchTerm(convSearch.trim()), 300);
     return () => clearTimeout(t);
   }, [convSearch]);
-  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>(() => readResume()?.notes ?? {});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>(() => resume?.notes ?? {});
+  // Guarda a cada mudança: ir para outra tela, ou recarregar, não perde o que estava sendo escrito.
+  const work = { id: selectedId, filter, drafts, notes: noteDrafts, replies };
+  useEffect(() => saveResume(authId, work), [authId, selectedId, filter, drafts, noteDrafts, replies]);
   const noteDraft = (selectedId && noteDrafts[selectedId]) || "";
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -540,7 +527,7 @@ function Page() {
   }, [pending]);
 
   // Live audio recording state
-  const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream; conversationId: string } | null>(null);
+  const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream; conversationId: string; name: string } | null>(null);
   // A gravação pertence à conversa em que começou, mesmo que o atendente abra outra.
   const [recFor, setRecFor] = useState<{ id: string; name: string } | null>(null);
   const recording = recFor !== null;
@@ -586,6 +573,7 @@ function Page() {
   const instanceDown = !!instanceStatus && instanceStatus !== "connected";
   const contactName = String((conv as any)?.contacts?.name ?? "").trim();
   const hasName = !!contactName && contactName !== String((conv as any)?.contacts?.phone);
+  const currentName = contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "este contato";
   // O mesmo nome no menu e no título da janela que ele abre.
   const contactAction = (conv as any)?.is_group ? "Editar grupo" : hasName ? "Editar contato" : "Salvar contato";
 
@@ -606,7 +594,8 @@ function Page() {
       const since = first && isMessageTimestamp(first) ? first : null;
       const rows = (await getMsgsFn({ data: { conversation_id: id, since } })) as InboxMessage[];
       if (!since) setOlder(id, historyAfter(rows.length));
-      else if (rows.length >= REFRESH_CAP) setOlder(id, "more");
+      // Sem estado: a tela foi reaberta com as mensagens ainda em memória. Pode haver anteriores.
+      else if (rows.length >= REFRESH_CAP || !olderStateRef.current[id]) setOlder(id, "more");
       return rows;
     },
     [qc, getMsgsFn, setOlder],
@@ -712,47 +701,57 @@ function Page() {
 
   const focusedRef = useRef<string | null>(null);
   // Envio na hora: a mensagem aparece com relógio e sai numa fila por ordem, sem travar a caixa de texto.
-  const [pendingSends, setPendingSends] = useState<PendingSend[]>([]);
-  const sendQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const patchPending = (tempId: string, patch: Partial<PendingSend> | null) =>
-    setPendingSends((list) =>
-      patch ? list.map((p) => (p.tempId === tempId ? { ...p, ...patch } : p)) : list.filter((p) => p.tempId !== tempId),
-    );
-  const dispatchSend = (p: PendingSend) => {
-    sendQueueRef.current = sendQueueRef.current.then(async () => {
+  const pendingSends = useOutbox(authId);
+  const failedIn = useMemo(
+    () => new Set(pendingSends.filter((p) => p.state === "failed").map((p) => p.conversationId)),
+    [pendingSends],
+  );
+  const dispatchSend = (p: PendingSend) =>
+    void outbox.enqueue(async () => {
       try {
-        const res: any = await sendFn({ data: { conversation_id: p.conversationId, text: p.text, reply_to_message_id: p.replyToId } });
-        if (res?.retries) toast.success(`Enviada após ${plural(res.retries, "nova tentativa automática", "novas tentativas automáticas")}`);
+        if (p.audio) {
+          const path = p.audio.path ?? (await uploadToBucket(p.audio.file, "audio"));
+          p.audio = { ...p.audio, path };
+          outbox.patch(p.tempId, { audio: p.audio });
+          const r: any = await sendAudioFn({
+            data: {
+              conversation_id: p.conversationId,
+              storage_path: path,
+              mime_type: p.audio.file.type || undefined,
+              reply_to_message_id: p.replyToId,
+            },
+          });
+          autoTranscribe(r?.message_id, p.conversationId);
+        } else {
+          const res: any = await sendFn({ data: { conversation_id: p.conversationId, text: p.text, reply_to_message_id: p.replyToId } });
+          if (res?.retries) toast.success(`Enviada após ${plural(res.retries, "nova tentativa automática", "novas tentativas automáticas")}`);
+        }
         await qc.refetchQueries({ queryKey: ["inbox-msgs", p.conversationId] });
         qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-        patchPending(p.tempId, null);
+        outbox.remove(p.tempId);
       } catch (e) {
-        patchPending(p.tempId, { state: "failed" });
-        toast.error(friendlyError(e, "Falha ao enviar"), { description: "A mensagem ficou na conversa com a opção de tentar de novo." });
+        outbox.patch(p.tempId, { state: "failed" });
+        toast.error(friendlyError(e, p.audio ? "Falha ao enviar o áudio" : "Falha ao enviar"), {
+          description: `${p.audio ? "O áudio" : "A mensagem"} ficou na conversa${p.to ? ` com ${p.to}` : ""}, com a opção de tentar de novo.`,
+        });
       }
     });
+  const queueSend = (p: Omit<PendingSend, "tempId" | "at" | "state">) => {
+    const pending: PendingSend = { ...p, tempId: `envio-${crypto.randomUUID()}`, at: new Date().toISOString(), state: "sending" };
+    outbox.add(pending);
+    dispatchSend(pending);
   };
   const retrySend = (p: PendingSend) => {
-    patchPending(p.tempId, { state: "sending" });
+    outbox.patch(p.tempId, { state: "sending" });
     dispatchSend({ ...p, state: "sending" });
   };
-  useUpdateGuard(
-    recording || uploading || !!pending || !!replyTo || pendingSends.length > 0 || selectMode || convSelectMode,
-    () => {
-      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ id: selectedId, filter, drafts, notes: noteDrafts, replies } satisfies Resume));
-      // O endereço pode apontar para outra conversa, aberta antes por um link.
-      window.history.replaceState(window.history.state, "", window.location.pathname);
-    },
-  );
-  const sendingCount = pendingSends.filter((p) => p.state === "sending").length;
+  useUpdateGuard(recording || uploading || !!pending || !!replyTo || selectMode || convSelectMode, () => {
+    saveResume(authId, { ...work, reloading: true });
+    // O endereço pode apontar para outra conversa, aberta antes por um link.
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  });
   // Ao falhar, os botões "Tentar de novo" aumentam o balão: rola até eles.
-  const failedCount = pendingSends.length - sendingCount;
-  useEffect(() => {
-    if (!sendingCount) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [sendingCount]);
+  const failedCount = pendingSends.filter((p) => p.state === "failed").length;
   const shownMessages = useMemo(() => {
     const mine = visiblePending(messages as InboxMessage[], pendingSends.filter((p) => p.conversationId === selectedId));
     return [
@@ -763,8 +762,9 @@ function Page() {
         origin: "agent",
         sender: { name: (profile as any)?.name ?? null },
         sent_by_user_id: (profile as any)?.id ?? null,
-        message_type: "text",
-        content: p.text,
+        message_type: p.audio ? "audio" : "text",
+        content: p.audio ? null : p.text,
+        media_url: p.audio?.url ?? null,
         status: p.state,
         timestamp: p.at,
         reply_to_message_id: p.replyToId,
@@ -1003,16 +1003,7 @@ function Page() {
     const text = draft.trim();
     if (!text || !selectedId) return;
     setDraft("");
-    const pending: PendingSend = {
-      tempId: `envio-${crypto.randomUUID()}`,
-      conversationId: selectedId,
-      text,
-      replyToId: replyTo?.id ?? null,
-      at: new Date().toISOString(),
-      state: "sending",
-    };
-    setPendingSends((list) => [...list, pending]);
-    dispatchSend(pending);
+    queueSend({ conversationId: selectedId, text, to: currentName, replyToId: replyTo?.id ?? null });
     setReplyTo(null);
   };
 
@@ -1428,35 +1419,11 @@ function Page() {
     }
   };
 
-  const uploadAndSendAudioFile = async (file: File, conversationId: string) => {
-    const quoted = replies[conversationId]?.id;
-    setUploading(true);
-    try {
-      const path = await uploadToBucket(file, "audio");
-      const r: any = await sendAudioFn({
-        data: {
-          conversation_id: conversationId,
-          storage_path: path,
-          mime_type: file.type || undefined,
-          reply_to_message_id: quoted ?? null,
-        },
-      });
-      clearReply(conversationId, quoted);
-      autoTranscribe(r?.message_id, conversationId);
-      qc.invalidateQueries({ queryKey: ["inbox-msgs", conversationId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
-    } catch (e: any) {
-      toast.error(friendlyError(e, "Falha ao enviar áudio"));
-    } finally {
-      setUploading(false);
-    }
-  };
-
   const startRecording = async () => {
     if (recording || !selectedId) return;
     const target = {
       id: selectedId,
-      name: contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "este contato",
+      name: currentName,
     };
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1470,7 +1437,7 @@ function Page() {
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size) chunks.push(ev.data);
       };
-      recRef.current = { mr, chunks, stream, conversationId: target.id };
+      recRef.current = { mr, chunks, stream, conversationId: target.id, name: target.name };
       mr.start();
       setRecFor(target);
       setRecStart(Date.now());
@@ -1499,7 +1466,9 @@ function Page() {
       const blob = new Blob(r.chunks, { type });
       const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
       const file = new File([blob], `audio-${Date.now()}.${ext}`, { type });
-      await uploadAndSendAudioFile(file, r.conversationId);
+      const quoted = replies[r.conversationId]?.id;
+      queueSend({ conversationId: r.conversationId, text: "", to: r.name, replyToId: quoted ?? null, audio: { file, url: URL.createObjectURL(file) } });
+      clearReply(r.conversationId, quoted);
     };
     try {
       r.mr.stop();
@@ -2053,6 +2022,7 @@ function Page() {
                     name,
                     isNew,
                     status: showStatus ? conversationStatusLabel(c.status) : null,
+                    failed: failedIn.has(c.id),
                     unread: c.unread_count,
                     waiting: wait !== null ? formatWait(wait) : null,
                     lastAt: formatListTime(c.last_message_at),
@@ -2122,6 +2092,8 @@ function Page() {
                         <span className="min-w-0 truncate" title="Trecho encontrado na conversa">
                           <Highlighted text={c.match_text} term={listTerm} />
                         </span>
+                      ) : failedIn.has(c.id) ? (
+                        <span className="min-w-0 truncate font-medium text-destructive dark:text-red-300">Mensagem não enviada</span>
                       ) : !active && drafts[c.id]?.trim() ? (
                         <span className="min-w-0 truncate">
                           <span className="font-medium text-success">Rascunho:</span> {drafts[c.id]}
@@ -2470,7 +2442,7 @@ function Page() {
                       selected={selectedMsgIds.has(m.id)}
                       onToggleSelect={() => toggleMsgSelected(m.id)}
                       onRetry={m.pending?.state === "failed" ? () => retrySend(m.pending) : undefined}
-                      onDiscard={m.pending?.state === "failed" ? () => patchPending(m.pending.tempId, null) : undefined}
+                      onDiscard={m.pending?.state === "failed" ? () => outbox.remove(m.pending.tempId) : undefined}
                     />
                     </div>
                   );
@@ -3144,7 +3116,7 @@ function MessageBubble({
         {m.message_type === "audio" && m.media_url && (
           <div className="mb-1">
             <AudioPlayer src={m.media_url} mine={mine} />
-            {FEATURES.transcription && <AudioTranscript messageId={m.id} transcript={m.transcript ?? null} />}
+            {FEATURES.transcription && !sending && !failed && <AudioTranscript messageId={m.id} transcript={m.transcript ?? null} />}
           </div>
         )}
         {m.message_type === "video" && m.media_url && (

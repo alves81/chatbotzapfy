@@ -3,6 +3,8 @@ type LabelInput = {
   isNew?: boolean;
   /** Só quando a tela também mostra a situação. */
   status?: string | null;
+  /** Há mensagem nossa que não saiu. */
+  failed?: boolean;
   unread?: number;
   /** "há 40 min": quanto o cliente espera por resposta. */
   waiting?: string | null;
@@ -23,6 +25,7 @@ export function conversationLabel(c: LabelInput): string {
     c.name,
     c.isNew && "contato novo",
     c.status?.toLowerCase(),
+    c.failed && "mensagem não enviada",
     c.unread ? (c.unread === 1 ? "1 mensagem não lida" : `${c.unread} mensagens não lidas`) : null,
     c.waiting && (c.waiting === "agora" ? "esperando resposta desde agora" : `esperando resposta ${c.waiting}`),
     message && `última mensagem: ${message}`,
