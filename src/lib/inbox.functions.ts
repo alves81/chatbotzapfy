@@ -1,3 +1,4 @@
+import { NO_QUEUE } from "@/lib/queue-filter";
 import { createServerFn } from "@tanstack/react-start";
 import { isMessageTimestamp, MESSAGE_PAGE, REFRESH_CAP } from "@/lib/message-history";
 import { z } from "zod";
@@ -86,14 +87,21 @@ export const listConversations = createServerFn({ method: "GET" })
 export const conversationStatusCounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { mine?: boolean; show_groups?: boolean } | undefined) =>
-      z.object({ mine: z.boolean().optional(), show_groups: z.boolean().optional() }).parse(input ?? {}),
+    (input: { mine?: boolean; show_groups?: boolean; queue_id?: string } | undefined) =>
+      z
+        .object({
+          mine: z.boolean().optional(),
+          show_groups: z.boolean().optional(),
+          queue_id: z.union([z.string().uuid(), z.literal(NO_QUEUE)]).optional(),
+        })
+        .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
     const base = () => {
       let q = context.supabase.from("conversations").select("id", { count: "exact", head: true });
       if (data.mine) q = q.eq("assigned_user_id", context.userId);
       if (!data.show_groups) q = q.eq("is_group", false);
+      if (data.queue_id) q = data.queue_id === NO_QUEUE ? q.is("queue_id", null) : q.eq("queue_id", data.queue_id);
       return q;
     };
     const [open, pending, closed] = await Promise.all([

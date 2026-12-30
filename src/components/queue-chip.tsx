@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+import type { QueueSegment } from "@/lib/queue-filter";
 import { cn } from "@/lib/utils";
 
 type QueueLike = { name: string; color?: string | null };
@@ -16,35 +18,50 @@ export function QueueChip({ queue, className }: { queue: QueueLike; className?: 
   );
 }
 
-/** Faixa segmentada com a proporção de conversas por fila. */
+/** Faixa com a proporção de conversas por fila; a legenda filtra a lista, e clicar de novo mostra todas. */
 export function QueueFiberBar({
   segments,
+  selectedId,
+  onSelect,
   className,
 }: {
-  segments: { id: string; name: string; color?: string | null; count: number }[];
+  segments: QueueSegment[];
+  selectedId: string | null;
+  onSelect: (segment: QueueSegment | null) => void;
   className?: string;
 }) {
-  const shown = segments.filter((s) => s.count > 0);
-  const total = shown.reduce((a, s) => a + s.count, 0);
-  if (!total) return null;
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <div className="flex h-1.5 gap-0.5" role="img" aria-label={shown.map((s) => `${s.name}: ${s.count}`).join(", ")}>
-        {shown.map((s) => (
+    <div className={cn("space-y-1", className)}>
+      <div className="flex h-1.5 gap-0.5" aria-hidden="true">
+        {segments.filter((s) => s.count > 0).map((s) => (
           <span
             key={s.id}
-            className="rounded-full ring-1 ring-inset ring-black/10"
+            className={cn("rounded-full ring-1 ring-inset ring-black/10", selectedId && selectedId !== s.id && "opacity-25")}
             style={{ flexGrow: s.count, backgroundColor: s.color || "var(--color-muted-foreground)" }}
           />
         ))}
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        {shown.map((s) => (
-          <span key={s.id} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <QueueChip queue={s} className="font-normal text-muted-foreground" />
-            <span className="tabular-nums text-foreground">{s.count}</span>
-          </span>
-        ))}
+      <div className="-mx-1.5 flex flex-wrap" role="group" aria-label="Filtrar por fila">
+        {segments.map((s) => {
+          const on = s.id === selectedId;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-pressed={on}
+              title={on ? "Mostrar todas as filas" : `Mostrar só ${s.name}`}
+              onClick={() => onSelect(on ? null : s)}
+              className={cn(
+                "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md px-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <QueueChip queue={s} className={cn("text-inherit", !on && "font-normal")} />
+              <span className={cn("tabular-nums", !on && "text-foreground")}>{s.count}</span>
+              {on && <X className="h-3 w-3 shrink-0" aria-hidden="true" />}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

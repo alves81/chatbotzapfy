@@ -14,14 +14,15 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F5 e F26. Os demais aguardam o usuário escolher.
+- **Pronto e não publicado:** branch `feat/responsavel-fila-datas`. Aguarda OK para publicar e juntar.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F5 e F26. Prontos e não publicados: F6, F8 e F9. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (156 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (166 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -44,6 +45,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (responsável, filtro por fila e datas) — NÃO PUBLICADO
+- Branch `feat/responsavel-fila-datas`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- **Em produção, hoje, o filtro por fila não vai aparecer:** nenhuma conversa da BORA nem da PESSOAL tem fila (só existe "FILA TESTE", vazia). Ele surge quando o usuário criar as filas e ligá-las ao menu do bot, item que já está nos lembretes.
+- **Testado com servidor falso:** três atendentes, cinco filas e "Sem fila", filtro lembrado após F5, fila excluída, aba vazia, Alt+seta dentro da fila, conversa de vários dias, histórico ao rolar, celular e tema escuro. Rascunho, gravação e rolagem repetidos. Tipos, 166 testes e build ok.
+- **Não testado:** dados reais.
+
 ### 30/12/2026 — Claude (backup que parava quando chegava mídia) — NO SERVIDOR
 - Branch `fix/backup-arquivo-mudando`. `deploy/zapin-backup.sh` aceita a saída 1 do `tar` (arquivo mudou durante a leitura), continua falhando com 2 ou mais e apaga cópias `.tmp` interrompidas, que ocupavam até 1,5 GB.
 - **Testado** numa pasta isolada do servidor: o script antigo falhou com arquivo mudando, o novo concluiu com arquivo íntegro, e um erro real do `tar` ainda dá falha.

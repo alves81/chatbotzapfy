@@ -28,6 +28,7 @@ import {
   X,
   Music,
   UserPlus,
+  UserRound,
   UserCog,
   ArrowRightLeft,
   Plus,
@@ -52,7 +53,7 @@ import {
 import { listQuickReplies } from "@/lib/templates.functions";
 import { fillQuickReply, filterQuickReplies, quickReplyQuery, type QuickReply } from "@/lib/quick-replies";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatListTime, formatWait, waitTone } from "@/lib/conversation-time";
+import { groupByDay, formatListTime, formatWait, waitTone } from "@/lib/conversation-time";
 
 
 
@@ -67,6 +68,8 @@ import { createInboundNotifier } from "@/lib/inbound-alert";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
+import { shortNames } from "@/lib/owner-name";
+import { filterByQueue, NO_QUEUE, queueSegments as segmentsByQueue, type QueueSegment } from "@/lib/queue-filter";
 import { loadState } from "@/lib/load-state";
 import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
@@ -160,6 +163,14 @@ type ConvRow = {
 
 type SortMode = "recent" | "oldest" | "unread" | "name";
 const SORT_KEY = "inbox:sort";
+const QUEUE_KEY = "inbox:queue:";
+function readQueueFilter(userId: string): Omit<QueueSegment, "count"> | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(QUEUE_KEY + userId) ?? "null");
+  } catch {
+    return null;
+  }
+}
 
 
 type InboxMessage = {
@@ -277,6 +288,19 @@ function Page() {
   const { profile, hasAnyRole } = useAuth();
   const [filter, setFilter] = useState<InboxFilter>(() => readResume()?.filter ?? "open");
   const [mine, setMine] = useState(false);
+  // Fila escolhida na barra, lembrada por atendente neste navegador.
+  const userId = (profile as any)?.id as string | undefined;
+  const [queueFilter, setQueueFilter] = useState<Omit<QueueSegment, "count"> | null>(null);
+  useEffect(() => {
+    if (userId) setQueueFilter(readQueueFilter(userId));
+  }, [userId]);
+  const chooseQueue = (s: Omit<QueueSegment, "count"> | null) => {
+    const next = s && { id: s.id, name: s.name, color: s.color };
+    setQueueFilter(next);
+    if (!userId) return;
+    if (next) window.localStorage.setItem(QUEUE_KEY + userId, JSON.stringify(next));
+    else window.localStorage.removeItem(QUEUE_KEY + userId);
+  };
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortMode>(() => {
     if (typeof window === "undefined") return "recent";
@@ -455,8 +479,8 @@ function Page() {
   const photos = useContactPhotos((convs as { id: string }[]).map((c) => c.id));
 
   const { data: counts } = useQuery({
-    queryKey: ["inbox-counts", mine, showGroups],
-    queryFn: () => countsFn({ data: { mine, show_groups: showGroups } }),
+    queryKey: ["inbox-counts", mine, showGroups, queueFilter?.id],
+    queryFn: () => countsFn({ data: { mine, show_groups: showGroups, queue_id: queueFilter?.id } }),
     refetchInterval: live ? LIVE_POLL_MS : 10000,
   });
 
@@ -541,7 +565,12 @@ function Page() {
   });
 
   const { data: users = [] } = useQuery({ queryKey: ["team-users"], queryFn: () => usersFn() });
-  const { data: queues = [] } = useQuery({ queryKey: ["queues-select"], queryFn: () => queuesFn() });
+  const ownerNames = useMemo(() => shortNames(users as any[]), [users]);
+  const { data: queues = [], isSuccess: queuesLoaded } = useQuery({ queryKey: ["queues-select"], queryFn: () => queuesFn() });
+  // Fila lembrada que foi excluída não pode continuar escondendo conversas.
+  useEffect(() => {
+    if (queuesLoaded && queueFilter && queueFilter.id !== NO_QUEUE && !(queues as any[]).some((x) => x.id === queueFilter.id)) chooseQueue(null);
+  }, [queuesLoaded, queues, queueFilter]);
 
   useEffect(() => {
     if (selectedId) markReadFn({ data: { id: selectedId } }).then(() => qc.invalidateQueries({ queryKey: ["inbox-convs"] }));
@@ -609,6 +638,7 @@ function Page() {
       })),
     ] as (InboxMessage & { pending?: PendingSend })[];
   }, [messages, pendingSends, selectedId, profile]);
+  const dayGroups = groupByDay(shownMessages);
 
   const prependAnchorRef = useRef<number | null>(null);
   const atBottomRef = useRef(true);
@@ -904,7 +934,7 @@ function Page() {
   const activeFilterCount = (mine ? 1 : 0) + (showGroups ? 1 : 0) + (sort !== "recent" ? 1 : 0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
-  const sortedConvs = useMemo(() => {
+  const sortedAll = useMemo(() => {
     const arr = [...((convs as ConvRow[]) ?? [])];
     const ts = (v: string | null) => (v ? new Date(v).getTime() : 0);
     switch (effectiveSort) {
@@ -929,19 +959,11 @@ function Page() {
     }
     return arr;
   }, [convs, effectiveSort]);
+  const sortedConvs = useMemo(() => filterByQueue(sortedAll, queueFilter?.id ?? null), [sortedAll, queueFilter]);
+  const queueSegments = useMemo(() => segmentsByQueue(sortedAll, queueFilter), [sortedAll, queueFilter]);
 
   // Bulk selection helpers (stable across refetches, filters and pagination)
   const visibleIds = useMemo(() => sortedConvs.map((c) => c.id), [sortedConvs]);
-  const queueSegments = useMemo(() => {
-    const byQueue = new Map<string, { id: string; name: string; color: string | null; count: number }>();
-    for (const c of sortedConvs) {
-      if (!c.queue_id || !c.queues) continue;
-      const seg = byQueue.get(c.queue_id) ?? { id: c.queue_id, name: c.queues.name, color: c.queues.color, count: 0 };
-      seg.count++;
-      byQueue.set(c.queue_id, seg);
-    }
-    return [...byQueue.values()].sort((a, b) => b.count - a.count);
-  }, [sortedConvs]);
   const visibleSelectedCount = useMemo(
     () => visibleIds.filter((id) => selectedConvIds.has(id)).length,
     [visibleIds, selectedConvIds],
@@ -1479,7 +1501,9 @@ function Page() {
             )}
 
 
-            {queueSegments.length > 1 && <QueueFiberBar segments={queueSegments} className="mt-3" />}
+            {(queueSegments.length > 1 || queueFilter) && (
+              <QueueFiberBar segments={queueSegments} selectedId={queueFilter?.id ?? null} onSelect={chooseQueue} className="mt-3" />
+            )}
           </div>
           <div
             className="flex-1 space-y-0.5 overflow-y-auto p-2"
@@ -1513,8 +1537,14 @@ function Page() {
                   {q.trim()
                     ? "Nenhuma conversa encontrada"
                     : { open: "Nenhuma conversa aberta", pending: "Nenhuma conversa pendente", closed: "Nenhuma conversa fechada", all: "Nenhuma conversa" }[filter]}
+                  {queueFilter && (queueFilter.id === NO_QUEUE ? " sem fila" : ` em ${queueFilter.name}`)}
                 </p>
-                <p>
+                {queueFilter && (
+                  <Button size="sm" variant="outline" className="my-1" onClick={() => chooseQueue(null)}>
+                    Ver todas as filas
+                  </Button>
+                )}
+                <p className={queueFilter ? "hidden" : undefined}>
                   {q.trim()
                     ? "Confira o nome ou o número digitado."
                     : filter === "pending"
@@ -1610,9 +1640,22 @@ function Page() {
                       ) : (
                         <LastMessage text={c.last_message} />
                       )}
+                      <span className="flex shrink-0 items-center gap-1.5">
+                      {c.assigned_user_id && !mine && (
+                        <span
+                          className="inline-flex max-w-[6.5rem] items-center gap-1 text-xs text-muted-foreground"
+                          title={`Responsável: ${c.assigned_user_id === userId ? "você" : ((users as any[]).find((u) => u.id === c.assigned_user_id)?.name ?? "outro atendente")}`}
+                        >
+                          <UserRound className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {c.assigned_user_id === userId ? "Você" : (ownerNames.get(c.assigned_user_id) ?? "Outro")}
+                          </span>
+                        </span>
+                      )}
                       {unread && (
                         <Badge className="h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs tabular-nums" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
                       )}
+                      </span>
                     </div>
                     {(c.queues || wait !== null || c.status !== "open") && (
                       <div className="mt-1 flex items-center gap-2">
@@ -1859,8 +1902,17 @@ function Page() {
                     )}
                   </div>
                 )}
-                {shownMessages.map((m: any, i: number) => {
-                  const prev = shownMessages[i - 1] as any | undefined;
+                {dayGroups.map((day) => (
+                <div key={day.key} className="space-y-0.5">
+                {day.label && (
+                  <div className="pointer-events-none sticky top-0 z-10 flex justify-center py-1.5">
+                    <span className="inline-block rounded-full border bg-card px-3 py-0.5 text-xs text-muted-foreground first-letter:uppercase">
+                      {day.label}
+                    </span>
+                  </div>
+                )}
+                {day.items.map((m: any, i: number) => {
+                  const prev = day.items[i - 1] as any | undefined;
                   const sameSender =
                     !!prev &&
                     isOutbound(prev.from_me) === isOutbound(m.from_me) &&
@@ -1894,6 +1946,8 @@ function Page() {
                     </div>
                   );
                 })}
+                </div>
+                ))}
                 {shownMessages.length === 0 &&
                   (msgsState === "failed" ? (
                     <ErrorState error={null} what="as mensagens" onRetry={() => void msgsQuery.refetch()} />
@@ -2578,7 +2632,7 @@ function MessageBubble({
         )}
         <div className={`mt-1 flex items-center justify-end gap-1 text-xs ${mine ? "text-muted-foreground dark:text-white/75" : "text-muted-foreground"}`}>
           {edited && m.original_text != null && <EditedMark original={m.original_text} />}
-          {time}
+          <span title={m.timestamp ? new Date(m.timestamp).toLocaleString("pt-BR") : undefined}>{time}</span>
           {sending ? (
             <Clock className="h-3 w-3" role="img" aria-label="Enviando" />
           ) : failed ? (

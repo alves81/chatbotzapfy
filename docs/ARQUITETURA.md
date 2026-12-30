@@ -112,6 +112,11 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Responsável, filtro por fila e datas no Atendimento
+- **Responsável:** aparece em cada linha da lista ("Você" ou o nome curto, de `src/lib/owner-name.ts`). Some com "Apenas as minhas" ligado.
+- **Filtro por fila:** a legenda da barra filtra a lista e os números das abas (`src/lib/queue-filter.ts`, `queue_id` em `conversationStatusCounts`). Fica em `localStorage` (`inbox:queue:<usuário>`), por navegador. A barra só aparece com conversas em mais de uma fila, contando "Sem fila", ou com filtro ativo.
+- **Datas:** `groupByDay` em `src/lib/conversation-time.ts` separa as mensagens por dia, no horário do navegador; o nome do dia acompanha a rolagem.
+
 ### Carregando, sem internet e falha
 - `src/lib/load-state.ts` decide o que mostrar no lugar dos dados. Texto de "vazio" só aparece depois de um carregamento que deu certo.
 - Com dados já na tela, a falha vira uma faixa no topo e a lista continua visível.
