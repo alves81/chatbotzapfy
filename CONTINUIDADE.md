@@ -47,7 +47,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 ### 30/12/2026 — Claude (backup que parava quando chegava mídia) — NO SERVIDOR
 - Branch `fix/backup-arquivo-mudando`. `deploy/zapin-backup.sh` aceita a saída 1 do `tar` (arquivo mudou durante a leitura), continua falhando com 2 ou mais e apaga cópias `.tmp` interrompidas, que ocupavam até 1,5 GB.
 - **Testado** numa pasta isolada do servidor: o script antigo falhou com arquivo mudando, o novo concluiu com arquivo íntegro, e um erro real do `tar` ainda dá falha.
-- Script instalado em `/usr/local/sbin/zapin-backup` e em `/opt/zapin/deploy`. **Falta juntar a branch na `main`** (aguarda OK).
+- Script instalado em `/usr/local/sbin/zapin-backup` e em `/opt/zapin/deploy`. Junto na `main` em 30/12/2026, com OK do usuário.
 
 ### 30/12/2026 — Claude (rascunho por conversa e falso "vazio") — PUBLICADO 30/12 13:02 UTC
 - `fix/rascunho-por-conversa`, publicada e juntada na `main` com OK do usuário. Sem mudança no banco. Site 200, serviço sem reinícios nem erros, BORA e PESSOAL conectadas, mensagem de cliente recebida já na versão nova.
