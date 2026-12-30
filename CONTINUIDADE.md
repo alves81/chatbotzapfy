@@ -6,8 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `c554941` (avisos no tema escuro, publicado em 30/12/2026 às 15:48 UTC, 12:48 em Brasília), já na `main`.
-- **Pronto e não publicado:** na branch `feat/busca-trecho-minhas`, que inclui a `feat/cabecalho-botoes-numero`: cabeçalho no celular, botões maiores, número já escolhido, trecho na busca, limpar busca e "Só as minhas" lembrado. Aguarda OK para publicar e juntar.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `3e4cfd4` (cabeçalho no celular, botões maiores, número já escolhido, trecho na busca e "Só as minhas" lembrado, publicado em 30/12/2026 às 16:25 UTC, 13:25 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -15,7 +14,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Prontos e não publicados: F40, F41, F48, F52, F54 e parte do F39 (cabeçalho). Os demais aguardam o usuário escolher.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Também publicados às 16:25 UTC: F40, F41, F48, F52, F54 e parte do F39 (cabeçalho). Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
@@ -45,13 +44,13 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Claude (busca e "Só as minhas") — NÃO PUBLICADO
+### 30/12/2026 — Claude (busca e "Só as minhas") — PUBLICADO 16:25 UTC
 - Branch `feat/busca-trecho-minhas`, criada sobre a `feat/cabecalho-botoes-numero`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - A busca passou a ler as mensagens da mais nova para a mais antiga: 35 ms na produção, com 11 mil mensagens (medido só com leitura).
 - **Testado com servidor falso:** busca por texto, nome e sem resultado; limpar com Esc e "x"; filtro ligado, recarregado e desligado; Pendentes vazia; computador e celular. Rascunho, gravação e rolagem repetidos. Tipos, 205 testes e build ok.
 - **Não testado:** trecho vindo da transcrição de um áudio real, na tela.
 
-### 30/12/2026 — Claude (cabeçalho, botões e número) — NÃO PUBLICADO
+### 30/12/2026 — Claude (cabeçalho, botões e número) — PUBLICADO 16:25 UTC
 - Branch `feat/cabecalho-botoes-numero`, com OK do usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - **Testado com servidor falso:** larguras 390, 700, 800, 1100, 1280 e 1400; toque; transferir pelo menu e pegar atendimento no celular; nova conversa sem pista, com conversa aberta e com o último número usado. Rascunho, gravação e rolagem repetidos. Tipos, 202 testes e build ok.
 - **Não testado:** celular de verdade.
