@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
@@ -221,7 +222,7 @@ const HEADER_NARROW = "sm:max-md:hidden xl:hidden";
 const WAIT_COLOR = {
   // Mais de 1 h: selo tingido, para não se confundir com quem espera há 20 min.
   overdue: "rounded-full bg-destructive/10 px-1.5 font-semibold leading-[18px] text-[#b91c1c] dark:bg-destructive/20 dark:text-[#fca5a5]",
-  late: "text-destructive",
+  late: "text-[#c81e1e] dark:text-[#f87171]",
   warn: "text-[#b45309] dark:text-warning",
   ok: "text-muted-foreground",
 };
@@ -230,7 +231,7 @@ const LIVE_POLL_MS = 30_000;
 /** Conversas visitadas ficam guardadas por 30 min e reabrem na hora. */
 const MSG_CACHE_MS = 30 * 60_000;
 const NEW_CONTACT_COLOR = "bg-[#f59e0b] text-[#111827]";
-const TAB_COUNT = "ml-0.5 tabular-nums opacity-70 xl:ml-1";
+const TAB_COUNT = "ml-0.5 tabular-nums xl:ml-1";
 
 function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
@@ -501,7 +502,7 @@ function Page() {
     try {
       const ids = Array.from(selectedConvIds);
       const res: any = await deleteConvsFn({ data: { conversation_ids: ids } });
-      toast.success(`${res?.deleted ?? 0} conversa(s) apagada(s)`);
+      toast.success(plural(res?.deleted ?? 0, "conversa apagada", "conversas apagadas"));
       if (selectedId && ids.includes(selectedId)) setSelectedId(null);
       setDeleteConvsOpen(false);
       clearConvSelection();
@@ -710,7 +711,7 @@ function Page() {
     sendQueueRef.current = sendQueueRef.current.then(async () => {
       try {
         const res: any = await sendFn({ data: { conversation_id: p.conversationId, text: p.text, reply_to_message_id: p.replyToId } });
-        if (res?.retries) toast.success(`Enviada após ${res.retries} retentativa(s) automática(s)`);
+        if (res?.retries) toast.success(`Enviada após ${plural(res.retries, "nova tentativa automática", "novas tentativas automáticas")}`);
         await qc.refetchQueries({ queryKey: ["inbox-msgs", p.conversationId] });
         qc.invalidateQueries({ queryKey: ["inbox-convs"] });
         patchPending(p.tempId, null);
@@ -1787,7 +1788,7 @@ function Page() {
               <MergeDuplicatesButton open={mergeOpen} onOpenChange={setMergeOpen} onDone={refreshLists} />
             )}
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
-              <TabsList className="flex w-full">
+              <TabsList className="flex w-full text-foreground/70">
                 <TabsTrigger value="open" className="flex-auto px-0.5 text-xs">
                   Abertas {counts ? <span className={TAB_COUNT}>{counts.open}</span> : null}
                 </TabsTrigger>
@@ -1818,7 +1819,7 @@ function Page() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium" aria-live="polite">
-                    {selectedConvIds.size} selecionadas
+                    {plural(selectedConvIds.size, "selecionada", "selecionadas")}
                     {hiddenSelectedCount > 0 ? ` (${hiddenSelectedCount} fora do filtro)` : ""}
                   </span>
                   <Button
@@ -1848,7 +1849,7 @@ function Page() {
                     variant="secondary"
                     disabled={selectedConvIds.size === 0 || bulkBusy}
                     onClick={handleCloseSelected}
-                    aria-label={`Fechar ${selectedConvIds.size} conversas selecionadas`}
+                    aria-label={`Fechar ${plural(selectedConvIds.size, "conversa selecionada", "conversas selecionadas")}`}
                   >
                     {bulkAction === "close" && <Loader2 className="h-4 w-4 animate-spin" />}
                     {bulkAction === "close" ? "Fechando..." : "Fechar selecionadas"}
@@ -1859,7 +1860,7 @@ function Page() {
                       variant="destructive"
                       disabled={selectedConvIds.size === 0 || bulkBusy}
                       onClick={() => setDeleteConvsOpen(true)}
-                      aria-label={`Apagar ${selectedConvIds.size} conversas selecionadas`}
+                      aria-label={`Apagar ${plural(selectedConvIds.size, "conversa selecionada", "conversas selecionadas")}`}
                     >
                       {bulkAction === "delete" && <Loader2 className="h-4 w-4 animate-spin" />}
                       {bulkAction === "delete" ? "Apagando..." : "Apagar selecionadas"}
@@ -2044,21 +2045,6 @@ function Page() {
                         )}
                       </span>
                       <span className={`flex shrink-0 items-center gap-1 text-xs tabular-nums ${wait !== null ? "font-medium" : "text-muted-foreground"}`}>
-                        {!convSelectMode && (
-                          <button
-                            type="button"
-                            aria-label={`Renomear ${c.is_group ? "grupo" : "contato"} ${name}`}
-                            title="Renomear"
-                            className="hidden rounded p-1 text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-focus-within:block group-hover:block"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRenameTarget({ id: c.id, name });
-                              setRenameValue(name);
-                            }}
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </button>
-                        )}
                         {/* Quem espera resposta mostra há quanto tempo, no lugar da hora. */}
                         <time
                           className={`inline-flex items-center gap-1 ${wait !== null ? WAIT_COLOR[waitTone(wait)] : ""}`}
@@ -2246,6 +2232,15 @@ function Page() {
                               {hasName ? <UserCog className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                               {hasName ? "Editar contato" : "Salvar contato"}
                             </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                const name = contactDisplayName(ct?.name, ct?.phone) || "?";
+                                setRenameTarget({ id: selectedId!, name });
+                                setRenameValue(name);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" /> Renomear
+                            </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setScheduleOpen(true)}>
                               <CalendarClock className="h-4 w-4" /> Agendar mensagem
                             </DropdownMenuItem>
@@ -2310,13 +2305,12 @@ function Page() {
                   aria-label="Ações de seleção de mensagens"
                 >
                   <span className="min-w-0 flex-1 truncate text-sm font-medium" aria-live="polite">
-                    {selectedMsgIds.size} mensagem{selectedMsgIds.size === 1 ? "" : "s"} selecionada
-                    {selectedMsgIds.size === 1 ? "" : "s"}
+                    {plural(selectedMsgIds.size, "mensagem selecionada", "mensagens selecionadas")}
                   </span>
                   <Button
                     size="sm"
                     className="shrink-0"
-                    aria-label={`Encaminhar ${selectedMsgIds.size} mensagens`}
+                    aria-label={`Encaminhar ${plural(selectedMsgIds.size, "mensagem", "mensagens")}`}
                     title="Encaminhar mensagens selecionadas"
                     disabled={selectedMsgIds.size === 0}
                     onClick={() => setForwardMsgsOpen(true)}

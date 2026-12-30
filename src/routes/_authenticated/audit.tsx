@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { useMemo, useState } from "react";
@@ -79,7 +80,7 @@ function AuditPage() {
     mutationFn: () => consolidateFn({}),
     onSuccess: (r: any) => {
       toast.success(
-        `Consolidação: ${r.mergedConversations} grupo(s), ${r.movedMessages} msg(s) movidas, ${r.removedConversations} conversa(s) removida(s).`,
+        `Consolidação: ${plural(r.mergedConversations, "grupo", "grupos")}, ${plural(r.movedMessages, "mensagem movida", "mensagens movidas")}, ${plural(r.removedConversations, "conversa removida", "conversas removidas")}.`,
       );
       qc.invalidateQueries();
     },

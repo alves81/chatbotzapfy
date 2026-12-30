@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,7 +21,7 @@ const ACTION_LABEL: Record<string, string> = {
 
 function describe(action: string, d: Record<string, any>) {
   if (action === "merge_conversations")
-    return `${(d.merged_ids ?? []).length} conversa(s) unificada(s) · ${d.messages_moved ?? 0} msg movidas`;
+    return `${plural((d.merged_ids ?? []).length, "conversa unificada", "conversas unificadas")} · ${plural(d.messages_moved ?? 0, "mensagem movida", "mensagens movidas")}`;
   return `${d.from ?? "—"} → ${d.to ?? "—"}`;
 }
 

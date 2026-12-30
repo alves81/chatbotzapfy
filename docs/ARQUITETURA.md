@@ -115,6 +115,7 @@ docs/                      documentação
 ### Cabeçalho estreito, botões da mensagem e número da nova conversa
 - **Cabeçalho:** abaixo de 640px e entre 768 e 1280px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.
 - **"(desconectado)"** só aparece quando o servidor informa o estado do número; enquanto a conversa carrega, a etiqueta fica neutra.
+- **Renomear** fica no menu "⋯" da conversa aberta, não mais em cada linha da lista. Vale para contato e grupo.
 - **Responder e encaminhar:** 28px com mouse, 36 x 44px no toque.
 - **Nova conversa:** já vem com o último número usado naquele navegador pelo usuário (`inbox:new-instance:<id>`), depois o da conversa aberta, depois o único conectado (`src/lib/default-instance.ts`). Com mais de um número, o botão diz "Enviar por X".
 

@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { friendlyError } from "@/lib/friendly-error";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -134,8 +135,8 @@ export function MergeDuplicatesButton({
           {preview && (
             <div className="max-h-72 space-y-2 overflow-y-auto rounded-md border p-2 text-sm">
               <p className="font-medium">
-                Simulação: {preview.length} grupo(s) ·{" "}
-                {preview.reduce((a, g) => a + g.duplicate_ids.length, 0)} conversa(s) seriam unificadas. Nada foi alterado.
+                Simulação: {plural(preview.length, "grupo", "grupos")} ·{" "}
+                {plural(preview.reduce((a, g) => a + g.duplicate_ids.length, 0), "conversa seria unificada", "conversas seriam unificadas")}. Nada foi alterado.
               </p>
               {preview.length === 0 && (
                 <p className="text-center text-muted-foreground">Nenhuma duplicata encontrada.</p>
@@ -183,7 +184,7 @@ export function MergeDuplicatesButton({
               ) : (
                 <>
                   <p className="pb-1 font-medium">
-                    {mergedTotal} conversa(s) mesclada(s) · {msgsTotal} mensagem(ns) movida(s)
+                    {plural(mergedTotal, "conversa mesclada", "conversas mescladas")} · {plural(msgsTotal, "mensagem movida", "mensagens movidas")}
                   </p>
                   {summary.map((r, i) => (
                     <div key={i} className="flex items-center justify-between gap-2 border-t py-1">
