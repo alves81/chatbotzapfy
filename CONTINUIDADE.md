@@ -6,16 +6,16 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `8c1f531` (rascunhos, falhas de envio e áudios guardados, publicado em 30/12/2026 às 19:47 UTC, 16:47 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `6b7c2af` (regras de quem atende e da espera, publicado em 30/12/2026 às 20:12 UTC, 17:12 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 30/12/2026)
-- **Pronto e não publicado:** branch `feat/regras-atendimento` (Pegar, disputa, responder já pega e nova espera). Autorizado pelo usuário como regra; sem mudança no banco. Falta o OK para publicar e juntar na `main`.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Erro antigo a corrigir (achado em 30/12):** em `src/lib/team-insights.functions.ts`, as notificações consultam `notification_reads` e `conversations` com ids demais e recebem 502 do nginx ("too big header"), cerca de 100 vezes por hora. Provável efeito: notificação lida volta como não lida e sem o nome do contato. Correção: lotes de 50.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Segunda crítica do Atendimento (30/12/2026):** nota 25/40 (era 22), 66 achados em `.impeccable/critique/2026-12-30T19-19-30Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Os números F desta são outros, não os da primeira. Corrigidos e publicados: F5, F6, F8 e F13. Na branch `feat/regras-atendimento`: F2, F3, F4, F7, F9 (Desfazer), F16 e F22. Graves que faltam: "Pegar" ausente ou disputado por dois (F2, F3, F7) e espera que zera quando o cliente insiste (F4), que mexem em regra de negócio e pedem OK; entrega recusada que parece enviada (F1, sem casos em 30 dias).
+- **Segunda crítica do Atendimento (30/12/2026):** nota 25/40 (era 22), 66 achados em `.impeccable/critique/2026-12-30T19-19-30Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Os números F desta são outros, não os da primeira. Corrigidos e publicados: F5, F6, F8 e F13. Também publicados: F2, F3, F4, F7, F9 (Desfazer), F16 e F22. Graves que faltam: "Pegar" ausente ou disputado por dois (F2, F3, F7) e espera que zera quando o cliente insiste (F4), que mexem em regra de negócio e pedem OK; entrega recusada que parece enviada (F1, sem casos em 30 dias).
 - **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Também publicados às 16:25 UTC: F40, F41, F48, F51, F52, F54 e parte do F39 (cabeçalho). Publicados às 17:06 UTC: F19, F33, F57. Publicados às 17:17 UTC: F42, F49, F53. Publicados às 17:30 UTC: F50, F56, F60. Publicados às 17:41 UTC: F25, F55, F58. Publicados às 17:58 UTC: F43 a F47, F59, F61. Publicado às 18:15 UTC: F39. Publicado às 18:25 UTC: F31. **Crítica encerrada.** Só se o usuário pedir: silenciar avisos (F11), opção de densidade da lista (F29), busca sem acento no texto das mensagens (F35) e busca além de 1000 conversas (F10).
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
@@ -46,7 +46,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Regras de quem atende e da espera (NÃO PUBLICADO)
+### 30/12/2026 — Regras de quem atende e da espera (PUBLICADO)
 - **Autorizado pelo usuário** ("Pode mudar", 30/12): Pegar em toda conversa sem dono; o segundo não toma a conversa; responder pendente já pega, com Desfazer; espera desde a primeira mensagem sem resposta.
 - **Decidido na implementação:** grupo aberto não mostra Pegar (todos ficam sem dono); responder a aberta sem dono não pega; a ordem "Aguardando há mais tempo" passou a seguir a espera.
 - **Efeito esperado:** cerca de 9 conversas passam a mostrar espera de dias, porque o cliente escreveu várias vezes sem resposta.
