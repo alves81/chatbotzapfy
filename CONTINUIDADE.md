@@ -6,7 +6,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `166d489` (responsável na lista, filtro por fila e datas na conversa, publicado em 30/12/2026 às 13:25 UTC, 10:25 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `a5643b3` (campo que cresce, colar imagem e botão vermelho, publicado em 30/12/2026 às 13:37 UTC, 10:37 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -14,8 +14,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Pronto e não publicado:** branch `feat/campo-colar-apagar`. Aguarda OK para publicar e juntar.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9 e F26. Prontos e não publicados: F12, F13 (só colar, falta arrastar) e F14. Os demais aguardam o usuário escolher.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F13 (só colar, falta arrastar), F14 e F26. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
@@ -45,7 +44,8 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Claude (campo que cresce, colar imagem e botão vermelho) — NÃO PUBLICADO
+### 30/12/2026 — Claude (campo que cresce, colar imagem e botão vermelho) — PUBLICADO 30/12 13:37 UTC
+- Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `feat/campo-colar-apagar`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - Junto: Enter envia na legenda; Esc na pergunta de apagar não desfaz mais a seleção; botão vermelho também em Contatos, Modelos, Chatbots, Usuários e Instâncias.
 - **Testado com servidor falso:** campo no computador e no celular, colar imagem, PDF, dois arquivos, áudio e texto com imagem, envio da imagem colada, apagar 1 e 7 conversas (sem confirmar), tema escuro. Rascunho, gravação e rolagem repetidos. Tipos, 169 testes e build ok.
