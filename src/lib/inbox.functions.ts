@@ -1,6 +1,7 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
 import { claimsOnReply } from "@/lib/claim";
+import { chunk } from "@/lib/in-chunks";
 import { matchesSearch } from "@/lib/conv-search";
 import { searchExcerpt } from "@/lib/highlight";
 import { createServerFn } from "@tanstack/react-start";
@@ -105,30 +106,27 @@ function lastMessageExcerpt(text: string | null, term: string): string | null {
 
 /** Quantas mensagens olhar por conversa. Quem escreveu mais que isso sem resposta espera, no mínimo, desde a mais antiga delas. */
 const WAITING_MESSAGES = 30;
-/** Com cerca de 90 ids na consulta, o cabeçalho da resposta passa do limite do nginx e vem erro 502. */
-const IDS_PER_QUERY = 50;
 /** O registro de reabertura sai depois da mensagem que reabriu; a folga evita deixá-la de fora. */
 const REOPEN_SLACK_MS = 10 * 60_000;
 
 /** O que é preciso para calcular a espera. Se falhar, a lista abre com a data da última mensagem do cliente. */
 async function waitingContexts(supabase: any, list: any[]): Promise<Map<string, WaitingContext>> {
   const ids = list.filter(needsWaitingContext).map((c) => c.id as string);
-  const chunks = Array.from({ length: Math.ceil(ids.length / IDS_PER_QUERY) }, (_, i) => ids.slice(i * IDS_PER_QUERY, (i + 1) * IDS_PER_QUERY));
   const out = new Map<string, WaitingContext>();
   await Promise.all(
-    chunks.map(async (chunk) => {
+    chunk(ids).map(async (part) => {
       const [msgs, logs] = await Promise.all([
         supabase
           .from("conversations")
           .select("id, messages(timestamp, from_me, origin, message_type)")
-          .in("id", chunk)
+          .in("id", part)
           .order("timestamp", { referencedTable: "messages", ascending: false })
           .limit(WAITING_MESSAGES, { referencedTable: "messages" }),
         supabase
           .from("activity_logs")
           .select("entity_id, action, created_at, details")
           .in("action", ["conversation_closed", "conversation_received"])
-          .in("entity_id", chunk)
+          .in("entity_id", part)
           .order("created_at", { ascending: false })
           .limit(1000),
       ]);

@@ -12,8 +12,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 30/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Erro antigo a corrigir (achado em 30/12):** em `src/lib/team-insights.functions.ts`, as notificações consultam `notification_reads` e `conversations` com ids demais e recebem 502 do nginx ("too big header"), cerca de 100 vezes por hora. Provável efeito: notificação lida volta como não lida e sem o nome do contato. Correção: lotes de 50.
+- **Pronto e não publicado:** branch `fix/notificacoes-lotes` (Notificações e relatório de atendentes em lotes de 50). Sem mudança no banco. Falta o OK para publicar e juntar na `main`.
+- **Mesmo limite, ainda por corrigir (lido no código, sem erro nos registros de hoje):** listas grandes de ids em `campaigns.functions.ts` (contatos escolhidos ou por etiqueta), `contacts.functions.ts` (filtro por etiqueta e ações em massa), `reports.functions.ts` (contatos por etiqueta) e na auditoria em `inbox.functions.ts`. Com mais de cerca de 90 ids, a leitura recebe 502. Usar `inChunks`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
 - **Segunda crítica do Atendimento (30/12/2026):** nota 25/40 (era 22), 66 achados em `.impeccable/critique/2026-12-30T19-19-30Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Os números F desta são outros, não os da primeira. Corrigidos e publicados: F5, F6, F8 e F13. Também publicados: F2, F3, F4, F7, F9 (Desfazer), F16 e F22. Graves que faltam: "Pegar" ausente ou disputado por dois (F2, F3, F7) e espera que zera quando o cliente insiste (F4), que mexem em regra de negócio e pedem OK; entrega recusada que parece enviada (F1, sem casos em 30 dias).
 - **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21, F38, F16, F17, F22 (só no Atendimento), F23, F24, F27, F28, F29 (sem opção de densidade), F37 e F30. Também publicados às 16:25 UTC: F40, F41, F48, F51, F52, F54 e parte do F39 (cabeçalho). Publicados às 17:06 UTC: F19, F33, F57. Publicados às 17:17 UTC: F42, F49, F53. Publicados às 17:30 UTC: F50, F56, F60. Publicados às 17:41 UTC: F25, F55, F58. Publicados às 17:58 UTC: F43 a F47, F59, F61. Publicado às 18:15 UTC: F39. Publicado às 18:25 UTC: F31. **Crítica encerrada.** Só se o usuário pedir: silenciar avisos (F11), opção de densidade da lista (F29), busca sem acento no texto das mensagens (F35) e busca além de 1000 conversas (F10).
@@ -23,7 +23,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (221 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (224 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -46,6 +46,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Notificações que não ficavam lidas (NÃO PUBLICADO)
+- **Causa:** a tela e o contador do menu pediam até 200 ids por consulta; com cerca de 90, o cabeçalho da resposta passa do limite do nginx e vem 502. O erro era ignorado: tudo aparecia não lido, sem nome do contato e com avisos de grupo. A última marcação guardada é de 16/12.
+- **Feito:** consultas em lotes de 50 (`src/lib/in-chunks.ts`), também no tempo de resposta do relatório de atendentes. Agora uma falha aparece como erro, não como dado errado.
+- **Testado:** no banco real, só leitura, 50 ids respondem e 200 dão 502; com servidor falso, 200 avisos, nomes, lidas, grupos ocultos e "Marcar todas como lidas". Tipos, 224 testes e build ok.
+- **Não testado:** relatório de atendentes na tela.
+
 ### 30/12/2026 — Regras de quem atende e da espera (PUBLICADO)
 - **Autorizado pelo usuário** ("Pode mudar", 30/12): Pegar em toda conversa sem dono; o segundo não toma a conversa; responder pendente já pega, com Desfazer; espera desde a primeira mensagem sem resposta.
 - **Decidido na implementação:** grupo aberto não mostra Pegar (todos ficam sem dono); responder a aberta sem dono não pega; a ordem "Aguardando há mais tempo" passou a seguir a espera.

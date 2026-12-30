@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { chunk, inChunks } from "@/lib/in-chunks";
 
 const VIEW_ROLES = ["super_admin", "admin", "supervisor"];
 export const NOTIFY_ACTIONS = ["conversation_received", "conversation_closed", "messages_forwarded", "conversation_transferred"];
@@ -54,8 +55,10 @@ export const getAttendantStats = createServerFn({ method: "POST" })
     const convUser = new Map(((convs ?? []) as any[]).map((c) => [c.id, c.assigned_user_id as string]));
     const ids = [...convUser.keys()];
     const msgs: any[] = [];
-    for (let i = 0; i < ids.length && msgs.length < 30000; i += 200) {
-      const { data: m } = await admin.from("messages").select("conversation_id, from_me, timestamp").in("conversation_id", ids.slice(i, i + 200)).gte("timestamp", since).order("timestamp").limit(10000);
+    for (const part of chunk(ids)) {
+      if (msgs.length >= 30000) break;
+      const { data: m, error } = await admin.from("messages").select("conversation_id, from_me, timestamp").in("conversation_id", part).gte("timestamp", since).order("timestamp").limit(10000);
+      if (error) throw new Error(error.message);
       msgs.push(...(m ?? []));
     }
     const stats = new Map<string, { assumed: number; closed: number; transferred: number; days: Map<string, [number, number]>; rt: number[] }>();
@@ -99,16 +102,13 @@ export const listNotifications = createServerFn({ method: "POST" })
       .eq("company_id", cid).in("action", NOTIFY_ACTIONS).order("created_at", { ascending: false }).limit(data.limit ?? 200);
     if (error) throw new Error(error.message);
     const list = (logs ?? []) as any[];
-    const { data: reads } = await context.supabase.from("notification_reads").select("log_id").eq("user_id", uid).in("log_id", list.map((l) => l.id).concat("00000000-0000-0000-0000-000000000000"));
-    const read = new Set(((reads ?? []) as any[]).map((r) => r.log_id));
-    const convIds = [...new Set(list.filter((l) => l.entity_id).map((l) => l.entity_id))];
-    const names = new Map<string, string>();
-    const groups = new Set<string>();
-    if (convIds.length) {
-      const { data: cs } = await admin.from("conversations").select("id, is_group, contacts(name, phone)").in("id", convIds);
-      for (const c of (cs ?? []) as any[]) if (c.is_group) groups.add(c.id);
-      for (const c of (cs ?? []) as any[]) names.set(c.id, c.contacts?.name ?? c.contacts?.phone ?? "Conversa");
-    }
+    const [reads, convs] = await Promise.all([
+      inChunks<any>(list.map((l) => l.id), (ids) => context.supabase.from("notification_reads").select("log_id").eq("user_id", uid).in("log_id", ids)),
+      inChunks<any>(list.map((l) => l.entity_id).filter(Boolean), (ids) => admin.from("conversations").select("id, is_group, contacts(name, phone)").in("id", ids)),
+    ]);
+    const read = new Set(reads.map((r) => r.log_id));
+    const groups = new Set(convs.filter((c) => c.is_group).map((c) => c.id));
+    const names = new Map<string, string>(convs.map((c) => [c.id, c.contacts?.name ?? c.contacts?.phone ?? "Conversa"]));
     const userIds = [...new Set(list.map((l) => l.user_id).filter(Boolean))];
     const unames = new Map<string, string>();
     if (userIds.length) {
