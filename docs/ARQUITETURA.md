@@ -115,6 +115,9 @@ docs/                      documentação
 ### Cabeçalho estreito, botões da mensagem e número da nova conversa
 - **Cabeçalho:** abaixo de 640px e entre 768 e 1280px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.
 - **"(desconectado)"** só aparece quando o servidor informa o estado do número; enquanto a conversa carrega, a etiqueta fica neutra.
+- **Lista pelo teclado:** é uma parada só no Tab (`tabStopId`); setas, Home e End andam sem abrir, porque abrir marca como lida. Enter abre e leva ao campo. O texto falado em cada linha vem de `conversationLabel` (`src/lib/conversation-label.ts`).
+- **Leitor de tela:** a mensagem que o cliente manda na conversa aberta é falada por uma região `role="log"` escondida; a conversa que abre e as antigas não são.
+- **Foco ao fechar janela:** volta a quem abriu (`src/lib/return-focus.ts`, usado em `ui/dialog`, `ui/alert-dialog` e no visualizador de fotos). Se a ação já levou o foco a outro lugar, ele fica lá.
 - **Hora da mensagem:** fica ao lado do texto curto e desce sozinha quando não cabe (`metaInline`).
 - **Menu lateral em tela baixa:** o fim esmaece e mostra uma seta enquanto houver itens abaixo (`moreBelow` em `app-sidebar.tsx`).
 - **Largura da mensagem:** 75% da coluna, até 65 caracteres "0" (`65ch`), para não cansar em monitor largo.

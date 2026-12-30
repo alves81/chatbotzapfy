@@ -136,7 +136,7 @@ function MetaTemplateDialog({ tpl, onClose }: { tpl: MetaTpl | null; onClose: ()
                 <Input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="https://..." />
               </div>
             )}
-            <p className="text-[11px] text-muted-foreground">O texto do template é editado e aprovado na Meta; aqui você define o que preenche cada variável.</p>
+            <p className="text-xs text-muted-foreground">O texto do template é editado e aprovado na Meta; aqui você define o que preenche cada variável.</p>
           </div>
         )}
         <DialogFooter>

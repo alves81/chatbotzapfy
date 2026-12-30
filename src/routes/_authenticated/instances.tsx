@@ -141,7 +141,7 @@ function MetaFields({ form, setForm, withName }: { form: MetaForm; setForm: (f: 
       <div className="space-y-1">
         <Label htmlFor="meta-token">Token de acesso permanente (usuário do sistema)</Label>
         <Input id="meta-token" type="password" autoComplete="off" value={form.access_token} onChange={set("access_token")} placeholder="EAAG..." />
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Os IDs ficam em developers.facebook.com → seu app → WhatsApp → Configuração da API. O token é validado na Meta antes de salvar.
         </p>
       </div>

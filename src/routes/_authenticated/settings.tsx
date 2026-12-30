@@ -376,7 +376,7 @@ function MetaAppCard() {
                 <Input id="meta_secret" type={showSecret ? "text" : "password"} autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="developers.facebook.com → app → Configurações → Básico" />
                 <Button type="button" variant="outline" size="sm" onClick={() => setShowSecret((v) => !v)}>{showSecret ? "Ocultar" : "Mostrar"}</Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">Usada para validar a assinatura (X-Hub-Signature-256) de cada evento recebido.</p>
+              <p className="text-xs text-muted-foreground">Usada para validar a assinatura (X-Hub-Signature-256) de cada evento recebido.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="meta_verify">Token de verificação do webhook</Label>

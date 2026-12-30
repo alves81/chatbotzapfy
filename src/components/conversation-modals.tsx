@@ -135,48 +135,48 @@ export function SaveContactModal({
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="text-xs">Nome</Label>
-              <Input
+              <Label htmlFor="contact-name" className="text-xs">Nome</Label>
+              <Input id="contact-name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Telefone</Label>
-              <Input value={phone} disabled />
+              <Label htmlFor="contact-phone" className="text-xs">Telefone</Label>
+              <Input id="contact-phone" value={phone} disabled />
             </div>
             <div>
-              <Label className="text-xs">E-mail</Label>
-              <Input
+              <Label htmlFor="contact-email" className="text-xs">E-mail</Label>
+              <Input id="contact-email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">CPF/CNPJ</Label>
-              <Input
+              <Label htmlFor="contact-document" className="text-xs">CPF/CNPJ</Label>
+              <Input id="contact-document"
                 value={form.cpf_cnpj}
                 onChange={(e) => setForm({ ...form, cpf_cnpj: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Cidade</Label>
-              <Input
+              <Label htmlFor="contact-city" className="text-xs">Cidade</Label>
+              <Input id="contact-city"
                 value={form.city}
                 onChange={(e) => setForm({ ...form, city: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Empresa</Label>
-              <Input
+              <Label htmlFor="contact-company" className="text-xs">Empresa</Label>
+              <Input id="contact-company"
                 value={form.company_name}
                 onChange={(e) => setForm({ ...form, company_name: e.target.value })}
               />
             </div>
           </div>
           <div>
-            <Label className="text-xs">Observações</Label>
-            <Textarea
+            <Label htmlFor="contact-notes" className="text-xs">Observações</Label>
+            <Textarea id="contact-notes"
               rows={2}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -193,6 +193,7 @@ export function SaveContactModal({
                       type="button"
                       key={t.id}
                       onClick={() => toggleTag(t.id)}
+                      aria-pressed={on}
                       className="rounded-full"
                     >
                       <Badge
@@ -224,7 +225,7 @@ export function SaveContactModal({
                         setCustomValues((prev) => ({ ...prev, [f.id]: v }))
                       }
                     >
-                      <SelectTrigger className="h-8">
+                      <SelectTrigger className="h-8" aria-label={f.name}>
                         <SelectValue placeholder="—" />
                       </SelectTrigger>
                       <SelectContent>
@@ -238,6 +239,7 @@ export function SaveContactModal({
                   ) : (
                     <Input
                       className="h-8"
+                      aria-label={f.name}
                       type={f.field_type === "number" ? "number" : f.field_type === "date" ? "date" : "text"}
                       value={customValues[f.id] ?? ""}
                       onChange={(e) =>
@@ -367,11 +369,11 @@ export function TransferModal({
             </Button>
           </div>
           <div>
-            <Label className="text-xs">
+            <Label htmlFor="transfer-target" className="text-xs">
               {mode === "user" ? "Atendente" : "Fila"}
             </Label>
             <Select value={target} onValueChange={setTarget}>
-              <SelectTrigger>
+              <SelectTrigger id="transfer-target">
                 <SelectValue placeholder="Selecione…" />
               </SelectTrigger>
               <SelectContent>
@@ -390,8 +392,8 @@ export function TransferModal({
             </Select>
           </div>
           <div>
-            <Label className="text-xs">Motivo (opcional)</Label>
-            <Textarea
+            <Label htmlFor="transfer-reason" className="text-xs">Motivo (opcional)</Label>
+            <Textarea id="transfer-reason"
               rows={2}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
@@ -552,9 +554,9 @@ export function NewConversationModal({
         </DialogHeader>
         <div className="grid gap-3">
           <div>
-            <Label className="text-xs">Número de WhatsApp</Label>
+            <Label htmlFor="new-instance" className="text-xs">Número de WhatsApp</Label>
             <Select value={instanceId} onValueChange={setInstanceId}>
-              <SelectTrigger>
+              <SelectTrigger id="new-instance">
                 <SelectValue placeholder="Selecione o número" />
               </SelectTrigger>
               <SelectContent>
@@ -593,6 +595,7 @@ export function NewConversationModal({
             <div>
               <Input
                 placeholder="Buscar por nome, telefone ou e-mail…"
+                aria-label="Buscar contato"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -607,6 +610,7 @@ export function NewConversationModal({
                     key={c.id}
                     type="button"
                     onClick={() => setSelectedContact(c)}
+                    aria-pressed={selectedContact?.id === c.id}
                     className={`flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm hover:bg-accent ${
                       selectedContact?.id === c.id ? "bg-accent" : ""
                     }`}
@@ -625,10 +629,10 @@ export function NewConversationModal({
             </div>
           ) : (
             <div>
-              <Label className="text-xs">Número (com país)</Label>
+              <Label htmlFor="new-number" className="text-xs">Número (com país)</Label>
               <div className="flex gap-2">
                 <Select value={countryCode} onValueChange={setCountryCode}>
-                  <SelectTrigger className="w-[140px]">
+                  <SelectTrigger className="w-[140px]" aria-label="País">
                     <SelectValue>
                       <span className="tabular-nums">
                         {country.flag} +{country.dial}
@@ -643,7 +647,7 @@ export function NewConversationModal({
                     ))}
                   </SelectContent>
                 </Select>
-                <Input
+                <Input id="new-number"
                   className="flex-1"
                   placeholder={countryCode === "BR" ? "11987654321" : "número local"}
                   value={manualLocal}
@@ -661,9 +665,9 @@ export function NewConversationModal({
 
           {isMeta && (
             <div>
-              <Label className="text-xs">Template aprovado (API oficial da Meta)</Label>
+              <Label htmlFor="new-template" className="text-xs">Template aprovado (API oficial da Meta)</Label>
               <Select value={templateId || "__none"} onValueChange={(v) => setTemplateId(v === "__none" ? "" : v)}>
-                <SelectTrigger>
+                <SelectTrigger id="new-template">
                   <SelectValue placeholder="Escolha um template" />
                 </SelectTrigger>
                 <SelectContent>
@@ -673,7 +677,7 @@ export function NewConversationModal({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 A Meta só permite iniciar conversa com template aprovado. Texto livre vale apenas dentro da janela de 24h.
               </p>
               {useTemplate && (
@@ -686,8 +690,8 @@ export function NewConversationModal({
 
           {!useTemplate && (
           <div>
-            <Label className="text-xs">Primeira mensagem</Label>
-            <Textarea
+            <Label htmlFor="new-text" className="text-xs">Primeira mensagem</Label>
+            <Textarea id="new-text"
               rows={3}
               value={text}
               onChange={(e) => setText(e.target.value)}

@@ -1,6 +1,7 @@
 import { plural } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
+import { conversationLabel, listMove } from "@/lib/conversation-label";
 import { PENDING_COLOR, conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { historyAfter, isMessageTimestamp, prependOlder, REFRESH_CAP, type HistoryState } from "@/lib/message-history";
@@ -909,6 +910,23 @@ function Page() {
     if (atBottomRef.current || seenRef.current.conversation !== selectedId || !seenRef.current.id) return markSeen();
     setUnseen(countNewAfter(shownMessages.map((m) => ({ id: m.id, fromMe: isOutbound(m.from_me) })), seenRef.current.id));
   }, [shownMessages, selectedId]);
+  // Leitor de tela: fala só o que o cliente mandou agora, não a conversa que abriu nem as antigas.
+  const [announcement, setAnnouncement] = useState("");
+  const heardRef = useRef<{ conversation: string | null; id: string | null }>({ conversation: null, id: null });
+  useEffect(() => {
+    const received = shownMessages.filter((m) => !m.pending);
+    const last = received.at(-1)?.id ?? null;
+    const heard = heardRef.current;
+    heardRef.current = { conversation: selectedId, id: last };
+    if (heard.conversation !== selectedId || !heard.id) return setAnnouncement("");
+    if (heard.id === last) return;
+    const from = received.findIndex((m) => m.id === heard.id);
+    const fresh = from < 0 ? [] : received.slice(from + 1).filter((m) => !isOutbound(m.from_me));
+    if (!fresh.length) return;
+    setAnnouncement(
+      fresh.map((m) => `${m.participant_name || "Cliente"}: ${m.content || m.caption || mediaKind(m.message_type)?.label || "mensagem"}`).join(". "),
+    );
+  }, [shownMessages, selectedId]);
   const goToEnd = () => {
     atBottomRef.current = true;
     setLandedIn(null);
@@ -1153,6 +1171,14 @@ function Page() {
     return sortedRows.filter((c) => !here.has(c.id));
   }, [listTerm, sortedRows, sortedConvs]);
   const listed = useMemo(() => [...sortedConvs, ...otherConvs], [sortedConvs, otherConvs]);
+  // A lista é uma parada só no Tab; as setas andam nela sem abrir (abrir marca como lida).
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listFocusId, setListFocusId] = useState<string | null>(null);
+  const inList = (id: string | null) => !!id && listed.some((c) => c.id === id);
+  const tabStopId = inList(listFocusId) ? listFocusId : inList(selectedId) ? selectedId : (listed[0]?.id ?? null);
+  const focusInList = (id: string) =>
+    listRef.current?.querySelector<HTMLElement>(`[data-conversation="${id}"]`)?.focus();
+  useEffect(() => { if (selectedId) setListFocusId(selectedId); }, [selectedId]);
   const outside = filter === "all" ? "Em outras filas" : queueFilter ? "Em outras abas e filas" : "Em outras abas";
 
   // Bulk selection helpers (stable across refetches, filters and pagination)
@@ -1576,7 +1602,7 @@ function Page() {
           value={(conv as any)?.assigned_user_id ?? "__none"}
           onValueChange={(v) => assignMut.mutate({ user_id: v === "__none" ? null : v })}
         >
-          <SelectTrigger className="h-8">
+          <SelectTrigger className="h-8" aria-label="Responsável">
             <SelectValue placeholder="Atribuir…" />
           </SelectTrigger>
           <SelectContent>
@@ -1593,7 +1619,7 @@ function Page() {
           value={(conv as any)?.queue_id ?? "__none"}
           onValueChange={(v) => assignMut.mutate({ queue_id: v === "__none" ? null : v })}
         >
-          <SelectTrigger className="h-8">
+          <SelectTrigger className="h-8" aria-label="Fila">
             <SelectValue placeholder="Fila…" />
           </SelectTrigger>
           <SelectContent>
@@ -1626,6 +1652,7 @@ function Page() {
           value={noteDraft}
           onChange={(e) => selectedId && setNoteDrafts((m) => withEntry(m, selectedId, e.target.value))}
           placeholder="Adicionar nota interna…"
+          aria-label="Nota interna"
           className="text-xs"
         />
         <Button
@@ -1911,9 +1938,10 @@ function Page() {
           </div>
           <div
             className="flex-1 space-y-0.5 overflow-y-auto p-2"
-            role={convSelectMode ? "listbox" : undefined}
+            ref={listRef}
+            role={listed.length ? "listbox" : undefined}
             aria-multiselectable={convSelectMode ? true : undefined}
-            aria-label={convSelectMode ? "Conversas (modo de seleção)" : undefined}
+            aria-label={listed.length ? (convSelectMode ? "Conversas (modo de seleção)" : "Conversas") : undefined}
           >
             {convsState === "loading" && (
               <div role="status" aria-label="Carregando conversas">
@@ -2001,12 +2029,22 @@ function Page() {
                   </p>
                 )}
                 <div
-                  role={convSelectMode ? "option" : "button"}
-                  tabIndex={0}
-                  aria-selected={convSelectMode ? checked : undefined}
-                  aria-label={
-                    convSelectMode ? `Selecionar conversa com ${name}` : `Abrir conversa com ${name}`
-                  }
+                  role="option"
+                  data-conversation={c.id}
+                  tabIndex={c.id === tabStopId ? 0 : -1}
+                  onFocus={() => setListFocusId(c.id)}
+                  aria-selected={convSelectMode ? checked : active}
+                  aria-label={conversationLabel({
+                    name,
+                    isNew,
+                    status: showStatus ? conversationStatusLabel(c.status) : null,
+                    unread: c.unread_count,
+                    waiting: wait !== null ? formatWait(wait) : null,
+                    lastAt: formatListTime(c.last_message_at),
+                    lastMessage: c.last_message ? lastMessageText(c.last_message) : null,
+                    owner: c.assigned_user_id && !mine ? (c.assigned_user_id === userId ? "você" : (ownerNames.get(c.assigned_user_id) ?? "outro atendente")) : null,
+                    queue: c.queues?.name,
+                  })}
                   onClick={() => (convSelectMode ? toggleConv() : openConversation(c.id, listTerm ? c.match_id : null))}
                   onMouseEnter={() => prefetchConv(c.id)}
                   onMouseLeave={() => clearTimeout(prefetchTimerRef.current)}
@@ -2014,7 +2052,13 @@ function Page() {
                     if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
                       e.preventDefault();
                       convSelectMode ? toggleConv() : openConversation(c.id, listTerm ? c.match_id : null);
+                      return;
                     }
+                    if (e.altKey || e.ctrlKey || e.metaKey) return;
+                    const to = listMove(e.key, index, listed.length);
+                    if (to === null) return;
+                    e.preventDefault();
+                    focusInList(listed[to].id);
                   }}
                   aria-current={active || undefined}
                   className={`group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
@@ -2167,7 +2211,7 @@ function Page() {
                     <span className="hidden shrink-0 @min-[13rem]:inline">·</span>
                     <Badge
                       variant={instanceDown ? "destructive" : "secondary"}
-                      className="h-4 max-w-full shrink-0 gap-1 text-xs"
+                      className="max-w-full shrink-0 gap-1 px-1.5 py-0.5 text-xs leading-none"
                       title={instanceDown ? "Número de WhatsApp desconectado: novas mensagens podem não chegar aqui" : "Número de WhatsApp desta conversa"}
                     >
                       <Smartphone className="h-3 w-3" />
@@ -2333,6 +2377,14 @@ function Page() {
                   </Button>
                 </div>
               )}
+              {/* Só aparece com o Tab: evita passar por todos os botões das mensagens. */}
+              <button
+                type="button"
+                onClick={() => composerRef.current?.focus()}
+                className="sr-only focus:not-sr-only focus:absolute focus:left-1/2 focus:top-16 focus:z-20 focus:-translate-x-1/2 focus:rounded-md focus:border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                Pular para o campo de mensagem
+              </button>
               <div ref={scrollRef} onScroll={onMessagesScroll} className="flex-1 overflow-y-auto bg-background p-4">
               <div ref={messagesRef} className="space-y-0.5">
                 {shownMessages.length > 0 && (selectedOlder === "more" || selectedOlder === "loading") && (
@@ -2408,6 +2460,7 @@ function Page() {
                   ))}
               </div>
               </div>
+              <div role="log" aria-label="Mensagens recebidas" className="sr-only">{announcement && <p key={heardRef.current.id}>{announcement}</p>}</div>
               <div role="status" className="relative z-10 h-0 shrink-0">
                 {(unseen > 0 || landedIn === selectedId) && (
                   <Button
@@ -2888,6 +2941,7 @@ function Page() {
               ["Ctrl + K", "Buscar conversa"],
               ["Ctrl + F", "Buscar nesta conversa"],
               ["Alt + ↓ / ↑", "Próxima / anterior conversa"],
+              ["↓ / ↑", "Andar pela lista de conversas (Enter abre)"],
               ["Alt + P", "Pegar atendimento"],
               ["Alt + C", "Fechar conversa"],
               ["Alt + T", "Transferir"],
@@ -3172,7 +3226,7 @@ function AudioTranscript({ messageId, transcript }: { messageId: string; transcr
     <button
       type="button"
       disabled={busy}
-      className="mt-1 text-[11px] underline opacity-70 hover:opacity-100 disabled:opacity-50"
+      className="mt-1 text-xs underline opacity-70 hover:opacity-100 disabled:opacity-50"
       onClick={async () => {
         setBusy(true);
         try {

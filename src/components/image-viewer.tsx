@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { rememberOpener, returnFocus } from "@/lib/return-focus";
 import { ChevronLeft, ChevronRight, Download, Forward, X, ZoomIn, ZoomOut } from "lucide-react";
 
 export type ViewerImage = { id: string; src: string; caption: string | null; author: string; when: string };
@@ -55,6 +56,8 @@ export function ImageViewer({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/90" />
         <DialogPrimitive.Content
+          onOpenAutoFocus={(e) => rememberOpener(e.currentTarget as Element)}
+          onCloseAutoFocus={(e) => returnFocus(e.currentTarget as Element, e)}
           aria-describedby={undefined}
           className="fixed inset-0 z-50 flex flex-col text-white outline-none"
           onKeyDown={(e) => {

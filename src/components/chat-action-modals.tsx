@@ -91,20 +91,20 @@ export function ScheduleMessageModal({
         </DialogHeader>
         <div className="grid gap-3">
           <div>
-            <Label className="text-xs">Destinatário</Label>
-            <Input value={contactLabel} disabled />
+            <Label htmlFor="schedule-to" className="text-xs">Destinatário</Label>
+            <Input id="schedule-to" value={contactLabel} disabled />
           </div>
           <div>
-            <Label className="text-xs">Data e hora (fuso São Paulo)</Label>
-            <Input
+            <Label htmlFor="schedule-when" className="text-xs">Data e hora (fuso São Paulo)</Label>
+            <Input id="schedule-when"
               type="datetime-local"
               value={when}
               onChange={(e) => setWhen(e.target.value)}
             />
           </div>
           <div>
-            <Label className="text-xs">Mensagem</Label>
-            <Textarea
+            <Label htmlFor="schedule-text" className="text-xs">Mensagem</Label>
+            <Textarea id="schedule-text"
               rows={4}
               value={text}
               onChange={(e) => setText(e.target.value)}
