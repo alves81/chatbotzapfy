@@ -11,7 +11,7 @@ Sistema visual do Zapin, atendimento por WhatsApp para provedores de internet. M
 | `background` | #FFFFFF | #0B0F14 | fundo das telas |
 | `foreground` | #111827 | #F3F4F6 | texto |
 | `muted` / `muted-foreground` | #F3F4F6 / #6B7280 | #1F2937 / #9CA3AF | áreas secundárias, texto de apoio |
-| `primary` | #16A34A (verde) | #22C55E | ação principal, foco, "online" |
+| `primary` | #15803D (verde; o logo segue #16A34A) | #22C55E | ação principal, foco, "online" |
 | `accent` | #F0FDF4 / #166534 | #14281C | item selecionado |
 | `success` | #15803D | — | conectado, aprovado |
 | `warning` | #D97706 (texto: #B45309) | — | atenção |

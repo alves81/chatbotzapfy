@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { historyAfter, isMessageTimestamp, prependOlder, REFRESH_CAP, type HistoryState } from "@/lib/message-history";
 import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
 import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +33,7 @@ import {
   ArrowRightLeft,
   Plus,
   Users,
+  ArrowDown,
   ArrowDownUp,
   Clock,
   RotateCw,
@@ -69,6 +70,7 @@ import { markOwnChange } from "@/components/company-alerts";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
+import { countNewAfter } from "@/lib/conv-search";
 import { hasFolder, kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
 import { filterByQueue, NO_QUEUE, queueSegments as segmentsByQueue, type QueueSegment } from "@/lib/queue-filter";
@@ -308,6 +310,13 @@ function Page() {
     else window.localStorage.removeItem(QUEUE_KEY + userId);
   };
   const [q, setQ] = useState("");
+  // A busca espera uma pausa na digitação; apagar o texto volta para a aba na hora.
+  const [qSettled, setQSettled] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQSettled(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  const listTerm = q.trim() ? qSettled : "";
   const [sort, setSort] = useState<SortMode>(() => {
     if (typeof window === "undefined") return "recent";
     const v = window.localStorage.getItem(SORT_KEY);
@@ -496,8 +505,9 @@ function Page() {
   const [live, setLive] = useState(false);
   const online = useSyncExternalStore((cb) => onlineManager.subscribe(cb), () => onlineManager.isOnline(), () => true);
   const convsQuery = useQuery({
-    queryKey: ["inbox-convs", filter, mine, q, showGroups],
-    queryFn: () => listFn({ data: { status: filter, mine, q, show_groups: showGroups } }),
+    // Com busca, vêm as conversas de todas as abas; a tela separa as que estão fora da aba aberta.
+    queryKey: ["inbox-convs", listTerm ? "all" : filter, mine, listTerm, showGroups],
+    queryFn: () => listFn({ data: { status: listTerm ? "all" : filter, mine, q: listTerm, show_groups: showGroups } }),
     refetchInterval: live ? LIVE_POLL_MS : 5000,
   });
   const convs = convsQuery.data ?? [];
@@ -734,12 +744,22 @@ function Page() {
     }
   }, [qc, getMsgsFn, setOlder]);
 
+  // Mensagens do cliente que chegaram enquanto o atendente lia as antigas.
+  const [unseen, setUnseen] = useState(0);
+  const seenRef = useRef<{ conversation: string | null; id: string | null }>({ conversation: null, id: null });
+  const markSeen = () => {
+    seenRef.current = { conversation: selectedId, id: shownMessages.filter((m) => !m.pending).at(-1)?.id ?? null };
+    setUnseen(0);
+  };
+
   const onMessagesScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     // Só sai do fim quem rolou para cima: foto que cresce também dispara este evento.
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) atBottomRef.current = true;
-    else if (el.scrollTop < lastScrollTopRef.current) atBottomRef.current = false;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+      atBottomRef.current = true;
+      if (unseen) markSeen();
+    } else if (el.scrollTop < lastScrollTopRef.current) atBottomRef.current = false;
     lastScrollTopRef.current = el.scrollTop;
     if (el.scrollTop < 300) void loadOlder();
   };
@@ -832,6 +852,16 @@ function Page() {
       stickToBottom();
     }
   }, [shownMessages.length, failedCount, selectedId, deepTarget, msgsPending, selectedOlder, jumpNonce]);
+  useEffect(() => {
+    if (atBottomRef.current || seenRef.current.conversation !== selectedId || !seenRef.current.id) return markSeen();
+    setUnseen(countNewAfter(shownMessages.map((m) => ({ id: m.id, fromMe: isOutbound(m.from_me) })), seenRef.current.id));
+  }, [shownMessages, selectedId]);
+  const goToEnd = () => {
+    atBottomRef.current = true;
+    stickToBottom();
+    markSeen();
+    focusComposer();
+  };
 
   // Live alert when the webhook fails to process an incoming event.
   useEffect(() => {
@@ -1005,7 +1035,7 @@ function Page() {
   const activeFilterCount = (mine ? 1 : 0) + (showGroups ? 1 : 0) + (sort !== "recent" ? 1 : 0);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
-  const sortedAll = useMemo(() => {
+  const sortedRows = useMemo(() => {
     const arr = [...((convs as ConvRow[]) ?? [])];
     const ts = (v: string | null) => (v ? new Date(v).getTime() : 0);
     switch (effectiveSort) {
@@ -1030,16 +1060,28 @@ function Page() {
     }
     return arr;
   }, [convs, effectiveSort]);
+  const sortedAll = useMemo(
+    () => (listTerm && filter !== "all" ? sortedRows.filter((c) => c.status === filter) : sortedRows),
+    [sortedRows, listTerm, filter],
+  );
   const sortedConvs = useMemo(() => filterByQueue(sortedAll, queueFilter?.id ?? null), [sortedAll, queueFilter]);
   const queueSegments = useMemo(() => segmentsByQueue(sortedAll, queueFilter), [sortedAll, queueFilter]);
+  // Resultados da busca que a aba ou a fila escolhida esconderia.
+  const otherConvs = useMemo(() => {
+    if (!listTerm) return [];
+    const here = new Set(sortedConvs.map((c) => c.id));
+    return sortedRows.filter((c) => !here.has(c.id));
+  }, [listTerm, sortedRows, sortedConvs]);
+  const listed = useMemo(() => [...sortedConvs, ...otherConvs], [sortedConvs, otherConvs]);
+  const outside = filter === "all" ? "Em outras filas" : queueFilter ? "Em outras abas e filas" : "Em outras abas";
 
   // Bulk selection helpers (stable across refetches, filters and pagination)
-  const visibleIds = useMemo(() => sortedConvs.map((c) => c.id), [sortedConvs]);
+  const visibleIds = useMemo(() => listed.map((c) => c.id), [listed]);
   const visibleSelectedCount = useMemo(
     () => visibleIds.filter((id) => selectedConvIds.has(id)).length,
     [visibleIds, selectedConvIds],
   );
-  const deleteNames = sortedAll
+  const deleteNames = sortedRows
     .filter((c) => selectedConvIds.has(c.id))
     .map((c: any) => ({ id: c.id as string, name: contactDisplayName(c.contacts?.name, c.contacts?.phone) || "Sem nome" }));
   const hiddenSelectedCount = selectedConvIds.size - visibleSelectedCount;
@@ -1087,11 +1129,11 @@ function Page() {
         return;
       }
       if (e.altKey && !e.ctrlKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-        if (!sortedConvs.length) return;
+        if (!listed.length) return;
         e.preventDefault();
-        const i = sortedConvs.findIndex((c) => c.id === selectedIdRef.current);
-        const next = e.key === "ArrowDown" ? Math.min(i + 1, sortedConvs.length - 1) : Math.max(i - 1, 0);
-        setSelectedId(sortedConvs[i < 0 ? 0 : next].id);
+        const i = listed.findIndex((c) => c.id === selectedIdRef.current);
+        const next = e.key === "ArrowDown" ? Math.min(i + 1, listed.length - 1) : Math.max(i - 1, 0);
+        setSelectedId(listed[i < 0 ? 0 : next].id);
         return;
       }
       if (e.altKey && !e.ctrlKey && selectedIdRef.current) {
@@ -1608,10 +1650,10 @@ function Page() {
                     className="h-4 w-4"
                     ref={selectAllRef}
                     checked={allVisibleSelected}
-                    disabled={bulkBusy || sortedConvs.length === 0}
+                    disabled={bulkBusy || listed.length === 0}
                     onChange={toggleSelectAllVisible}
                   />
-                  Selecionar todas visíveis ({sortedConvs.length})
+                  Selecionar todas visíveis ({listed.length})
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -1671,12 +1713,20 @@ function Page() {
             {convsState === "offline" && (
               <p className="p-6 text-center text-sm text-muted-foreground">As conversas aparecem quando a conexão voltar.</p>
             )}
-            {convsState === "ready" && sortedConvs.length === 0 && (
+            {convsState === "ready" && listTerm && listed.length === 0 && (
+              <div className="space-y-1 p-6 text-center text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">Nenhuma conversa encontrada</p>
+                <p>
+                  {mine
+                    ? "A busca olhou só as suas conversas. Desligue “Apenas as minhas” nos filtros para procurar em todas."
+                    : "Procurei em todas as abas. Confira o nome ou o número digitado."}
+                </p>
+              </div>
+            )}
+            {convsState === "ready" && !listTerm && sortedConvs.length === 0 && (
               <div className="space-y-1 p-6 text-center text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">
-                  {q.trim()
-                    ? "Nenhuma conversa encontrada"
-                    : { open: "Nenhuma conversa aberta", pending: "Nenhuma conversa pendente", closed: "Nenhuma conversa fechada", all: "Nenhuma conversa" }[filter]}
+                  {{ open: "Nenhuma conversa aberta", pending: "Nenhuma conversa pendente", closed: "Nenhuma conversa fechada", all: "Nenhuma conversa" }[filter]}
                   {queueFilter && (queueFilter.id === NO_QUEUE ? " sem fila" : ` em ${queueFilter.name}`)}
                 </p>
                 {queueFilter && (
@@ -1685,15 +1735,14 @@ function Page() {
                   </Button>
                 )}
                 <p className={queueFilter ? "hidden" : undefined}>
-                  {q.trim()
-                    ? "Confira o nome ou o número digitado."
-                    : filter === "pending"
-                      ? "Ninguém esperando atendimento agora."
-                      : "Use o botão + para iniciar uma conversa."}
+                  {filter === "pending"
+                    ? "Ninguém esperando atendimento agora."
+                    : "Use o botão + para iniciar uma conversa."}
                 </p>
               </div>
             )}
-            {sortedConvs.map((c) => {
+            {listed.map((c, index) => {
+              const elsewhere = index >= sortedConvs.length;
               const active = c.id === selectedId;
               const name = contactDisplayName(c.contacts?.name, c.contacts?.phone) || "?";
               const unread = c.unread_count > 0;
@@ -1707,8 +1756,13 @@ function Page() {
                   return next;
                 });
               return (
+                <Fragment key={c.id}>
+                {index === sortedConvs.length && (
+                  <p className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
+                    {sortedConvs.length === 0 && "Nada aqui. "}{outside} ({otherConvs.length})
+                  </p>
+                )}
                 <div
-                  key={c.id}
                   role={convSelectMode ? "option" : "button"}
                   tabIndex={0}
                   aria-selected={convSelectMode ? checked : undefined}
@@ -1797,7 +1851,7 @@ function Page() {
                       )}
                       </span>
                     </div>
-                    {(c.queues || wait !== null || c.status !== "open") && (
+                    {(c.queues || wait !== null || c.status !== "open" || elsewhere) && (
                       <div className="mt-1 flex items-center gap-2">
                         {c.queues && <QueueChip queue={c.queues} className="max-w-[10rem]" />}
                         {wait !== null && (
@@ -1808,14 +1862,14 @@ function Page() {
                             <Clock className="h-3 w-3" aria-hidden="true" /> {formatWait(wait)}
                           </span>
                         )}
-                        {c.status !== "open" && (
+                        {(c.status !== "open" || elsewhere) && (
                           <Badge variant="secondary" className="h-5 text-xs">{conversationStatusLabel(c.status)}</Badge>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
-
+                </Fragment>
               );
             })}
 
@@ -2112,6 +2166,17 @@ function Page() {
                     <p className="text-center text-xs text-muted-foreground">Sem mensagens ainda.</p>
                   ))}
               </div>
+              </div>
+              <div role="status" className="relative z-10 h-0 shrink-0">
+                {unseen > 0 && (
+                  <Button
+                    size="sm"
+                    className={`absolute left-1/2 h-8 -translate-x-1/2 rounded-full shadow-md ${replyTo ? "bottom-20" : "bottom-3"}`}
+                    onClick={goToEnd}
+                  >
+                    <ArrowDown className="h-4 w-4" aria-hidden="true" /> {unseen === 1 ? "1 nova" : `${unseen} novas`}
+                  </Button>
+                )}
               </div>
               <div className="border-t p-3">
                 {(conv as any)?.instances?.provider === "meta" &&

@@ -112,6 +112,10 @@ docs/                      documentação
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
 
+### Busca em todas as abas e botão de mensagens novas
+- **Busca:** com texto no campo, `listConversations` recebe `status: "all"` e olha as 1000 conversas mais recentes (sem busca, 300). A tela mostra primeiro as da aba e fila abertas e, abaixo, "Em outras abas". Comparação em `matchesSearch` (`src/lib/conv-search.ts`): ignora acento e aceita telefone formatado. O texto das mensagens antigas ainda diferencia acento, porque é procurado no banco.
+- **Mensagens novas:** quem está lendo as antigas vê "2 novas" acima do campo. Conta só as do cliente depois da última vista (`countNewAfter`); some ao chegar ao fim.
+
 ### Arrastar arquivo, aviso de mensagem e desfazer
 - **Arrastar:** soltar sobre a conversa aberta abre a mesma prévia de colar. Fora dela, soltar não faz nada; sem esse bloqueio o navegador abriria o arquivo no lugar do Zapin. Pasta e áudio são recusados com aviso.
 - **Aviso de mensagem:** um por conversa (`id` `msg-<conversa>`), com nome, fila e contagem; "Abrir" leva à conversa. Texto em `inboundAlertText` (`src/lib/inbound-alert.ts`).

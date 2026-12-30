@@ -1,4 +1,5 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
+import { matchesSearch } from "@/lib/conv-search";
 import { createServerFn } from "@tanstack/react-start";
 import { isMessageTimestamp, MESSAGE_PAGE, REFRESH_CAP } from "@/lib/message-history";
 import { z } from "zod";
@@ -54,15 +55,16 @@ export const listConversations = createServerFn({ method: "GET" })
         "id, status, unread_count, last_message, last_message_at, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, contacts(name, phone), instances(name), queues(name, color)"
       )
       .order("last_message_at", { ascending: false, nullsFirst: false })
-      .limit(300);
+      // A busca filtra aqui no servidor, então pode olhar mais conversas sem pesar na tela.
+      .limit(data.q?.trim() ? 1000 : 300);
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
     if (data.mine) q = q.eq("assigned_user_id", context.userId);
     if (!data.show_groups) q = q.eq("is_group", false);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     let list = rows ?? [];
-    if (data.q) {
-      const s = data.q.toLowerCase();
+    if (data.q?.trim()) {
+      const s = data.q;
       let hits = new Set<string>();
       if (s.trim().length >= 3) {
         const term = `%${s.trim().replace(/[%_,()]/g, " ")}%`;
@@ -76,9 +78,7 @@ export const listConversations = createServerFn({ method: "GET" })
       list = list.filter(
         (r: any) =>
           hits.has(r.id) ||
-          (r.contacts?.name ?? "").toLowerCase().includes(s) ||
-          (r.contacts?.phone ?? "").toLowerCase().includes(s) ||
-          (r.last_message ?? "").toLowerCase().includes(s)
+          matchesSearch({ name: r.contacts?.name, phone: r.contacts?.phone, lastMessage: r.last_message }, s)
       );
     }
     return list;
