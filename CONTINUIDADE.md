@@ -7,6 +7,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 
 ## Estado atual (30/12/2026 UTC)
 - **Produção:** https://zapin.superitelecom.com.br, com o código do commit `ebbb3b3` (selo vermelho para espera acima de 1 hora, publicado em 30/12/2026 às 15:14 UTC, 12:14 em Brasília), já na `main`.
+- **Pronto e não publicado:** espera do cliente até a resposta, na branch `feat/espera-ate-responder`. Aguarda OK para publicar e juntar.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
@@ -21,7 +22,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (190 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (198 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -44,6 +45,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (espera até a resposta) — NÃO PUBLICADO
+- Branch `feat/espera-ate-responder`. Mudança de regra autorizada pelo usuário. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- **Efeito em produção (medido em 30/12):** 78 conversas passam a mostrar espera (64 abertas, 14 pendentes), contra 7 antes; 55 delas há mais de 1 dia.
+- **Testado com servidor falso:** abrir sem responder, responder pelo Zapin e pelo celular, só robô, campanha depois da resposta, próxima ao fechar. Rascunho, gravação e rolagem repetidos. Tipos, 198 testes e build ok. Consultas por origem conferidas no banco de produção (só leitura).
+- **Limite conhecido:** 1 conversa aberta importada em 05/12 tem as duas datas iguais e vai aparecer esperando mesmo já respondida.
+
 ### 30/12/2026 — Claude (cor do tempo de espera) — PUBLICADO 30/12 15:14 UTC
 - Publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, sem reinícios nem erros.
 - Branch `feat/cor-tempo-espera`, com OK do usuário para fazer. Só aparência; sem mudança no banco nem nos outros limites.

@@ -37,7 +37,7 @@ Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts
 ## Forma
 - Cantos 8px (`--radius: 0.5rem`), fios de 1px cinza-claro, sombra só em menus, diálogos e no botão flutuante.
 - Densidade: linhas da lista com ~52px (~74px quando há fila); cabeçalho do chat em uma linha.
-- Lista de conversas no estilo do WhatsApp Web: sem fios entre contatos; o realce é um bloco de cantos 8px (aberta: `primary` a 10–15%; mouse: `muted`). Não lida: contador em verde e, no lugar do horário, o tempo de espera do cliente. A situação só aparece na linha quando a aba não a diz. Mídia sem legenda: ícone + nome (`LastMessage`), nunca "[audio]".
+- Lista de conversas no estilo do WhatsApp Web: sem fios entre contatos; o realce é um bloco de cantos 8px (aberta: `primary` a 10–15%; mouse: `muted`). Não lida: contador em verde e nome em negrito. Cliente sem resposta, lida ou não: tempo de espera no lugar do horário. A situação só aparece na linha quando a aba não a diz. Mídia sem legenda: ícone + nome (`LastMessage`), nunca "[audio]".
 - Mensagem enviada aguardando o WhatsApp: balão normal com ícone de relógio no lugar do status. Se falhar: "Não enviada" em vermelho, com "Descartar" e "Tentar de novo".
 - Contato esperando atendimento: âmbar `#F59E0B` com texto `#111827` nos dois temas. Vale para o número da aba Pendentes (some quando é zero) e para a etiqueta "Novo" (pendente e não lida). Não lida: nome em negrito e prévia na cor do texto; lida: peso normal.
 - Atendimento ocupa a altura toda, com 12px de margem (`AppShell compact`).

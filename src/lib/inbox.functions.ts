@@ -1,4 +1,5 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
+import { answeredOnlyByRobot, AUTOMATIC_ORIGINS, lastIsOurs, waitingSince } from "@/lib/waiting";
 import { matchesSearch } from "@/lib/conv-search";
 import { createServerFn } from "@tanstack/react-start";
 import { isMessageTimestamp, MESSAGE_PAGE, REFRESH_CAP } from "@/lib/message-history";
@@ -52,7 +53,7 @@ export const listConversations = createServerFn({ method: "GET" })
     let q = context.supabase
       .from("conversations")
       .select(
-        "id, status, unread_count, last_message, last_message_at, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, contacts(name, phone), instances(name), queues(name, color)"
+        "id, status, unread_count, last_message, last_message_at, last_inbound_at, assigned_user_id, queue_id, contact_id, instance_id, is_group, remote_jid, contacts(name, phone), instances(name), queues(name, color)"
       )
       .order("last_message_at", { ascending: false, nullsFirst: false })
       // A busca filtra aqui no servidor, então pode olhar mais conversas sem pesar na tela.
@@ -81,8 +82,31 @@ export const listConversations = createServerFn({ method: "GET" })
           matchesSearch({ name: r.contacts?.name, phone: r.contacts?.phone, lastMessage: r.last_message }, s)
       );
     }
-    return list;
+    const robot = await onlyRobotAnswered(context.supabase, list as any[]);
+    return list.map((c: any) => ({ ...c, waiting_since: waitingSince(c, robot) }));
   });
+
+/** Consulta só as conversas em que a última mensagem é nossa. Se falhar, a lista abre sem essa conferência. */
+async function onlyRobotAnswered(supabase: any, list: any[]): Promise<Set<string>> {
+  const ours = list.filter(lastIsOurs).slice(0, 100);
+  if (!ours.length) return new Set();
+  const since = (rows: any[]) => rows.map((c) => c.last_inbound_at as string).reduce((a, b) => (Date.parse(a) < Date.parse(b) ? a : b));
+  const sent = (rows: any[]) =>
+    supabase
+      .from("messages")
+      .select("conversation_id, timestamp")
+      .in("conversation_id", rows.map((c) => c.id))
+      .eq("from_me", true)
+      .gte("timestamp", since(rows))
+      .order("timestamp", { ascending: false })
+      .limit(1000);
+  const { data: automatic } = await sent(ours).in("origin", AUTOMATIC_ORIGINS);
+  const ids = new Set((automatic ?? []).map((m: any) => m.conversation_id));
+  const suspects = ours.filter((c) => ids.has(c.id));
+  if (!suspects.length) return new Set();
+  const { data: human, error } = await sent(suspects).or(`origin.is.null,origin.not.in.(${AUTOMATIC_ORIGINS.join(",")})`);
+  return error ? new Set() : answeredOnlyByRobot(suspects, automatic ?? [], human ?? []);
+}
 
 export const conversationStatusCounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

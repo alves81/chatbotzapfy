@@ -164,6 +164,7 @@ type ConvRow = {
   unread_count: number;
   last_message: string | null;
   last_message_at: string | null;
+  waiting_since: string | null;
   assigned_user_id: string | null;
   queue_id: string | null;
   is_group?: boolean | null;
@@ -1875,7 +1876,7 @@ function Page() {
               const active = c.id === selectedId;
               const name = contactDisplayName(c.contacts?.name, c.contacts?.phone) || "?";
               const unread = c.unread_count > 0;
-              const wait = unread && c.status !== "closed" && c.last_message_at ? Date.now() - new Date(c.last_message_at).getTime() : null;
+              const wait = c.waiting_since ? Date.now() - new Date(c.waiting_since).getTime() : null;
               const isNew = unread && c.status === "pending";
               // A situação só aparece quando a aba aberta (ou o selo "Novo") já não a diz.
               const showStatus = elsewhere || (filter === "all" && c.status !== "open" && !isNew);
@@ -1959,8 +1960,8 @@ function Page() {
                         {/* Quem espera resposta mostra há quanto tempo, no lugar da hora. */}
                         <time
                           className={`inline-flex items-center gap-1 ${wait !== null ? WAIT_COLOR[waitTone(wait)] : ""}`}
-                          dateTime={c.last_message_at ?? undefined}
-                          title={c.last_message_at ? `${wait !== null ? "Cliente esperando desde " : ""}${new Date(c.last_message_at).toLocaleString("pt-BR")}` : undefined}
+                          dateTime={c.waiting_since ?? c.last_message_at ?? undefined}
+                          title={c.waiting_since ? `Cliente esperando desde ${new Date(c.waiting_since).toLocaleString("pt-BR")}` : c.last_message_at ? new Date(c.last_message_at).toLocaleString("pt-BR") : undefined}
                         >
                           {wait !== null && <Clock className="h-3 w-3" aria-hidden="true" />}
                           {wait !== null ? formatWait(wait) : formatListTime(c.last_message_at)}
