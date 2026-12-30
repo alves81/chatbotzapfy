@@ -6,13 +6,13 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (30/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `db0ceba` (notificações em lotes, publicado em 30/12/2026 às 21:09 UTC, 18:09 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `ac9d432` (listas grandes em lotes, publicado em 30/12/2026 às 21:46 UTC, 18:46 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 30/12/2026)
-- **Pronto e não publicado:** branch `fix/listas-em-lotes` (campanhas, contatos, importação, relatório, auditoria e ações em massa em lotes de 50). Sem mudança no banco. Falta o OK para publicar e juntar na `main`.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
 - **Segunda crítica do Atendimento (30/12/2026):** nota 25/40 (era 22), 66 achados em `.impeccable/critique/2026-12-30T19-19-30Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Os números F desta são outros, não os da primeira. Corrigidos e publicados: F5, F6, F8 e F13. Também publicados: F2, F3, F4, F7, F9 (Desfazer), F16 e F22. Graves que faltam: "Pegar" ausente ou disputado por dois (F2, F3, F7) e espera que zera quando o cliente insiste (F4), que mexem em regra de negócio e pedem OK; entrega recusada que parece enviada (F1, sem casos em 30 dias).
@@ -46,7 +46,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 30/12/2026 — Listas grandes em campanhas, contatos e ações em massa (NÃO PUBLICADO)
+### 30/12/2026 — Listas grandes em campanhas, contatos e ações em massa (PUBLICADO)
 - **Causa:** a mesma das Notificações: muitos ids numa consulta dão 502. Na importação, cada celular vira 6 telefones na consulta; com lotes de 60, uma planilha com mais de uns 35 contatos passaria do limite.
 - **Feito:** `inChunks` em campanhas (contatos escolhidos), ações em massa de contatos, relatório por etiqueta, auditoria, fechar/desfazer/excluir/juntar conversas e excluir mensagens; no máximo 5 lotes ao mesmo tempo. Filtro e campanha por etiqueta usam junção no banco. Importação em lotes de 20.
 - **Testado:** consultas novas no banco real, só leitura (18 contatos da etiqueta, igual ao banco); com servidor falso, campanhas de 220 a 300 contatos, 200 etiquetas, importar 120, excluir 150 contatos, fechar e desfazer 200, excluir 100 conversas, juntar 90, auditoria com 200. Tipos, 224 testes e build ok. Nenhuma campanha foi enviada.
