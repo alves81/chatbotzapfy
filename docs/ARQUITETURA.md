@@ -114,6 +114,7 @@ docs/                      documentação
 
 ### Cabeçalho estreito, botões da mensagem e número da nova conversa
 - **Cabeçalho:** abaixo de 640px e entre 768 e 1280px a coluna da conversa é estreita. Ali, Transferir e Buscar ficam só no menu "⋯" e "Pegar atendimento" vai para cima do campo (`HEADER_WIDE` e `HEADER_NARROW`). O telefone some quando não cabe; continua nos dados do contato.
+- **"(desconectado)"** só aparece quando o servidor informa o estado do número; enquanto a conversa carrega, a etiqueta fica neutra.
 - **Responder e encaminhar:** 28px com mouse, 36 x 44px no toque.
 - **Nova conversa:** já vem com o último número usado naquele navegador pelo usuário (`inbox:new-instance:<id>`), depois o da conversa aberta, depois o único conectado (`src/lib/default-instance.ts`). Com mais de um número, o botão diz "Enviar por X".
 
@@ -160,7 +161,7 @@ docs/                      documentação
 
 ### Campo de digitar, colar arquivo e apagar
 - **Campo:** cresce até 6 linhas e depois rola. A altura vem de uma cópia invisível do texto, sem cálculo em JavaScript; as duas precisam ter o mesmo espaçamento e a mesma fonte.
-- **Colar:** `src/lib/paste-file.ts`. Imagem, vídeo e documento abrem a prévia que já existia; áudio não, porque sairia sem prévia. Se houver texto junto (Word, Excel), cola o texto. Na legenda, Enter envia e Shift+Enter quebra a linha.
+- **Colar:** `src/lib/paste-file.ts`. Imagem, vídeo, documento e áudio abrem a prévia; o áudio pode ser ouvido antes e não tem legenda. Se houver texto junto (Word, Excel), cola o texto. Na legenda, Enter envia e Shift+Enter quebra a linha.
 - **Apagar:** toda confirmação de exclusão usa o botão vermelho (`buttonVariants({ variant: "destructive" })`). Em conversas, mostra a quantidade e até 5 nomes.
 
 ### Responsável, filtro por fila e datas no Atendimento
@@ -185,7 +186,7 @@ docs/                      documentação
 - **Fotos dos contatos** (lista e topo da conversa): `listContactPhotos` (`contact-photos.functions.ts`) devolve o link por conversa que o usuário enxerga. Usa o que a Evolution já guarda (`/chat/findContacts`, releitura a cada 10 min) e só consulta o WhatsApp (`/chat/fetchProfilePictureUrl`) para link ausente ou perto de vencer, até 20 por chamada e 4 ao mesmo tempo; contato sem foto pública é consultado de novo em 24 h. O cache fica na memória do serviço. Nada vai para o banco nem para o disco: o navegador baixa a foto direto do WhatsApp. Sem foto, aparece a inicial. A API oficial da Meta não fornece foto.
 - Responder: vale para texto, foto, áudio, vídeo, documento, figurinha e localização. A resposta pode ser texto, arquivo ou áudio. `quotedContent` (`src/lib/whatsapp/quoted.ts`) monta a citação no formato da Evolution; na Meta vai só o id (`context.message_id`).
 - Busca dentro da conversa: lupa no cabeçalho (no celular, no menu "...") ou Ctrl+F. Usa `searchMessageHistory` com `conversation_id` (texto, legenda e transcrição; até 200 resultados, da mais nova para a mais antiga). Enter vai para a mais antiga, Shift+Enter para a mais recente, Esc fecha. A mensagem atual ganha contorno âmbar e o termo é marcado em todas as mensagens da tela (`lib/highlight.ts`). Se a mensagem ainda não foi carregada, a tela busca páginas anteriores até achá-la.
-- Atalhos: Ctrl+K busca, Ctrl+F busca nesta conversa, Alt+↓/↑ troca de conversa, Alt+P pega, Alt+C fecha, Alt+T transfere, "?" mostra a legenda. "/" no campo de mensagem abre as respostas rápidas (modelos de texto locais, `listQuickReplies`; `{{nome}}` vira o primeiro nome).
+- Atalhos: Ctrl+K busca, Ctrl+F busca nesta conversa, Alt+↓/↑ troca de conversa, Alt+P pega, Alt+C fecha, Alt+T transfere, Alt+N vai para os avisos na tela (o padrão do sonner era Alt+T), "?" mostra a legenda. "/" no campo de mensagem abre as respostas rápidas (modelos de texto locais, `listQuickReplies`; `{{nome}}` vira o primeiro nome).
 - Telefones na tela: `formatPhoneDisplay` e `contactDisplayName` de `src/lib/phone.ts`. Plural: `plural()` de `src/lib/utils.ts`.
 
 ## 6. Módulos de servidor (`src/lib`)

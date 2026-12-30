@@ -8,6 +8,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme}
+      // O padrão é Alt+T, que no Atendimento é Transferir.
+      hotkey={["altKey", "KeyN"]}
+      containerAriaLabel="Avisos"
       className="toaster group"
       style={
         {

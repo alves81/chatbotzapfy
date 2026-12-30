@@ -573,6 +573,9 @@ function Page() {
     // Enquanto carrega, o cabeçalho usa o que a lista já tem (nome, telefone, status).
     placeholderData: () => (convs as any[]).find((c) => c.id === selectedId) as any,
   });
+  // A lista não traz o estado do número: enquanto ele não chega, não dá para dizer que está desconectado.
+  const instanceStatus = (conv as any)?.instances?.status as string | undefined;
+  const instanceDown = !!instanceStatus && instanceStatus !== "connected";
 
   // Histórico por conversa: "more" = ainda há mensagens antes das que estão na tela.
   const [olderState, setOlderState] = useState<Record<string, HistoryState>>({});
@@ -1261,11 +1264,6 @@ function Page() {
       toast.error("Arquivo maior que 50MB.");
       return;
     }
-    if (kind === "audio") {
-      // audio file: upload+send directly without preview dialog
-      if (selectedId) void uploadAndSendAudioFile(file, selectedId);
-      return;
-    }
     const previewUrl = URL.createObjectURL(file);
     setPending({ file, kind, previewUrl });
     setPendingCaption("");
@@ -1281,8 +1279,6 @@ function Page() {
   const previewFirst = (files: File[]) => {
     if (uploading) return;
     const kind = kindOfFile(files[0].type);
-    // Arquivo de áudio sai sem prévia, então não pode ser enviado só por colar ou soltar.
-    if (kind === "audio") return void toast.info("Para enviar um áudio, use o clipe e escolha Áudio (arquivo).");
     if (files.length > 1) toast.info(`Só o primeiro dos ${files.length} arquivos entrou. Envie um por vez.`);
     previewFile(files[0], kind);
   };
@@ -2182,13 +2178,13 @@ function Page() {
                     </span>
                     <span className="hidden shrink-0 @min-[13rem]:inline">·</span>
                     <Badge
-                      variant={(conv as any)?.instances?.status === "connected" ? "secondary" : "destructive"}
+                      variant={instanceDown ? "destructive" : "secondary"}
                       className="h-4 max-w-full shrink-0 gap-1 text-xs"
-                      title={(conv as any)?.instances?.status === "connected" ? "Número de WhatsApp conectado" : "Número de WhatsApp desconectado: novas mensagens podem não chegar aqui"}
+                      title={instanceDown ? "Número de WhatsApp desconectado: novas mensagens podem não chegar aqui" : "Número de WhatsApp desta conversa"}
                     >
                       <Smartphone className="h-3 w-3" />
                       <span className="truncate">{(conv as any)?.instances?.name}</span>
-                      {(conv as any)?.instances?.status !== "connected" && " (desconectado)"}
+                      {instanceDown && " (desconectado)"}
                     </Badge>
                   </p>
                 </div>
@@ -2641,7 +2637,9 @@ function Page() {
                         ? "imagem"
                         : pending?.kind === "video"
                           ? "vídeo"
-                          : "documento"}
+                          : pending?.kind === "audio"
+                            ? "áudio"
+                            : "documento"}
                     </DialogTitle>
                   </DialogHeader>
                   {replyTo && <QuotePreview quote={replyTo} prefix="Respondendo a " className="rounded-md border bg-accent px-3 py-2" />}
@@ -2659,6 +2657,13 @@ function Page() {
                       className="max-h-72 w-full rounded"
                     />
                   )}
+                  {pending?.kind === "audio" && (
+                    <div className="space-y-2 rounded border p-3">
+                      <p className="truncate text-sm font-medium" title={pending.file.name}>{pending.file.name}</p>
+                      <AudioPlayer src={pending.previewUrl} />
+                      <p className="text-xs text-muted-foreground">O WhatsApp não aceita legenda em áudio.</p>
+                    </div>
+                  )}
                   {pending?.kind === "document" && (
                     <div className="flex items-center gap-2 rounded border p-3 text-sm">
                       <FileText className="h-5 w-5" />
@@ -2670,7 +2675,7 @@ function Page() {
                       </div>
                     </div>
                   )}
-                  {pending && pending.kind !== "document" && (
+                  {(pending?.kind === "image" || pending?.kind === "video") && (
                     <Textarea
                       rows={2}
                       placeholder="Legenda (opcional)"
@@ -2890,6 +2895,7 @@ function Page() {
               ["Alt + P", "Pegar atendimento"],
               ["Alt + C", "Fechar conversa"],
               ["Alt + T", "Transferir"],
+              ["Alt + N", "Ir para os avisos na tela"],
               ["/", "Respostas rápidas (no campo de mensagem)"],
               ["Esc", "Cancelar a resposta a uma mensagem"],
               ["Ctrl + /", "Mostrar estes atalhos"],

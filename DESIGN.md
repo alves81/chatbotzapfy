@@ -57,7 +57,7 @@ Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts
 - Avisos (`sonner`) seguem o tema do Zapin: verde e vermelho nas versões clara e escura do próprio componente; os neutros usam `popover` e `border`.
 - Ações destrutivas pedem confirmação; o que é leve usa Desfazer.
 - Botões só com ícone sempre têm `aria-label` com o item ("Excluir Paula Rodrigues").
-- Atendimento: Ctrl+K busca, Alt+↓/↑ troca, Alt+P pega, Alt+C fecha, Alt+T transfere, "?" legenda, "/" respostas rápidas.
+- Atendimento: Ctrl+K busca, Alt+↓/↑ troca, Alt+P pega, Alt+C fecha, Alt+T transfere, Alt+N avisos, "?" legenda, "/" respostas rápidas.
 - Tempo de espera: até 5 min neutro, até 15 min laranja, até 1 h vermelho, depois selo vermelho tingido.
 
 ## Tema escuro
