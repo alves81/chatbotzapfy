@@ -44,9 +44,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (backup que parava quando chegava mídia) — NO SERVIDOR
+- Branch `fix/backup-arquivo-mudando`. `deploy/zapin-backup.sh` aceita a saída 1 do `tar` (arquivo mudou durante a leitura), continua falhando com 2 ou mais e apaga cópias `.tmp` interrompidas, que ocupavam até 1,5 GB.
+- **Testado** numa pasta isolada do servidor: o script antigo falhou com arquivo mudando, o novo concluiu com arquivo íntegro, e um erro real do `tar` ainda dá falha.
+- Script instalado em `/usr/local/sbin/zapin-backup` e em `/opt/zapin/deploy`. **Falta juntar a branch na `main`** (aguarda OK).
+
 ### 30/12/2026 — Claude (rascunho por conversa e falso "vazio") — PUBLICADO 30/12 13:02 UTC
 - `fix/rascunho-por-conversa`, publicada e juntada na `main` com OK do usuário. Sem mudança no banco. Site 200, serviço sem reinícios nem erros, BORA e PESSOAL conectadas, mensagem de cliente recebida já na versão nova.
-- **Backup:** a primeira tentativa antes de publicar falhou (`tar: file changed as we read it`: chegou uma mídia durante a cópia); a segunda deu certo. `deploy/zapin-backup.sh` trata esse aviso do `tar` como erro, então o backup diário pode falhar pelo mesmo motivo. Correção proposta ao usuário, ainda não feita: aceitar o código de saída 1 do `tar`.
+- **Backup:** a primeira tentativa antes de publicar falhou (`tar: file changed as we read it`: chegou uma mídia durante a cópia); a segunda deu certo. `deploy/zapin-backup.sh` trata esse aviso do `tar` como erro, então o backup diário pode falhar pelo mesmo motivo. Corrigido no registro acima.
 - **Causa:** `draft`, `noteDraft` e a gravação eram um estado só para a tela inteira e usavam a conversa aberta na hora do envio; trocar de cliente levava junto o que estava digitado. O defeito esteve em produção até 30/12 às 13:02 UTC.
 - **Agora:** texto, citação, nota e gravação ficam presos à conversa de origem; a lista mostra "Rascunho:". Falha ao salvar nota passa a avisar. Sair da tela desliga o microfone.
 - **Lista e mensagens:** carregando, sem internet e falha do servidor têm aviso próprio; antes, tudo aparecia como "Ninguém esperando atendimento agora" ou "Sem mensagens ainda.". Com o tempo real ligado, a falha do servidor pode levar até uns 40 s para aparecer (consulta a cada 30 s mais as tentativas).

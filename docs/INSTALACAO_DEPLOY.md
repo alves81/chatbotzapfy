@@ -40,7 +40,7 @@ ssh root@189.91.128.237 'bash /opt/zapin/deploy/install-zapin.sh'   # idempotent
 - `zapin-evolution-AAAA-MM-DD.dump`: banco `evolution` (sessões do WhatsApp);
 - `zapin-storage-AAAA-MM-DD.tar.gz`: arquivos dos buckets.
 
-Rodar na hora: `systemctl start zapin-backup` (log: `journalctl -u zapin-backup`).
+Rodar na hora: `systemctl start zapin-backup` (log: `journalctl -u zapin-backup`). O aviso `file changed as we read it` no log é normal: chegou uma mídia durante a cópia, e o backup vale.
 
 #### Cópia externa (desde 14/12/2026)
 `zapin-backup-externo.timer` envia todo dia, às 04:30 UTC (01:30 em Brasília), uma cópia criptografada e incremental (restic) para o servidor de e-mail, `189.91.142.130:/srv/backup-zapin/repo`. Guarda 14 dias, 8 semanas e 6 meses, e confere parte dos dados aos domingos. Para de enviar se o destino tiver menos de 20 GB livres.

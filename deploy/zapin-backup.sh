@@ -14,6 +14,8 @@ SB_DIR=/opt/supabase-zapin
 DAY=$(date +%F)
 
 install -d -m 700 "$DEST"
+# Cópia interrompida não pode ficar ocupando o disco.
+trap 'rm -f "$DEST"/zapin-*.tmp' EXIT
 PG=$(cd "$SB_DIR" && docker compose config --format json | jq -r '.services.db.environment.POSTGRES_PASSWORD')
 dump() {  # dump <banco> <arquivo>
   local tmp="$2.tmp"
@@ -28,7 +30,10 @@ if PGPASSWORD="$PG" docker exec -e PGPASSWORD zapin-db psql -h 127.0.0.1 -U supa
      "select 1 from pg_database where datname='evolution'" | grep -q 1; then
   dump evolution "$DEST/zapin-evolution-$DAY.dump"
 fi
-tar -czf "$DEST/zapin-storage-$DAY.tar.gz.tmp" -C "$SB_DIR/volumes" storage
+rc=0
+tar -czf "$DEST/zapin-storage-$DAY.tar.gz.tmp" -C "$SB_DIR/volumes" storage || rc=$?
+# 1 = arquivo mudou durante a leitura (mídia chegando na hora): a cópia vale. 2 ou mais = erro de verdade.
+[ "$rc" -le 1 ] || { echo "Falha ao copiar os arquivos (tar: $rc)" >&2; exit "$rc"; }
 mv "$DEST/zapin-storage-$DAY.tar.gz.tmp" "$DEST/zapin-storage-$DAY.tar.gz"
 
 # Limpeza: mantém os $KEEP backups mais recentes de cada tipo
