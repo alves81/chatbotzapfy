@@ -2509,14 +2509,11 @@ function EditedMark({ original }: { original: string }) {
 }
 
 function CollapseSidebarOnChat({ active }: { active: boolean }) {
-  const { setOpen, setOpenMobile } = useSidebar();
+  // Não usar setOpen aqui: no menu ele alterna o "fixar", e chamá-lo num efeito repete sem parar.
+  const { setOpenMobile } = useSidebar();
   useEffect(() => {
-    if (!active) return;
-    if (typeof window === "undefined") return;
-    if (window.innerWidth >= 1024) return;
-    setOpenMobile(false);
-    setOpen(false);
-  }, [active, setOpen, setOpenMobile]);
+    if (active) setOpenMobile(false);
+  }, [active, setOpenMobile]);
   return null;
 }
 
