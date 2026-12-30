@@ -12,16 +12,17 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 29/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
+- **Nenhum código pela metade.**
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Crítica do Atendimento (30/12/2026, nada corrigido ainda):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Aguarda o usuário escolher o que corrigir. Mais graves, com correção sugerida em primeiro lugar, em `src/routes/_authenticated/conversations.tsx`: o texto digitado (`draft`), a gravação de áudio e a nota interna (`noteDraft`) não são separados por conversa e passam para o próximo cliente aberto; sem conexão ou carregando, a lista diz "Ninguém esperando atendimento agora".
+- **Pronto e não publicado:** branch `fix/rascunho-por-conversa` (rascunho por conversa e estados de carregamento). Aguarda OK para publicar e juntar.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos na branch acima: F1 a F5 e F26. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (141 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (156 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -44,6 +45,14 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (rascunho por conversa e falso "vazio") — NÃO PUBLICADO
+- Branch `fix/rascunho-por-conversa`. Sem mudança no banco.
+- **Causa:** `draft`, `noteDraft` e a gravação eram um estado só para a tela inteira e usavam a conversa aberta na hora do envio; trocar de cliente levava junto o que estava digitado. O defeito está em produção até publicar esta branch.
+- **Agora:** texto, citação, nota e gravação ficam presos à conversa de origem; a lista mostra "Rascunho:". Falha ao salvar nota passa a avisar. Sair da tela desliga o microfone.
+- **Lista e mensagens:** carregando, sem internet e falha do servidor têm aviso próprio; antes, tudo aparecia como "Ninguém esperando atendimento agora" ou "Sem mensagens ainda.". Com o tempo real ligado, a falha do servidor pode levar até uns 40 s para aparecer (consulta a cada 30 s mais as tentativas).
+- **Testado com servidor falso:** troca por clique e por Alt+seta, envio para o número certo (texto e áudio), nota, celular 390 px, lentidão, sem internet, erro 500 na lista e nas mensagens, tema escuro, rolagem. Tipos, 156 testes e build ok.
+- **Não testado:** WhatsApp real; rascunhos voltando numa atualização automática de verdade (só a restauração foi simulada).
+
 ### 29/12/2026 — Claude (celular, fotos e atualização automática) — PUBLICADO 30/12 01:21 UTC
 - `feat/fotos-e-atualizacao-automatica`, publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, serviço sem reinícios nem erros, mesma versão na tela e no servidor. A próxima publicação é a primeira em que a tela deve se atualizar sozinha: conferir.
 - **Defeito que ficou em produção de 28/12 às 23:43 UTC até esta publicação:** em telas com menos de 1024 px, abrir uma conversa mostra "Esta página não carregou". Causa: `CollapseSidebarOnChat` chamava `setOpen(false)`, que desde o menu reduzido alterna o "fixar"; o efeito repetia sem parar ("Maximum update depth"). Correção: só fecha o menu do celular (`setOpenMobile`). Achado no teste das fotos; reproduzido no código publicado, com dados simulados. O teste de celular de 28/12 só abriu o menu, não uma conversa.

@@ -106,7 +106,15 @@ docs/                      documentação
 
 ### Atualização automática da tela
 - O build grava um número de versão no navegador e no servidor (`__APP_VERSION__`, em `vite.config.ts`). A tela logada (`useAutoUpdate`, em `src/lib/auto-update.ts`) pergunta ao servidor a cada 60 s, e ao voltar para a aba, se a versão mudou, e recarrega sozinha.
-- Só recarrega com 30 s sem uso, sem texto digitado, janela aberta, áudio tocando ou gravação em andamento. Tela nova com trabalho que se perderia ao recarregar deve usar `useUpdateGuard(ocupada, salvar)`. O Atendimento volta para a mesma conversa e aba.
+- Só recarrega com 30 s sem uso, sem texto digitado, janela aberta, áudio tocando ou gravação em andamento. Tela nova com trabalho que se perderia ao recarregar deve usar `useUpdateGuard(ocupada, salvar)`. O Atendimento volta para a mesma conversa e aba, com os rascunhos.
+
+### Rascunhos e gravação por conversa
+- No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
+- A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
+
+### Carregando, sem internet e falha
+- `src/lib/load-state.ts` decide o que mostrar no lugar dos dados. Texto de "vazio" só aparece depois de um carregamento que deu certo.
+- Com dados já na tela, a falha vira uma faixa no topo e a lista continua visível.
 
 ### Padrão de tela (UI)
 - Toda tela usa `<AppShell title="…">` (título obrigatório, aparece na barra superior) e, no topo do conteúdo, `<PageHeader title description actions />` (`src/components/app-shell.tsx`). O botão principal ("Novo <item>") vai em `actions`, à direita. Exceções: Atendimento e editor de chatbot, que são áreas de trabalho de altura total.

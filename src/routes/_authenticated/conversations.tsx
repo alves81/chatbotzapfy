@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { historyAfter, isMessageTimestamp, prependOlder, REFRESH_CAP, type HistoryState } from "@/lib/message-history";
 import { QueueChip, QueueFiberBar } from "@/components/queue-chip";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { FEATURES } from "@/lib/features";
@@ -47,6 +47,7 @@ import {
   SlidersHorizontal,
   MoreHorizontal,
   Merge,
+  WifiOff,
 } from "lucide-react";
 import { listQuickReplies } from "@/lib/templates.functions";
 import { fillQuickReply, filterQuickReplies, quickReplyQuery, type QuickReply } from "@/lib/quick-replies";
@@ -65,9 +66,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { createInboundNotifier } from "@/lib/inbound-alert";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { applyMessageChange } from "@/lib/realtime-messages";
+import { withEntry } from "@/lib/by-conversation";
+import { loadState } from "@/lib/load-state";
 import { getShowGroups, setShowGroups, useShowGroups } from "@/lib/show-groups";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/error-state";
 import { ContactAvatar, useContactPhotos } from "@/components/contact-avatar";
 import { useUpdateGuard } from "@/lib/auto-update";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -199,9 +204,17 @@ async function isGroupConversation(id: string) {
 }
 
 type InboxFilter = "open" | "pending" | "closed" | "all";
-// Conversa e aba abertas quando a tela se atualizou sozinha.
+type ReplyTarget = Quote & { id: string };
+// Conversa, aba e rascunhos de quando a tela se atualizou sozinha.
 const RESUME_KEY = "inbox:resume";
-function readResume(): { id: string | null; filter: InboxFilter } | null {
+type Resume = {
+  id: string | null;
+  filter: InboxFilter;
+  drafts?: Record<string, string>;
+  notes?: Record<string, string>;
+  replies?: Record<string, ReplyTarget>;
+};
+function readResume(): Resume | null {
   if (typeof window === "undefined") return null;
   try {
     return JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? "null");
@@ -281,9 +294,13 @@ function Page() {
 
   const selectedIdRef = useRef<string | null>(null);
   useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
-  const [draft, setDraft] = useState("");
-  const [replyTo, setReplyTo] = useState<(Quote & { id: string }) | null>(null);
-  useEffect(() => setReplyTo(null), [selectedId]);
+  // Texto, citação e nota ficam presos à conversa em que começaram: trocar de cliente nunca os leva junto.
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => readResume()?.drafts ?? {});
+  const draft = (selectedId && drafts[selectedId]) || "";
+  const setDraft = (text: string) => { if (selectedId) setDrafts((m) => withEntry(m, selectedId, text)); };
+  const [replies, setReplies] = useState<Record<string, ReplyTarget>>(() => readResume()?.replies ?? {});
+  const replyTo = (selectedId && replies[selectedId]) || null;
+  const setReplyTo = (r: ReplyTarget | null) => { if (selectedId) setReplies((m) => withEntry(m, selectedId, r)); };
   // Busca dentro da conversa aberta: "jump" é a mensagem para onde a tela deve ir.
   const [convSearchOpen, setConvSearchOpen] = useState(false);
   const [convSearch, setConvSearch] = useState("");
@@ -310,7 +327,8 @@ function Page() {
     const t = setTimeout(() => setConvSearchTerm(convSearch.trim()), 300);
     return () => clearTimeout(t);
   }, [convSearch]);
-  const [noteDraft, setNoteDraft] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>(() => readResume()?.notes ?? {});
+  const noteDraft = (selectedId && noteDrafts[selectedId]) || "";
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   // Modals: save/edit contact, transfer, new conversation
@@ -410,8 +428,12 @@ function Page() {
   }, [pending]);
 
   // Live audio recording state
-  const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream } | null>(null);
-  const [recording, setRecording] = useState(false);
+  const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream; conversationId: string } | null>(null);
+  // A gravação pertence à conversa em que começou, mesmo que o atendente abra outra.
+  const [recFor, setRecFor] = useState<{ id: string; name: string } | null>(null);
+  const recording = recFor !== null;
+  const recordingHere = recording && recFor.id === selectedId;
+  useEffect(() => () => recRef.current?.stream.getTracks().forEach((t) => t.stop()), []);
   const [recStart, setRecStart] = useState<number | null>(null);
   const [recElapsed, setRecElapsed] = useState(0);
   useEffect(() => {
@@ -422,11 +444,14 @@ function Page() {
 
   // Com o tempo real conectado, a tela é atualizada pelos eventos; a consulta periódica vira só reserva.
   const [live, setLive] = useState(false);
-  const { data: convs = [] } = useQuery({
+  const online = useSyncExternalStore((cb) => onlineManager.subscribe(cb), () => onlineManager.isOnline(), () => true);
+  const convsQuery = useQuery({
     queryKey: ["inbox-convs", filter, mine, q, showGroups],
     queryFn: () => listFn({ data: { status: filter, mine, q, show_groups: showGroups } }),
     refetchInterval: live ? LIVE_POLL_MS : 5000,
   });
+  const convs = convsQuery.data ?? [];
+  const convsState = loadState({ hasData: convsQuery.data !== undefined, online, failures: convsQuery.errorUpdateCount });
   const photos = useContactPhotos((convs as { id: string }[]).map((c) => c.id));
 
   const { data: counts } = useQuery({
@@ -467,13 +492,15 @@ function Page() {
     [qc, getMsgsFn, setOlder],
   );
 
-  const { data: messages = [], isPending: msgsPending } = useQuery({
+  const msgsQuery = useQuery({
     queryKey: ["inbox-msgs", selectedId],
     queryFn: () => fetchMessages(selectedId!),
     enabled: !!selectedId,
     gcTime: MSG_CACHE_MS,
     refetchInterval: live ? LIVE_POLL_MS : 3000,
   });
+  const { data: messages = [], isPending: msgsPending } = msgsQuery;
+  const msgsState = loadState({ hasData: msgsQuery.data !== undefined, online, failures: msgsQuery.errorUpdateCount });
   // Passar o mouse sobre uma conversa já busca as mensagens, para ela abrir pronta.
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const prefetchConv = (id: string) => {
@@ -549,7 +576,7 @@ function Page() {
   useUpdateGuard(
     recording || uploading || !!pending || !!replyTo || pendingSends.length > 0 || selectMode || convSelectMode,
     () => {
-      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ id: selectedId, filter }));
+      sessionStorage.setItem(RESUME_KEY, JSON.stringify({ id: selectedId, filter, drafts, notes: noteDrafts, replies } satisfies Resume));
       // O endereço pode apontar para outra conversa, aberta antes por um link.
       window.history.replaceState(window.history.state, "", window.location.pathname);
     },
@@ -777,12 +804,13 @@ function Page() {
   };
 
   const noteMut = useMutation({
-    mutationFn: () => addNoteFn({ data: { conversation_id: selectedId!, content: noteDraft } }),
-    onSuccess: () => {
-      setNoteDraft("");
-      qc.invalidateQueries({ queryKey: ["inbox-notes", selectedId] });
+    mutationFn: (n: { id: string; content: string }) => addNoteFn({ data: { conversation_id: n.id, content: n.content } }),
+    onSuccess: (_r, n) => {
+      setNoteDrafts((m) => (m[n.id] === n.content ? withEntry(m, n.id, "") : m));
+      qc.invalidateQueries({ queryKey: ["inbox-notes", n.id] });
       toast.success("Nota adicionada");
     },
+    onError: (e) => toast.error(friendlyError(e, "Falha ao salvar a nota"), { description: "O texto continua no campo." }),
   });
 
   const refreshConv = (id: string | null) => {
@@ -1009,7 +1037,7 @@ function Page() {
     }
     if (kind === "audio") {
       // audio file: upload+send directly without preview dialog
-      void uploadAndSendAudioFile(file);
+      if (selectedId) void uploadAndSendAudioFile(file, selectedId);
       return;
     }
     const previewUrl = URL.createObjectURL(file);
@@ -1034,7 +1062,8 @@ function Page() {
   };
 
   // Só limpa a citação que foi enviada: durante o envio o atendente pode ter escolhido outra.
-  const clearReply = (id: string | undefined) => setReplyTo((cur) => (cur?.id === id ? null : cur));
+  const clearReply = (conversationId: string, id: string | undefined) =>
+    setReplies((m) => (m[conversationId]?.id === id ? withEntry(m, conversationId, null) : m));
 
   const sendPending = async () => {
     if (!pending || !selectedId) return;
@@ -1064,7 +1093,7 @@ function Page() {
           },
         });
       }
-      clearReply(replyTo?.id);
+      clearReply(selectedId, replyTo?.id);
       URL.revokeObjectURL(pending.previewUrl);
       setPending(null);
       setPendingCaption("");
@@ -1077,22 +1106,22 @@ function Page() {
     }
   };
 
-  const uploadAndSendAudioFile = async (file: File) => {
-    if (!selectedId) return;
+  const uploadAndSendAudioFile = async (file: File, conversationId: string) => {
+    const quoted = replies[conversationId]?.id;
     setUploading(true);
     try {
       const path = await uploadToBucket(file, "audio");
       const r: any = await sendAudioFn({
         data: {
-          conversation_id: selectedId,
+          conversation_id: conversationId,
           storage_path: path,
           mime_type: file.type || undefined,
-          reply_to_message_id: replyTo?.id ?? null,
+          reply_to_message_id: quoted ?? null,
         },
       });
-      clearReply(replyTo?.id);
-      autoTranscribe(r?.message_id, selectedId);
-      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
+      clearReply(conversationId, quoted);
+      autoTranscribe(r?.message_id, conversationId);
+      qc.invalidateQueries({ queryKey: ["inbox-msgs", conversationId] });
       qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     } catch (e: any) {
       toast.error(friendlyError(e, "Falha ao enviar áudio"));
@@ -1103,6 +1132,10 @@ function Page() {
 
   const startRecording = async () => {
     if (recording || !selectedId) return;
+    const target = {
+      id: selectedId,
+      name: contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "este contato",
+    };
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -1115,9 +1148,9 @@ function Page() {
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size) chunks.push(ev.data);
       };
-      recRef.current = { mr, chunks, stream };
+      recRef.current = { mr, chunks, stream, conversationId: target.id };
       mr.start();
-      setRecording(true);
+      setRecFor(target);
       setRecStart(Date.now());
       setRecElapsed(0);
     } catch (e: any) {
@@ -1128,7 +1161,7 @@ function Page() {
   const finishRecording = (send: boolean) => {
     const r = recRef.current;
     if (!r) {
-      setRecording(false);
+      setRecFor(null);
       setRecStart(null);
       setRecElapsed(0);
       return;
@@ -1136,7 +1169,7 @@ function Page() {
     r.mr.onstop = async () => {
       r.stream.getTracks().forEach((t) => t.stop());
       recRef.current = null;
-      setRecording(false);
+      setRecFor(null);
       setRecStart(null);
       setRecElapsed(0);
       if (!send) return;
@@ -1144,7 +1177,7 @@ function Page() {
       const blob = new Blob(r.chunks, { type });
       const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
       const file = new File([blob], `audio-${Date.now()}.${ext}`, { type });
-      await uploadAndSendAudioFile(file);
+      await uploadAndSendAudioFile(file, r.conversationId);
     };
     try {
       r.mr.stop();
@@ -1241,7 +1274,36 @@ function Page() {
   return (
     <AppShell title="Atendimento" hideMobileNav={!!selectedId} compact>
       <CollapseSidebarOnChat active={!!selectedId} />
-      <div className={`grid ${selectedId ? "h-[calc(100dvh-5.5rem)]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))]"} md:h-[calc(100dvh-5rem)] grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px] xl:grid-cols-[360px_minmax(0,1fr)_280px]" : ""}`}>
+      <div className={`flex flex-col gap-2 ${selectedId ? "h-[calc(100dvh-5.5rem)]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))]"} md:h-[calc(100dvh-5rem)]`}>
+      {(!online || convsQuery.isRefetchError) && (
+        <div role="status" className="flex shrink-0 items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+          <WifiOff className={`h-4 w-4 shrink-0 ${WAIT_COLOR.warn}`} aria-hidden="true" />
+          <p className="min-w-0 flex-1">
+            <span className="font-medium">{online ? "Não foi possível atualizar as conversas." : "Sem internet."}</span>{" "}
+            {online ? "O que aparece aqui pode estar desatualizado." : "Mensagens novas só aparecem quando a conexão voltar."}
+          </p>
+          {online && (
+            <Button size="sm" variant="outline" className="shrink-0" disabled={convsQuery.isFetching} onClick={() => void convsQuery.refetch()}>
+              Tentar de novo
+            </Button>
+          )}
+        </div>
+      )}
+      {recording && !recordingHere && (
+        <div role="status" className="flex shrink-0 flex-wrap items-center gap-2 rounded-md border bg-card px-3 py-2">
+          <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden="true" />
+          <p className="min-w-0 flex-1 basis-[85%] truncate text-sm sm:basis-0">
+            Gravando para <span className="font-semibold">{recFor.name}</span>
+          </p>
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => finishRecording(false)}>
+            <X className="h-4 w-4" /> Cancelar
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setSelectedId(recFor.id)}>
+            Voltar à gravação
+          </Button>
+        </div>
+      )}
+      <div className={`grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)] ${selectedId ? "lg:grid-cols-[320px_minmax(0,1fr)_280px] xl:grid-cols-[360px_minmax(0,1fr)_280px]" : ""}`}>
 
         {/* LEFT — list */}
         {/* Celular: nova conversa no alcance do polegar */}
@@ -1425,7 +1487,27 @@ function Page() {
             aria-multiselectable={convSelectMode ? true : undefined}
             aria-label={convSelectMode ? "Conversas (modo de seleção)" : undefined}
           >
-            {sortedConvs.length === 0 && (
+            {convsState === "loading" && (
+              <div role="status" aria-label="Carregando conversas">
+                {[60, 44, 72, 52, 64, 40].map((w, i) => (
+                  <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+                    <Skeleton className="h-11 w-11 shrink-0 rounded-full bg-muted" />
+                    <div className="flex-1 space-y-2 py-1">
+                      <Skeleton className="h-3.5 bg-muted" style={{ width: `${w}%` }} />
+                      <Skeleton className="h-3 w-4/5 bg-muted" />
+                      <Skeleton className="h-3 w-1/4 bg-muted" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {convsState === "failed" && (
+              <ErrorState error={null} what="as conversas" onRetry={() => void convsQuery.refetch()} className="m-1 flex-col items-start" />
+            )}
+            {convsState === "offline" && (
+              <p className="p-6 text-center text-sm text-muted-foreground">As conversas aparecem quando a conexão voltar.</p>
+            )}
+            {convsState === "ready" && sortedConvs.length === 0 && (
               <div className="space-y-1 p-6 text-center text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">
                   {q.trim()
@@ -1521,7 +1603,13 @@ function Page() {
                       </span>
                     </div>
                     <div className={`flex items-center justify-between gap-2 text-[13px] leading-5 ${unread ? "text-foreground" : "text-muted-foreground"}`}>
-                      <LastMessage text={c.last_message} />
+                      {!active && drafts[c.id]?.trim() ? (
+                        <span className="min-w-0 truncate">
+                          <span className="font-medium text-success">Rascunho:</span> {drafts[c.id]}
+                        </span>
+                      ) : (
+                        <LastMessage text={c.last_message} />
+                      )}
                       {unread && (
                         <Badge className="h-5 min-w-5 shrink-0 justify-center rounded-full px-1.5 text-xs tabular-nums" aria-label={`${c.unread_count} não lidas`}>{c.unread_count}</Badge>
                       )}
@@ -1807,7 +1895,11 @@ function Page() {
                   );
                 })}
                 {shownMessages.length === 0 &&
-                  (msgsPending ? (
+                  (msgsState === "failed" ? (
+                    <ErrorState error={null} what="as mensagens" onRetry={() => void msgsQuery.refetch()} />
+                  ) : msgsState === "offline" ? (
+                    <p className="text-center text-xs text-muted-foreground">As mensagens aparecem quando a conexão voltar.</p>
+                  ) : msgsState === "loading" ? (
                     <p className="inline-flex w-full items-center justify-center gap-1.5 text-xs text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando mensagens…
                     </p>
@@ -1834,10 +1926,10 @@ function Page() {
                   className="hidden"
                   onChange={onPickFile}
                 />
-                {recording && replyTo && (
+                {recordingHere && replyTo && (
                   <QuotePreview quote={replyTo} prefix="Respondendo a " className="mb-2 rounded-md border bg-accent px-3 py-2" />
                 )}
-                {recording ? (
+                {recordingHere ? (
                   <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
                     <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-destructive" />
                     <span className="text-sm tabular-nums">
@@ -1986,7 +2078,7 @@ function Page() {
                         size="icon"
                         className="h-11 w-11 shrink-0 rounded-full"
                         onClick={startRecording}
-                        disabled={uploading}
+                        disabled={uploading || recording}
                         aria-label="Gravar áudio"
                       >
                         <Mic className="h-4 w-4" />
@@ -2140,7 +2232,7 @@ function Page() {
                 <Textarea
                   rows={2}
                   value={noteDraft}
-                  onChange={(e) => setNoteDraft(e.target.value)}
+                  onChange={(e) => selectedId && setNoteDrafts((m) => withEntry(m, selectedId, e.target.value))}
                   placeholder="Adicionar nota interna…"
                   className="text-xs"
                 />
@@ -2148,7 +2240,7 @@ function Page() {
                   size="sm"
                   variant="outline"
                   className="mt-2 w-full"
-                  onClick={() => noteMut.mutate()}
+                  onClick={() => selectedId && noteMut.mutate({ id: selectedId, content: noteDraft })}
                   disabled={!noteDraft.trim() || noteMut.isPending}
                 >
                   Adicionar nota
@@ -2157,6 +2249,7 @@ function Page() {
             </>
           )}
         </div>
+      </div>
       </div>
       {selectedId && (conv as any)?.contacts?.id && (
         <SaveContactModal
