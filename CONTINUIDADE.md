@@ -12,9 +12,9 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 29/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
+- **Pronto e NÃO publicado** (branch local `feat/fotos-e-atualizacao-automatica`, sem push; aguardando OK do usuário): correção do erro no celular (**urgente**, também sozinha em `fix/conversa-no-celular`), fotos dos contatos e atualização automática da tela. Banco não muda.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
+- Tarefa nova: criar uma branch a partir da `main`. Enquanto a branch acima não for publicada, parta dela.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
@@ -43,6 +43,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 29/12/2026 — Claude (celular, fotos e atualização automática) — NÃO PUBLICADO
+- **Defeito em produção desde 28/12 às 23:43 UTC:** em telas com menos de 1024 px, abrir uma conversa mostra "Esta página não carregou". Causa: `CollapseSidebarOnChat` chamava `setOpen(false)`, que desde o menu reduzido alterna o "fixar"; o efeito repetia sem parar ("Maximum update depth"). Correção: só fecha o menu do celular (`setOpenMobile`). Achado no teste das fotos; reproduzido no código publicado, com dados simulados. O teste de celular de 28/12 só abriu o menu, não uma conversa.
+- **Fotos dos contatos** (pedido do usuário): lista e topo da conversa (no celular, só na lista). Sem migration e sem gastar disco; detalhes em `docs/ARQUITETURA.md`. Medido em produção, só leitura: a Evolution já tem link válido para 115 das 138 conversas da PESSOAL e 9 das 15 da BORA; as demais consultadas (8) devolveram link novo em cerca de 0,2 s cada.
+- **Atualização automática** (pedido do usuário para todos os projetos): ver "Atualização automática da tela" em `docs/ARQUITETURA.md`. Quem estiver com a tela antiga aberta precisa de um último F5 para receber esse recurso.
+- **Testado com servidor falso:** fotos válidas, vencidas, quebradas e ausentes; recarregar não repete consultas; celular (390 px) e janela de 900 px abrem conversa. Troca real entre dois builds com a tela aberta: não recarregou com texto digitado, com resposta em andamento nem em uso; recarregou após 30 s parada, na mesma conversa, uma vez só. 150 testes, tipos e build OK. **Falta** ver com as fotos reais e numa publicação de verdade.
 ### 29/12/2026 — Claude (conversa abrir na última mensagem) — PUBLICADO 12:04 UTC
 - `fix/abrir-na-ultima-mensagem`, publicada e juntada na `main` com OK do usuário. Backup antes com sucesso; site 200, serviço sem reinícios nem erros, código novo no ar. Disco do servidor em 89% (6,6 GB livres).
 - Relato do usuário, com imagem: ao clicar num contato, a conversa parava um pouco antes da última mensagem.
