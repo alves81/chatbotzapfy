@@ -2255,7 +2255,7 @@ function Page() {
                             <Clock4 className="h-4 w-4" /> Reabrir
                           </Button>
                         ) : (
-                          <Button size="sm" onClick={() => statusMut.mutate("closed")} title="Fechar conversa (Alt+C)">
+                          <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")} title="Fechar conversa (Alt+C)">
                             <CheckCircle2 className="h-4 w-4" /> Fechar
                           </Button>
                         )}

@@ -20,7 +20,7 @@ Sistema visual do Zapin, atendimento por WhatsApp para provedores de internet. M
 | `sidebar` | #F3F4F6, texto #374151, ativo branco | #0F141B | menu lateral |
 
 Regras:
-- Verde é a cor de ação e de "online". Status em selos tingidos em pílula, nunca em cor sólida.
+- Verde é a cor de ação e de "online". Na conversa, só Enviar e Pegar atendimento são verdes; Fechar, Reabrir e Transferir têm contorno. Status em selos tingidos em pílula, nunca em cor sólida.
 - Vermelho e âmbar são urgência operacional (cliente esperando, erro).
 - Cor semântica só quando o valor pede ação: "0 erros" fica neutro.
 - Bolha enviada verde-clara (#DCFCE7, borda #BBF7D0); recebida branca com borda; fundo do chat neutro.
