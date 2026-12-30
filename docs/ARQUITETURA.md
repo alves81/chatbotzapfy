@@ -90,7 +90,7 @@ docs/                      documentação
 | `/campaigns` | idem | campaigns | campanhas para todos / tag / manual; geram 1 `schedule` por destinatário |
 | `/chatbots` | idem | chatbots | editor visual de fluxos (xyflow) |
 | `/automations` | idem | automations | **respostas por palavra-chave** (`keyword_responses`), não a tabela `automations` |
-| `/reports` | idem | reports | relatórios de campanhas, contatos e operadores (exportação) |
+| `/reports` | idem | reports | relatórios de campanhas, contatos e atendentes (exportação) |
 | `/metrics` | idem | company-insights | métricas de conversa a partir de `activity_logs` |
 | `/notifications` | todos | team-insights | central de notificações (recebida/fechada/encaminhada/transferida) com leitura por usuário |
 | `/assignments` | super_admin, admin, supervisor | inbox, team-insights | "Responsáveis": atribuir/trocar atendente |
@@ -111,6 +111,11 @@ docs/                      documentação
 ### Rascunhos e gravação por conversa
 - No Atendimento, texto digitado, mensagem citada e nota interna são guardados por conversa (`src/lib/by-conversation.ts`), só na memória da tela. Nada do que o atendente começou pode depender apenas de `selectedId` na hora de enviar.
 - A gravação de áudio guarda a conversa em que começou e é enviada para ela. Com outra conversa aberta, uma faixa no topo mostra para quem é.
+
+### Encaminhar, "atendente" e atalhos
+- **Encaminhar:** uma janela só, `ForwardMessagesModal`, para uma ou várias mensagens (a antiga `ForwardModal` saiu). Sem busca, lista as conversas recentes do número escolhido; com busca, primeiro quem já tem conversa, depois os demais contatos (`src/lib/forward-targets.ts`). Até 20 contatos por vez. Mensagem não suportada não pode mais ser encaminhada.
+- **Vocabulário:** o papel `operator` aparece como "Atendente". "Responsável" é quem cuida de uma conversa. As notas antigas de transferência continuam com "Operador:".
+- **Atalhos:** "Atalhos do teclado" no menu "⋯" da lista e `Ctrl + /`, que funciona também durante a digitação.
 
 ### Desfazer a transferência e Esc na resposta
 - **Desfazer:** `undoTransfer` (`src/lib/inbox.functions.ts`) devolve a conversa só se ela ainda estiver com quem recebeu; senão, avisa e não mexe. A nota da transferência fica, e entra outra: "Transferência desfeita.". O evento `conversation_transferred` também fica, então a métrica "Transferidas" conta a que foi desfeita.

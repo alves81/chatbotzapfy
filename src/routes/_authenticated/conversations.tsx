@@ -24,6 +24,7 @@ import {
   Paperclip,
   Image as ImageIcon,
   Video as VideoIcon,
+  Keyboard,
   MapPin,
   Mic,
   X,
@@ -120,7 +121,7 @@ import {
   NewConversationModal,
 } from "@/components/conversation-modals";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ForwardModal, ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
+import { ForwardMessagesModal, ScheduleMessageModal } from "@/components/chat-action-modals";
 import { MergeDuplicatesButton, RenameHistory } from "@/components/conversation-maintenance";
 import {
   listConversations,
@@ -387,7 +388,6 @@ function Page() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [newConvOpen, setNewConvOpen] = useState(false);
-  const [forwardText, setForwardText] = useState<string | null>(null);
   const [forwardOneId, setForwardOneId] = useState<string | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -1155,6 +1155,11 @@ function Page() {
         openConvSearch();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key === "/") {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -1705,6 +1710,9 @@ function Page() {
                       <Merge className="h-4 w-4" /> Mesclar duplicatas
                     </DropdownMenuItem>
                   )}
+                  <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                    <Keyboard className="h-4 w-4" /> Atalhos do teclado
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button size="icon" className="hidden shrink-0 md:inline-flex" onClick={() => setNewConvOpen(true)} aria-label="Nova conversa" title="Nova conversa">
@@ -2011,7 +2019,7 @@ function Page() {
                 <p className="font-medium text-foreground">Selecione uma conversa na lista</p>
                 <p className="mt-1 text-xs">
                   <kbd className="rounded border bg-muted px-1 font-mono">Alt</kbd> + <kbd className="rounded border bg-muted px-1 font-mono">↓</kbd> abre a próxima ·{" "}
-                  <kbd className="rounded border bg-muted px-1 font-mono">?</kbd> mostra os atalhos
+                  <kbd className="rounded border bg-muted px-1 font-mono">Ctrl</kbd> + <kbd className="rounded border bg-muted px-1 font-mono">/</kbd> mostra os atalhos
                 </p>
               </div>
             </div>
@@ -2265,7 +2273,7 @@ function Page() {
                         setReplyTo({ ...quoteFrom(m), id: m.id });
                         requestAnimationFrame(() => composerRef.current?.focus());
                       }}
-                      onForward={(t) => (isForwardableMedia(m) ? setForwardOneId(m.id) : setForwardText(t))}
+                      onForward={() => setForwardOneId(m.id)}
                       onOpenImage={() => setViewerId(m.id)}
                       selectable={selectMode && !m.pending}
                       selected={selectedMsgIds.has(m.id)}
@@ -2638,7 +2646,9 @@ function Page() {
           if (!o) setForwardOneId(null);
         }}
         messageIds={forwardOneId ? [forwardOneId] : Array.from(selectedMsgIds)}
+        preview={forwardOneId && msgById.has(forwardOneId) ? quoteFrom(msgById.get(forwardOneId)!) : null}
         defaultInstanceId={(conv as any)?.instance_id ?? null}
+        currentContactId={(conv as any)?.contact_id ?? null}
         onDone={() => {
           setSelectMode(false);
           setSelectedMsgIds(new Set());
@@ -2729,13 +2739,6 @@ function Page() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <ForwardModal
-
-        open={!!forwardText}
-        onOpenChange={(o) => { if (!o) setForwardText(null); }}
-        text={forwardText ?? ""}
-        excludeConversationId={selectedId ?? undefined}
-      />
       {conv && (conv as any).contact_id && (conv as any).instance_id && (
         <ScheduleMessageModal
           open={scheduleOpen}
@@ -2765,7 +2768,7 @@ function Page() {
               ["Alt + T", "Transferir"],
               ["/", "Respostas rápidas (no campo de mensagem)"],
               ["Esc", "Cancelar a resposta a uma mensagem"],
-              ["?", "Mostrar estes atalhos"],
+              ["Ctrl + /", "Mostrar estes atalhos"],
             ].map(([k, d]) => (
               <div key={k} className="contents">
                 <dt><kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{k}</kbd></dt>
@@ -2814,7 +2817,7 @@ function MessageBubble({
   grouped?: boolean;
   onReply?: () => void;
   quote?: Quote | null;
-  onForward?: (text: string) => void;
+  onForward?: () => void;
   onOpenImage?: () => void;
   selectable?: boolean;
   selected?: boolean;
@@ -2832,7 +2835,7 @@ function MessageBubble({
   const quotable = (m.content ?? m.caption ?? "").toString();
   const edited = !!m.edited_at;
   const canReply = !!onReply && (!!quotable || !!mediaKind(m.message_type)) && !sending && !failed;
-  const canForward = !!onForward && (!!quotable || isForwardableMedia(m)) && !sending && !failed;
+  const canForward = !!onForward && m.message_type !== "unknown" && (!!quotable || isForwardableMedia(m)) && !sending && !failed;
   const actionClass = "rounded p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10";
   const actions = (canReply || canForward) && (
     <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
@@ -2842,7 +2845,7 @@ function MessageBubble({
         </button>
       )}
       {canForward && (
-        <button type="button" onClick={() => onForward(quotable)} className={actionClass} title="Encaminhar" aria-label="Encaminhar">
+        <button type="button" onClick={onForward} className={actionClass} title="Encaminhar" aria-label="Encaminhar">
           <Forward className="h-3.5 w-3.5" />
         </button>
       )}

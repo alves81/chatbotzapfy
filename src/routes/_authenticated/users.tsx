@@ -46,7 +46,7 @@ const ROLES = [
   { value: "super_admin", label: "Super Admin" },
   { value: "admin", label: "Admin" },
   { value: "supervisor", label: "Supervisor" },
-  { value: "operator", label: "Operador" },
+  { value: "operator", label: "Atendente" },
 ] as const;
 
 /** Papéis que o gestor logado pode atribuir (validado também no servidor). */
@@ -142,7 +142,7 @@ function Page() {
           description={
             isSuper
               ? "Você é super administrador e gerencia todos os usuários da plataforma."
-              : "Você gerencia apenas os operadores e supervisores criados por você."
+              : "Você gerencia apenas os atendentes e supervisores criados por você."
           }
           actions={<Button size="sm" onClick={() => setOpenInvite(true)}><Plus className="mr-2 h-4 w-4" /> Novo usuário</Button>}
         />

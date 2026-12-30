@@ -571,7 +571,7 @@ export const transferConversation = createServerFn({ method: "POST" })
         })
         .refine(
           (v) => v.target_user_id !== undefined || v.target_queue_id !== undefined,
-          "Informe operador ou fila",
+          "Informe o atendente ou a fila",
         )
         .parse(input),
   )
@@ -610,14 +610,14 @@ export const transferConversation = createServerFn({ method: "POST" })
     const qs = (qRes as any).data ?? [];
     const me = (meRes as any).data;
     const userName = (id?: string | null) =>
-      id ? us.find((u: any) => u.id === id)?.name ?? "operador" : "ninguém";
+      id ? us.find((u: any) => u.id === id)?.name ?? "atendente" : "ninguém";
     const queueName = (id?: string | null) =>
       id ? qs.find((q: any) => q.id === id)?.name ?? "fila" : "sem fila";
 
     const parts: string[] = [];
     if (data.target_user_id !== undefined) {
       parts.push(
-        `Operador: ${userName((conv as any).assigned_user_id)} → ${userName(data.target_user_id)}`,
+        `Responsável: ${userName((conv as any).assigned_user_id)} → ${userName(data.target_user_id)}`,
       );
     }
     if (data.target_queue_id !== undefined) {

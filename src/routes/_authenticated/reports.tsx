@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
     meta: [
       { title: "Relatórios — Zapin" },
-      { name: "description", content: "Relatórios de campanhas, operadores e contatos." },
+      { name: "description", content: "Relatórios de campanhas, atendentes e contatos." },
     ],
   }),
 });
@@ -109,11 +109,11 @@ function ReportsPage() {
       <Tabs defaultValue="campaigns" className="space-y-4">
         <PageHeader
           title="Relatórios"
-          description="Resultado das campanhas, desempenho dos operadores e base de contatos."
+          description="Resultado das campanhas, desempenho dos atendentes e base de contatos."
           actions={
             <TabsList>
               <TabsTrigger value="campaigns"><Send className="mr-1 h-4 w-4" />Campanhas</TabsTrigger>
-              <TabsTrigger value="operators"><Users className="mr-1 h-4 w-4" />Operadores</TabsTrigger>
+              <TabsTrigger value="operators"><Users className="mr-1 h-4 w-4" />Atendentes</TabsTrigger>
               <TabsTrigger value="contacts"><BarChart3 className="mr-1 h-4 w-4" />Contatos</TabsTrigger>
             </TabsList>
           }
@@ -315,17 +315,17 @@ function OperatorsTab() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Operadores</CardTitle>
+          <CardTitle>Atendentes</CardTitle>
           <p className="text-xs text-muted-foreground">Atividade por usuário no período</p>
         </div>
         <DateRange from={range.from} to={range.to} onChange={setRange} />
       </CardHeader>
       <CardContent>
         <div className="mb-3 flex justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => downloadCsv(flatRows, `operadores_${range.from}_${range.to}.csv`)}>
+          <Button size="sm" variant="outline" onClick={() => downloadCsv(flatRows, `atendentes_${range.from}_${range.to}.csv`)}>
             <FileText className="mr-1 h-4 w-4" /> CSV
           </Button>
-          <Button size="sm" variant="outline" onClick={() => downloadXlsx(flatRows, `operadores_${range.from}_${range.to}.xlsx`, "Operadores")}>
+          <Button size="sm" variant="outline" onClick={() => downloadXlsx(flatRows, `atendentes_${range.from}_${range.to}.xlsx`, "Atendentes")}>
             <FileSpreadsheet className="mr-1 h-4 w-4" /> XLSX
           </Button>
         </div>

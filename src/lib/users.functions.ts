@@ -88,7 +88,7 @@ export const inviteUser = createServerFn({ method: "POST" })
     if (!canManage(me)) throw new Error("Sem permissão");
 
     if (me.role === "admin" && !SUB_ROLES.includes(data.role as any))
-      throw new Error("Admin só pode criar usuários Operador ou Supervisor");
+      throw new Error("Admin só pode criar usuários Atendente ou Supervisor");
 
     if (me.role === "admin" && data.company_id && data.company_id !== me.company_id)
       throw new Error("Sem permissão: você só pode vincular usuários à sua própria empresa");
@@ -154,7 +154,7 @@ export const updateUser = createServerFn({ method: "POST" })
 
     if (me.role === "admin") {
       if (data.role !== undefined && !SUB_ROLES.includes(data.role as any))
-        throw new Error("Admin só pode definir papéis Operador ou Supervisor");
+        throw new Error("Admin só pode definir papéis Atendente ou Supervisor");
       if (data.company_id !== undefined && data.company_id !== me.company_id)
         throw new Error("Sem permissão: você só pode vincular usuários à sua própria empresa");
     }

@@ -24,7 +24,7 @@ Feito primeiro para provedor de internet (vocabulário e fluxos de ISP: 2ª via,
 
 ## Capabilities and Constraints
 - Telas: Dashboard, Atendimento (inbox em 3 colunas), Contatos, Funil, Agendamentos, Mensagens, Notificações, Campanhas, Modelos, Chatbots (editor visual), Automações (palavra-chave), IA, Métricas, Relatórios, Responsáveis, Atendentes, Visão por empresa, Instâncias, Filas, Usuários, Auditoria, Configurações.
-- Papéis: super_admin, admin, supervisor, operador; o menu esconde itens por papel, e o servidor também confere.
+- Papéis: super_admin, admin, supervisor, atendente (`operator` no banco); o menu esconde itens por papel, e o servidor também confere.
 - Stack fixa: TanStack Start + React 19 + Tailwind + shadcn/ui. Regras do repositório em CLAUDE.md (sem mudar banco, regras de negócio ou dependências sem autorização).
 - Em aberto: dados de provedor no painel do cliente (plano, situação financeira, endereço, OS) exigem colunas novas ou integração com ERP — depende de autorização.
 

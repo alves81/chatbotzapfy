@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/attendants")({
   head: () => ({ meta: [{ title: "Atendentes • Zapin" }, { name: "description", content: "Carga horária, conversas assumidas e tempo de resposta do time." }] }),
 });
 
-const ROLE: Record<string, string> = { super_admin: "Super admin", admin: "Admin", supervisor: "Supervisor", operator: "Operador" };
+const ROLE: Record<string, string> = { super_admin: "Super admin", admin: "Admin", supervisor: "Supervisor", operator: "Atendente" };
 
 function Page() {
   const fn = useServerFn(getAttendantStats);

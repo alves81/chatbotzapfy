@@ -14,15 +14,15 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 ## Como retomar (atualizado em 30/12/2026)
 - **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
-- **Pronto e não publicado:** branch `feat/transferir-esc-palavras`. Aguarda OK para publicar e juntar.
-- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21 e F38. Prontos e não publicados: F16, F17 e F22 (só no Atendimento). Os demais aguardam o usuário escolher.
+- **Pronto e não publicado:** branch `feat/encaminhar-atendente-atalhos`, que já inclui a `feat/transferir-esc-palavras`. Aguarda OK para publicar e juntar.
+- **Crítica do Atendimento (30/12/2026):** nota 22/40, 61 achados em `.impeccable/critique/2026-12-30T12-43-25Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Corrigidos e publicados: F1 a F6, F8, F9, F12, F11 (falta silenciar), F13, F14, F15 (só desfazer), F18, F26, F10 (até 1000 conversas), F32 (verde), F34, F35 (menos o texto das mensagens), F36, F20, F21 e F38. Prontos e não publicados: F16, F17, F22 (só no Atendimento), F23, F24 e F27. Os demais aguardam o usuário escolher.
 - Tarefa nova: criar uma branch a partir da `main`. Se houver commits locais só deste arquivo depois dela, parta da branch atual para não perdê-los.
 
 ## Exige autorização do usuário
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (184 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (188 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -45,6 +45,11 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 30/12/2026 — Claude (encaminhar em uma janela, "atendente" e atalhos) — NÃO PUBLICADO
+- Branch `feat/encaminhar-atendente-atalhos`, criada a partir da `feat/transferir-esc-palavras`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
+- **Testado com servidor falso:** encaminhar foto, texto e 3 mensagens; busca sem acento e por telefone; tirar escolhido; limite de 20; celular e tema escuro; atalhos pelo menu e por Ctrl + /; "Atendente" em Usuários, Atendentes e Relatórios. Rascunho, gravação, rolagem e Esc repetidos. Tipos, 188 testes e build ok.
+- **Não testado:** dados reais, escolha entre dois números na janela de encaminhar e o aviso de contato fora das 24 horas (API oficial).
+
 ### 30/12/2026 — Claude (desfazer transferência, Esc na resposta e textos) — NÃO PUBLICADO
 - Branch `feat/transferir-esc-palavras`, com OK do usuário para fazer. Sem mudança no banco. Detalhes em `docs/ARQUITETURA.md`.
 - **Testado com servidor falso:** transferir para atendente e fila, desfazer, e desfazer depois de alguém mexer; Esc no campo, fora dele e com respostas rápidas, busca, menu e janela abertos; selo "desconectado" e janela Nova conversa. Rascunho, gravação e rolagem repetidos. Tipos, 184 testes e build ok.

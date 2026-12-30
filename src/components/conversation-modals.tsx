@@ -350,7 +350,7 @@ export function TransferModal({
                 setTarget("");
               }}
             >
-              Para operador
+              Para atendente
             </Button>
             <Button
               size="sm"
@@ -365,7 +365,7 @@ export function TransferModal({
           </div>
           <div>
             <Label className="text-xs">
-              {mode === "user" ? "Operador" : "Fila"}
+              {mode === "user" ? "Atendente" : "Fila"}
             </Label>
             <Select value={target} onValueChange={setTarget}>
               <SelectTrigger>
