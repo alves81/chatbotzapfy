@@ -79,6 +79,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { createInboundNotifier, inboundAlertText } from "@/lib/inbound-alert";
+import { beep } from "@/lib/alert-sound";
+import { SoundToggle } from "@/components/sound-toggle";
 import { markOwnChange } from "@/components/company-alerts";
 import { visiblePending, type PendingSend } from "@/lib/pending-send";
 import { outbox, useOutbox } from "@/lib/outbox";
@@ -253,32 +255,14 @@ function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
 }
 
-type AlertConv = { is_group?: boolean | null; contacts?: { name: string | null; phone: string | null } | null; queues?: { name: string } | null };
+type AlertConv = { is_group?: boolean | null; status?: string | null; assigned_user_id?: string | null; contacts?: { name: string | null; phone: string | null } | null; queues?: { name: string } | null };
 async function fetchAlertConv(id: string): Promise<AlertConv | null> {
-  const { data, error } = await supabase.from("conversations").select("is_group, contacts(name, phone), queues(name)").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("conversations").select("is_group, status, assigned_user_id, contacts(name, phone), queues(name)").eq("id", id).maybeSingle();
   if (error) throw error;
   return data as AlertConv | null;
 }
 
 // Tempo para dar conta de ler e clicar em "Desfazer".
-
-/** Bipe curto de mensagem recebida. */
-function beep() {
-  try {
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.connect(gain);
-    gain.connect(ctx.destination);
-    oscillator.frequency.value = 880;
-    gain.gain.value = 0.05;
-    oscillator.start();
-    oscillator.stop(ctx.currentTime + 0.15);
-    setTimeout(() => ctx.close(), 300);
-  } catch {
-    // navegador sem áudio liberado
-  }
-}
 
 function Page() {
   const qc = useQueryClient();
@@ -324,6 +308,8 @@ function Page() {
   const [waitingOnly, setWaitingOnly] = useState(false);
   // Fila escolhida na barra, lembrada por atendente neste navegador.
   const userId = (profile as any)?.id as string | undefined;
+  const userIdRef = useRef(userId);
+  useEffect(() => { userIdRef.current = userId; }, [userId]);
   const [queueFilter, setQueueFilter] = useState<Omit<QueueSegment, "count"> | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -668,8 +654,10 @@ function Page() {
   };
   const [notifyInbound] = useState(() =>
     createInboundNotifier<InboxMessage>({
+      me: () => userIdRef.current,
+      inView: (id) => id === selectedIdRef.current && document.visibilityState === "visible",
       showGroups: getShowGroups,
-      isGroup: async (id) => !!(await fetchAlertConv(id))?.is_group,
+      lookup: fetchAlertConv,
       notify: (m) => void alertInbound(m),
     }),
   );
@@ -1783,7 +1771,7 @@ function Page() {
   );
 
   return (
-    <AppShell title="Atendimento" hideMobileNav={!!selectedId} compact>
+    <AppShell title="Atendimento" hideMobileNav={!!selectedId} compact actions={<SoundToggle />}>
       <CollapseSidebarOnChat active={!!selectedId} />
       <div className={`flex flex-col gap-2 ${selectedId ? "h-[calc(100dvh-5.5rem)]" : "h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))]"} md:h-[calc(100dvh-5rem)]`}>
       {(!online || convsQuery.isRefetchError) && (

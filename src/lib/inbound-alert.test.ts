@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import { createInboundNotifier, inboundAlertText } from "./inbound-alert";
+import { concernsMe, createInboundNotifier, inboundAlertText } from "./inbound-alert";
 
-function setup(showGroups: boolean, isGroup = async (id: string) => id === "grupo") {
+const CONVS: Record<string, { is_group?: boolean; status: string; assigned_user_id: string | null }> = {
+  grupo: { is_group: true, status: "open", assigned_user_id: null },
+  minha: { status: "open", assigned_user_id: "eu" },
+  livre: { status: "pending", assigned_user_id: null },
+  pedro: { status: "open", assigned_user_id: "pedro" },
+};
+function setup(o: { showGroups?: boolean; open?: string; lookup?: () => Promise<null> } = {}) {
   const notify = vi.fn();
-  const lookup = vi.fn(isGroup);
-  return { notify, lookup, send: createInboundNotifier({ showGroups: () => showGroups, isGroup: lookup, notify }) };
+  const lookup = vi.fn(o.lookup ?? (async (id: string) => CONVS[id] ?? null));
+  const send = createInboundNotifier({ me: () => "eu", inView: (id) => id === o.open, showGroups: () => !!o.showGroups, lookup, notify });
+  return { notify, lookup, send, ids: () => notify.mock.calls.map(([m]) => m.id) };
 }
 
 describe("inboundAlertText", () => {
@@ -18,31 +25,58 @@ describe("inboundAlertText", () => {
   });
 });
 
+describe("concernsMe", () => {
+  it("avisa das minhas e das sem responsável, não das de outro", () => {
+    expect(concernsMe(CONVS.minha, "eu")).toBe(true);
+    expect(concernsMe(CONVS.livre, "eu")).toBe(true);
+    expect(concernsMe(CONVS.pedro, "eu")).toBe(false);
+  });
+  it("avisa todos quando o cliente volta numa conversa fechada, menos em grupo", () => {
+    expect(concernsMe({ status: "closed", assigned_user_id: "pedro" }, "eu")).toBe(true);
+    expect(concernsMe({ status: "closed", assigned_user_id: "pedro", is_group: true }, "eu")).toBe(false);
+  });
+  it("avisa enquanto não se sabe quem é a pessoa", () => {
+    expect(concernsMe(CONVS.pedro, undefined)).toBe(true);
+  });
+});
+
 describe("createInboundNotifier", () => {
-  it("silencia grupo quando 'Mostrar grupos' está desmarcado e consulta a conversa uma vez só", async () => {
-    const t = setup(false);
+  it("avisa só das minhas e das sem responsável", async () => {
+    const t = setup();
+    for (const id of ["minha", "livre", "pedro"]) await t.send({ id, conversation_id: id });
+    expect(t.ids()).toEqual(["minha", "livre"]);
+  });
+
+  it("não avisa a conversa que está à vista", async () => {
+    const t = setup({ open: "minha" });
+    await t.send({ id: "1", conversation_id: "minha" });
+    await t.send({ id: "2", conversation_id: "livre" });
+    expect(t.ids()).toEqual(["2"]);
+  });
+
+  it("silencia grupo quando 'Mostrar grupos' está desmarcado e consulta o grupo uma vez só", async () => {
+    const t = setup();
     await t.send({ id: "1", conversation_id: "grupo" });
     await t.send({ id: "2", conversation_id: "grupo" });
-    await t.send({ id: "3", conversation_id: "cliente" });
-    expect(t.notify.mock.calls.map(([m]) => m.id)).toEqual(["3"]);
-    expect(t.lookup).toHaveBeenCalledTimes(2);
+    expect(t.notify).not.toHaveBeenCalled();
+    expect(t.lookup).toHaveBeenCalledOnce();
   });
 
   it("avisa grupo quando a opção está marcada", async () => {
-    const t = setup(true);
+    const t = setup({ showGroups: true });
     await t.send({ id: "1", conversation_id: "grupo" });
     expect(t.notify).toHaveBeenCalledOnce();
   });
 
   it("não repete o aviso da mesma mensagem", async () => {
-    const t = setup(false);
-    await Promise.all([t.send({ id: "1", conversation_id: "cliente" }), t.send({ id: "1", conversation_id: "cliente" })]);
+    const t = setup();
+    await Promise.all([t.send({ id: "1", conversation_id: "minha" }), t.send({ id: "1", conversation_id: "minha" })]);
     expect(t.notify).toHaveBeenCalledOnce();
   });
 
-  it("avisa se não der para saber se é grupo", async () => {
-    const t = setup(false, async () => { throw new Error("sem rede"); });
-    await t.send({ id: "1", conversation_id: "x" });
+  it("avisa se não der para consultar a conversa", async () => {
+    const t = setup({ lookup: async () => { throw new Error("sem rede"); } });
+    await t.send({ id: "1", conversation_id: "pedro" });
     expect(t.notify).toHaveBeenCalledOnce();
   });
 });

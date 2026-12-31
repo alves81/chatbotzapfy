@@ -202,6 +202,8 @@ docs/                      documentação
 ### Arrastar arquivo, aviso de mensagem e desfazer
 - **Arrastar:** soltar sobre a conversa aberta abre a mesma prévia de colar. Fora dela, soltar não faz nada; sem esse bloqueio o navegador abriria o arquivo no lugar do Zapin. Pasta e áudio são recusados com aviso.
 - **Aviso de mensagem:** um por conversa (`id` `msg-<conversa>`), com nome, fila e contagem; "Abrir" leva à conversa. Texto em `inboundAlertText` (`src/lib/inbound-alert.ts`).
+- **Quem é avisado:** `createInboundNotifier` avisa das conversas da pessoa e das sem responsável (`concernsMe`), consultando o responsável a cada mensagem. Não avisa da conversa aberta com a aba visível, nem de grupo com "Mostrar grupos" desmarcado. Conversa ainda "fechada" avisa todos: o webhook grava a mensagem antes de mandá-la para Pendentes sem responsável. Se a consulta falhar, avisa.
+- **Som:** `src/lib/alert-sound.ts` e `SoundToggle`, no topo do Atendimento; a escolha fica no navegador (`inbox:sound_off`). Silenciar não tira o aviso da tela.
 - **Desfazer:** `closeConversations` devolve a situação anterior e `undoCloseConversations` a restaura, só nas que continuam fechadas, com `conversation_opened` em `activity_logs`. Os avisos com "Desfazer" ficam 10 s.
 - **`markOwnChange`** (`company-alerts.tsx`): quem fechou ou desfez não recebe também o aviso geral "Uma conversa foi fechada", que cobria o botão. Os outros gestores continuam recebendo.
 

@@ -55,6 +55,7 @@ Cada fila tem uma cor escolhida pelo gestor (12 sugestões em `src/lib/fibers.ts
 ## Padrões de interação
 - Ações reversíveis da conversa (responsável, fila, status) mostram aviso com **Desfazer**.
 - Avisos (`sonner`) seguem o tema do Zapin: verde e vermelho nas versões clara e escura do próprio componente; os neutros usam `popover` e `border`.
+- Som e aviso de mensagem nova só para o que pede ação da pessoa: as conversas dela e as sem responsável. O som tem botão de silenciar.
 - Ações destrutivas pedem confirmação; o que é leve usa Desfazer.
 - Botões só com ícone sempre têm `aria-label` com o item ("Excluir Paula Rodrigues").
 - Atendimento: Ctrl+K busca, Alt+↓/↑ troca, Alt+P pega, Alt+C fecha, Alt+T transfere, Alt+N avisos, "?" legenda, "/" respostas rápidas.
