@@ -6,13 +6,14 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `affbf89` (responder reabre a conversa fechada, publicado em 31/12/2026 às 13:25 UTC, 10:25 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `00a8e51` (som e aviso só das minhas e das sem responsável, publicado em 31/12/2026 às 16:03 UTC, 13:03 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** branch `feat/avisos-so-das-minhas` (F34, som e aviso de mensagem nova). Falta o OK para publicar e juntar na `main`. O banco e as funções não mudam.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
+- **Em decisão com o usuário:** F15, ordem em Abertas (sugestão: manter e lembrar o filtro "Esperando").
 - **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F15, F17, F18 e F19. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
@@ -48,7 +49,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Som e aviso só das minhas e das sem responsável (NÃO PUBLICADO)
+### 31/12/2026 — Som e aviso só das minhas e das sem responsável (PUBLICADO)
 - **Decisão do usuário em 31/12:** tocar e avisar só nas conversas da pessoa e nas sem responsável; não avisar da conversa aberta com a tela visível; botão no topo do Atendimento para silenciar o som, lembrado por navegador (F34). Silenciado, o aviso na tela continua.
 - **Cuidado na regra:** cliente que volta numa conversa fechada avisa todos, porque a mensagem é gravada antes de a conversa perder o responsável antigo. Sem conseguir consultar a conversa, avisa.
 - **Não mudou:** os avisos gerais dos gestores (conversa nova, fechada, reaberta), que não tocam som.
