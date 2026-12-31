@@ -89,7 +89,7 @@ import { readResume, resumeConversation, saveResume, type InboxFilter, type Repl
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
 import { canClaim, canStart, reopenHint } from "@/lib/claim";
-import { countNewAfter } from "@/lib/conv-search";
+import { countByStatus, countNewAfter } from "@/lib/conv-search";
 import { friendlyText, mapUrl } from "@/lib/message-text";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { nextConversation } from "@/lib/next-conversation";
@@ -256,6 +256,7 @@ const LIVE_POLL_MS = 30_000;
 /** Conversas visitadas ficam guardadas por 30 min e reabrem na hora. */
 const MSG_CACHE_MS = 30 * 60_000;
 const TAB_COUNT = "ml-0.5 tabular-nums xl:ml-1";
+const SWAP_GUARD_MS = 800;
 
 function isOutbound(value: unknown) {
   return value === true || value === 1 || String(value).toLowerCase() === "true";
@@ -765,10 +766,11 @@ function Page() {
     () => new Set(pendingSends.filter((p) => p.state === "failed").map((p) => p.conversationId)),
     [pendingSends],
   );
+  /** Termina quando a conversa aberta já mostra a situação nova. */
   const refreshOwner = (id: string) => {
-    qc.invalidateQueries({ queryKey: ["inbox-conv", id] });
     qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    return qc.invalidateQueries({ queryKey: ["inbox-conv", id] });
   };
   /** A conversa passou a ser do atendente. Desfazer devolve como estava, sem dono. */
   const claimedToast = (id: string, title: string, was: "open" | "pending", description?: string) =>
@@ -1269,8 +1271,9 @@ function Page() {
     onSuccess: (r, v) => {
       if (r.ok) claimedToast(v.id, "Atendimento iniciado", v.was);
       else toast.info(`${r.takenBy} acabou de pegar esta conversa`, { description: "Ela continua com quem pegou primeiro." });
-      refreshOwner(v.id);
       if (r.ok && selectedIdRef.current === v.id) focusComposer();
+      // Até a tela trocar de botão, um segundo clique não pega de novo.
+      return refreshOwner(v.id);
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao atender")),
   });
@@ -1278,13 +1281,11 @@ function Page() {
   const startMut = useMutation({
     mutationFn: (id: string) => startFn({ data: { id } }),
     onSuccess: (r, id) => {
-      refreshOwner(id);
-      if (!r.ok) {
-        toast.info("A conversa mudou antes de você iniciar", { description: "Confira o responsável e a situação." });
-        return;
-      }
-      startedToast(id);
-      if (selectedIdRef.current === id) focusComposer();
+      if (r.ok) {
+        startedToast(id);
+        if (selectedIdRef.current === id) focusComposer();
+      } else toast.info("A conversa mudou antes de você iniciar", { description: "Confira o responsável e a situação." });
+      return refreshOwner(id);
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao iniciar o atendimento")),
   });
@@ -1295,6 +1296,17 @@ function Page() {
     if (!selectedId || !beginLabel || beginBusy) return;
     if (claimable) claimMut.mutate({ id: selectedId, was: (conv as any).status });
     else startMut.mutate(selectedId);
+  };
+  // Pegar, Iniciar, Fechar e Reabrir ocupam o mesmo lugar: o segundo clique de um clique duplo cairia no botão que acabou de entrar.
+  const mainAction = beginLabel ?? ((conv as any)?.status === "closed" ? "Reabrir" : "Fechar");
+  const swapRef = useRef({ id: selectedId, action: mainAction, at: 0 });
+  useLayoutEffect(() => {
+    const last = swapRef.current;
+    if (last.id === selectedId && last.action === mainAction) return;
+    swapRef.current = { id: selectedId, action: mainAction, at: last.id === selectedId ? Date.now() : 0 };
+  }, [selectedId, mainAction]);
+  const setStatusByButton = (status: "open" | "closed") => {
+    if (Date.now() - swapRef.current.at > SWAP_GUARD_MS && !statusMut.isPending) statusMut.mutate(status);
   };
   const beginIcon = claimable ? <UserPlus className="h-4 w-4" /> : <Play className="h-4 w-4" />;
 
@@ -1335,6 +1347,11 @@ function Page() {
     return waitingActive ? onlyWaiting(rows) : rows;
   }, [sortedRows, listTerm, filter, waitingActive]);
   const sortedConvs = useMemo(() => filterByQueue(sortedAll, queueFilter?.id ?? null), [sortedAll, queueFilter]);
+  // Na busca, as abas contam os resultados; o total geral pareceria resultado.
+  const tabCounts = useMemo(
+    () => (!listTerm ? counts : convsState === "ready" ? countByStatus(filterByQueue(sortedRows, queueFilter?.id ?? null)) : null),
+    [listTerm, counts, convsState, sortedRows, queueFilter],
+  );
   const waitingCount = useMemo(() => sortedConvs.filter((c) => c.waiting_since).length, [sortedConvs]);
   const queueSegments = useMemo(() => segmentsByQueue(sortedAll, queueFilter), [sortedAll, queueFilter]);
   // Ao selecionar conversas, ficam só os filtros ligados: a barra de ações precisa do espaço.
@@ -1916,9 +1933,10 @@ function Page() {
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <Input
                   ref={searchRef}
-                  className={q ? "pl-8 pr-9" : "pl-8"}
-                  placeholder="Buscar nome, telefone…"
-                  aria-label="Buscar conversas (Ctrl+K)"
+                  className={`text-ellipsis pl-8 ${q ? "pr-9" : "pr-2"}`}
+                  placeholder="Nome, nº, mensagem"
+                  aria-label="Buscar conversas por nome, número ou mensagem (Ctrl+K)"
+                  title="Buscar por nome, número ou mensagem (Ctrl+K)"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   onKeyDown={(e) => {
@@ -2013,23 +2031,23 @@ function Page() {
             <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
               <TabsList className="flex w-full text-foreground/70">
                 <TabsTrigger value="open" className="flex-auto px-0.5 text-xs">
-                  Abertas {counts ? <span className={TAB_COUNT}>{counts.open}</span> : null}
+                  Abertas {tabCounts ? <span className={TAB_COUNT}>{tabCounts.open}</span> : null}
                 </TabsTrigger>
                 <TabsTrigger value="pending" className="flex-auto px-0.5 text-xs">
-                  {counts?.pending ? (
+                  {tabCounts?.pending ? (
                     <>
                       <span className="font-semibold text-foreground">Pendentes</span>
-                      <span className={`ml-1 min-w-5 rounded-full px-1 text-center font-semibold leading-5 tabular-nums ${PENDING_COLOR}`}>{counts.pending}</span>
+                      <span className={`ml-1 min-w-5 rounded-full px-1 text-center font-semibold leading-5 tabular-nums ${PENDING_COLOR}`}>{tabCounts.pending}</span>
                     </>
                   ) : (
-                    <>Pendentes {counts ? <span className={TAB_COUNT}>0</span> : null}</>
+                    <>Pendentes {tabCounts ? <span className={TAB_COUNT}>0</span> : null}</>
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="closed" className="flex-auto px-0.5 text-xs">
-                  Fechadas {counts ? <span className={TAB_COUNT}>{counts.closed}</span> : null}
+                  Fechadas {tabCounts ? <span className={TAB_COUNT}>{tabCounts.closed}</span> : null}
                 </TabsTrigger>
                 <TabsTrigger value="all" className="flex-auto px-0.5 text-xs">
-                  Todas {counts ? <span className={TAB_COUNT}>{counts.all}</span> : null}
+                  Todas {tabCounts ? <span className={TAB_COUNT}>{tabCounts.all}</span> : null}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -2463,11 +2481,11 @@ function Page() {
                             {beginIcon} {beginLabel}
                           </Button>
                         ) : isClosed ? (
-                          <Button size="sm" variant="outline" onClick={() => statusMut.mutate("open")} title="Reabrir conversa">
+                          <Button size="sm" variant="outline" onClick={() => setStatusByButton("open")} title="Reabrir conversa">
                             <Clock4 className="h-4 w-4" /> Reabrir
                           </Button>
                         ) : (
-                          <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")} disabled={!cv} title="Fechar conversa (Alt+C)">
+                          <Button size="sm" variant="outline" onClick={() => setStatusByButton("closed")} disabled={!cv} title="Fechar conversa (Alt+C)">
                             <CheckCircle2 className="h-4 w-4" /> Fechar
                           </Button>
                         )}
@@ -2986,6 +3004,7 @@ function Page() {
           open={transferModalOpen}
           onOpenChange={setTransferModalOpen}
           conversationIds={[selectedId]}
+          current={{ user: (conv as any)?.assigned_user_id ?? null, queue: (conv as any)?.queue_id ?? null }}
           users={users as any}
           queues={queues as any}
           onDone={() => {

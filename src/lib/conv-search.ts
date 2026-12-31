@@ -18,3 +18,9 @@ export function countNewAfter(messages: { id: string; fromMe: boolean }[], seenI
   const i = messages.findIndex((m) => m.id === seenId);
   return i < 0 ? 0 : messages.slice(i + 1).filter((m) => !m.fromMe).length;
 }
+
+/** Contagem das abas a partir das próprias linhas (resultados da busca). */
+export function countByStatus(rows: { status: string | null }[]) {
+  const n = (s: string) => rows.filter((r) => r.status === s).length;
+  return { open: n("open"), pending: n("pending"), closed: n("closed"), all: rows.length };
+}

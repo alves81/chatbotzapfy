@@ -12,8 +12,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Próximo sugerido (sem OK ainda):** os itens que mudam regra acabaram. Restam os leves da segunda crítica: primeiro F10 (clique duplo fecha), F35 e F36 (busca) e F40 (janela de transferir); depois F28, F37, F38, F39, F41 e F62.
+- **Pronto e não publicado:** branch `feat/itens-leves-1` (F10, F35, F36 e F40). Falta o OK para publicar e juntar na `main`. O banco e as funções não mudam.
+- **Próximo sugerido (sem OK ainda):** os itens que mudam regra acabaram. Restam os leves da segunda crítica: F28, F37, F38, F39, F41 e F62.
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
@@ -48,6 +48,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 31/12/2026 — Clique duplo, busca e janela de transferir (NÃO PUBLICADO)
+- **Clique duplo (F10):** o botão principal do cabeçalho ignora cliques por 800 ms depois de trocar de ação na mesma conversa. Pegar e Iniciar ficam travados até a tela mostrar a situação nova. Alt+C não tem espera.
+- **Busca (F35, F36):** o campo diz "Nome, nº, mensagem", com reticências quando não cabe e a frase inteira na dica. Durante a busca, as abas contam os resultados.
+- **Transferir (F40):** filas com a cor; responsável e fila atuais aparecem marcados e não podem ser escolhidos. Em massa, não há marca.
+- **Testado:** com servidor falso, clique duplo em Pegar (120 e 450 ms), Iniciar e Reabrir, fechar logo depois, busca com e sem resultado, limpar, e as listas da janela. Tipos, 262 testes e build ok.
+
 ### 31/12/2026 — Trocar responsável ou fila pelo painel deixa registro (PUBLICADO)
 - **Decisão do usuário em 31/12:** o painel grava a mesma nota interna e o mesmo `conversation_transferred` de "Transferir" (F18). As trocas passam a contar em "Transferidas" no relatório e a aparecer em Notificações.
 - **Como:** o painel usa `transferConversation` e `undoTransfer`, que agora também desfaz quando a troca foi para "sem responsável" ou "sem fila". `assignConversation` ficou sem uso e saiu.

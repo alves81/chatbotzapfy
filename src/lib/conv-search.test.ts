@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countNewAfter, matchesSearch } from "./conv-search";
+import { countByStatus, countNewAfter, matchesSearch } from "./conv-search";
 
 const joao = { name: "João Conceição", phone: "+5538999990001", lastMessage: "Segue o endereço" };
 
@@ -30,5 +30,13 @@ describe("countNewAfter", () => {
     expect(countNewAfter([m("1"), m("2")], "2")).toBe(0);
     expect(countNewAfter([m("1")], "sumiu")).toBe(0);
     expect(countNewAfter([m("1")], null)).toBe(0);
+  });
+});
+
+describe("countByStatus", () => {
+  it("conta por aba e no total", () => {
+    const rows = ["open", "closed", "open", "pending"].map((status) => ({ status }));
+    expect(countByStatus(rows)).toEqual({ open: 2, pending: 1, closed: 1, all: 4 });
+    expect(countByStatus([])).toEqual({ open: 0, pending: 0, closed: 0, all: 0 });
   });
 });

@@ -3,6 +3,7 @@ import { defaultInstance } from "@/lib/default-instance";
 import { keepIfDirty } from "@/lib/keep-dialog";
 import { friendlyError } from "@/lib/friendly-error";
 import { plural } from "@/lib/utils";
+import { QueueChip } from "@/components/queue-chip";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -294,6 +295,7 @@ export function TransferModal({
   conversationIds,
   bulk = false,
   withOthers = 0,
+  current,
   users,
   queues,
   onDone,
@@ -305,6 +307,8 @@ export function TransferModal({
   bulk?: boolean;
   /** Quantas das selecionadas já são de outro atendente. */
   withOthers?: number;
+  /** Responsável e fila de agora, que não servem de destino. */
+  current?: { user: string | null; queue: string | null };
   users: { id: string; name: string }[];
   queues: { id: string; name: string; color: string }[];
   onDone: (result: "moved" | "undone") => void;
@@ -447,13 +451,14 @@ export function TransferModal({
               <SelectContent>
                 {mode === "user"
                   ? users.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>
+                      <SelectItem key={u.id} value={u.id} disabled={u.id === current?.user}>
                         {u.name}
+                        {u.id === current?.user && " (responsável atual)"}
                       </SelectItem>
                     ))
                   : queues.map((q) => (
-                      <SelectItem key={q.id} value={q.id}>
-                        {q.name}
+                      <SelectItem key={q.id} value={q.id} disabled={q.id === current?.queue}>
+                        <QueueChip queue={q.id === current?.queue ? { ...q, name: `${q.name} (fila atual)` } : q} className="text-sm font-normal" />
                       </SelectItem>
                     ))}
               </SelectContent>
