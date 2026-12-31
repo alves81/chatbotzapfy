@@ -6,13 +6,13 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `a2dccd8` (limite de texto, microfone, agendamento e barra de resposta, publicado em 31/12/2026 às 11:10 UTC, 08:10 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `59e1f4b` (janelas, carregamento, respostas rápidas e busca, publicado em 31/12/2026 às 11:22 UTC, 08:22 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** branch `fix/janelas-carregando-respostas-busca` (F21, F24, F27 e F30 da segunda crítica). Sem mudança no banco. Falta o OK do usuário para publicar e juntar na `main`.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Próximo sugerido (sem OK ainda):** itens médios da segunda crítica que não mudam regra: F23 (vários arquivos de uma vez), F25 (ver e cancelar agendamentos do contato), F29 (topo da lista ocupa muito) e F33 (avisos cobrem o cabeçalho).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
@@ -48,7 +48,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Janelas, carregamento, respostas rápidas e busca (NÃO PUBLICADO)
+### 31/12/2026 — Janelas, carregamento, respostas rápidas e busca (PUBLICADO)
 - **Feito:** clicar fora não apaga o que foi digitado nas janelas (F24); conversa carregando não mostra dados falsos nem ações ativas (F30); botão de respostas rápidas (F27); fechar a busca devolve o cursor (F21).
 - **Corrigido junto:** a lista de respostas rápidas mostrava só 8 modelos e não acompanhava as setas; "/" sozinho podia ser enviado ao cliente.
 - **Testado:** com servidor falso, todas as janelas, carga lenta, falha e nova tentativa, 14 modelos, celular e tema escuro. Tipos, 244 testes e build ok.
