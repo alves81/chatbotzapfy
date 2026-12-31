@@ -6,13 +6,13 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `9515c6a` (Pendentes sem responsável com o filtro ligado, publicado em 31/12/2026 às 13:08 UTC, 10:08 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `affbf89` (responder reabre a conversa fechada, publicado em 31/12/2026 às 13:25 UTC, 10:25 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** branch `feat/conversa-fechada` (F31 da segunda crítica). Sem mudança no banco. Falta o OK do usuário para publicar e juntar na `main`.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Em decisão com o usuário:** F34, quando tocar som e mostrar aviso de mensagem nova.
 - **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F15, F17, F18, F19 e F34. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
@@ -49,7 +49,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Responder numa conversa fechada reabre (NÃO PUBLICADO)
+### 31/12/2026 — Responder numa conversa fechada reabre (PUBLICADO)
 - **Decisão do usuário em 31/12:** faixa "Conversa fechada" acima do campo, e enviar reabre. O responsável continua; sem responsável, fica com quem respondeu (F31).
 - **Não reabrem:** encaminhar, agendar, campanha e robô. Reenviar um arquivo recusado usa o encaminhar, então também não reabre.
 - **Testado:** com servidor falso, conversa de outro, sem dono e própria; falha no envio (continua fechada), dois textos seguidos, dois arquivos, "Fechar de novo", celular e tema escuro. Tipos, 252 testes e build ok.
