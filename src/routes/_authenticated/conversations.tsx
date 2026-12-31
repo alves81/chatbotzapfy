@@ -239,9 +239,8 @@ const HEADER_NARROW = "sm:max-md:hidden lg:hidden";
 /** Abaixo disso os dados do contato abrem numa gaveta, para a conversa não ficar espremida. */
 const PANEL_BESIDE_MIN = 1200;
 const WAIT_COLOR = {
-  // Mais de 1 h: selo tingido, para não se confundir com quem espera há 20 min.
+  // Mais de 1 h: o único vermelho da lista, em selo tingido.
   overdue: "rounded-full bg-destructive/10 px-1.5 font-semibold leading-[18px] text-[#b91c1c] dark:bg-destructive/20 dark:text-[#fca5a5]",
-  late: "text-[#c81e1e] dark:text-[#f87171]",
   warn: "text-[#b45309] dark:text-warning",
   ok: "text-muted-foreground",
 };

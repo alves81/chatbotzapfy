@@ -12,8 +12,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário: F14, F15, F17, F18, F19, F26, F31 e F34. Sem mexer em regra, há os leves (F35 a F41).
+- **Pronto e não publicado:** branch `fix/cor-da-espera` (F14 da segunda crítica). Sem mudança no banco. Falta o OK do usuário para publicar e juntar na `main`.
+- **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F15, F17, F18, F19, F26, F31 e F34. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
@@ -48,6 +48,10 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 31/12/2026 — Vermelho só para quem espera há mais de 1 hora (NÃO PUBLICADO)
+- **Decisão do usuário em 31/12:** de 5 min a 1 h, laranja; acima de 1 h, selo vermelho. Antes, tudo acima de 15 min era vermelho (F14). A ordem da lista e o filtro "Esperando" não mudaram.
+- **Testado:** com servidor falso, temas claro e escuro. Tipos, 249 testes e build ok.
+
 ### 31/12/2026 — Vários arquivos, agendadas do contato, avisos e topo da lista (PUBLICADO)
 - **Feito:** até 10 arquivos por vez, com legenda em cada um (F23); agendadas do contato no painel, com cancelar (F25); avisos abaixo do cabeçalho (F33); topo da lista de cerca de 215 para 156 px, e de 335 para 228 px na seleção (F29).
 - **Mudança em Agendamentos:** cancelar algo que já saiu agora dá aviso; antes, marcava como cancelado.

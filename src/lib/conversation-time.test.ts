@@ -38,8 +38,8 @@ describe("conversation-time", () => {
     expect(formatWait(50 * 3600000)).toBe("há 2 d");
     expect(waitTone(4 * 60000)).toBe("ok");
     expect(waitTone(10 * 60000)).toBe("warn");
-    expect(waitTone(40 * 60000)).toBe("late");
-    expect(waitTone(60 * 60000)).toBe("late");
+    expect(waitTone(40 * 60000)).toBe("warn");
+    expect(waitTone(60 * 60000)).toBe("warn");
     expect(waitTone(61 * 60000)).toBe("overdue");
     expect(waitTone(50 * 3600000)).toBe("overdue");
   });
