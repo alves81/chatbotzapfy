@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { defaultInstance } from "@/lib/default-instance";
 import { keepIfDirty } from "@/lib/keep-dialog";
 import { friendlyError } from "@/lib/friendly-error";
+import { plural } from "@/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -29,7 +31,9 @@ import { listTags } from "@/lib/tags.functions";
 import { listCustomFields } from "@/lib/custom-fields.functions";
 import {
   transferConversation,
+  transferConversations,
   undoTransfer,
+  undoTransfers,
   startNewConversation,
   searchContactsInbox,
   listInstancesForInbox,
@@ -287,20 +291,32 @@ export const UNDO_MS = 10_000;
 export function TransferModal({
   open,
   onOpenChange,
-  conversationId,
+  conversationIds,
+  bulk = false,
+  withOthers = 0,
   users,
   queues,
   onDone,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  conversationId: string;
+  conversationIds: string[];
+  /** Conversas selecionadas na lista, em vez da que está aberta. */
+  bulk?: boolean;
+  /** Quantas das selecionadas já são de outro atendente. */
+  withOthers?: number;
   users: { id: string; name: string }[];
   queues: { id: string; name: string; color: string }[];
-  onDone: () => void;
+  onDone: (result: "moved" | "undone") => void;
 }) {
+  const [conversationId] = conversationIds;
+  // Ao concluir, a seleção é limpa antes de a janela terminar de fechar: o título mantém a quantidade.
+  const countRef = useRef(0);
+  if (open) countRef.current = conversationIds.length;
   const transferFn = useServerFn(transferConversation);
   const undoFn = useServerFn(undoTransfer);
+  const transferManyFn = useServerFn(transferConversations);
+  const undoManyFn = useServerFn(undoTransfers);
   const [mode, setMode] = useState<"user" | "queue">("user");
   const [target, setTarget] = useState<string>("");
   const [comment, setComment] = useState("");
@@ -341,20 +357,61 @@ export function TransferModal({
             })
               .then(() => toast.success("Transferência desfeita"))
               .catch((e: unknown) => toast.error(friendlyError(e, "Não foi possível desfazer")))
-              .finally(onDone),
+              .finally(() => onDone("undone")),
         },
       });
-      onDone();
+      onDone("moved");
       onOpenChange(false);
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao transferir")),
   });
 
+  const manyMut = useMutation({
+    mutationFn: () =>
+      transferManyFn({ data: { ids: conversationIds, kind: mode, to: target, comment: comment.trim() || undefined } }),
+    onSuccess: ({ moved }) => {
+      const kind = mode;
+      const to = target;
+      const name = (kind === "user" ? users : queues).find((t) => t.id === to)?.name;
+      const place = kind === "user" ? name : `a fila ${name}`;
+      const same = conversationIds.length - moved.length;
+      if (!moved.length) toast.info(kind === "user" ? `As selecionadas já estavam com ${name}` : `As selecionadas já estavam na fila ${name}`);
+      else
+        toast.success(`${plural(moved.length, "conversa transferida", "conversas transferidas")} para ${place}`, {
+          description: same > 0 ? `${plural(same, "já estava", "já estavam")} lá.` : undefined,
+          duration: UNDO_MS,
+          action: {
+            label: "Desfazer",
+            onClick: () =>
+              undoManyFn({ data: { kind, to, moved } })
+                .then(({ undone }) => {
+                  const left = moved.length - undone;
+                  toast.success(`${plural(undone, "conversa voltou", "conversas voltaram")} para onde ${undone === 1 ? "estava" : "estavam"}`, {
+                    description: left > 0 ? `${plural(left, "já tinha", "já tinham")} mudado depois e ${left === 1 ? "ficou como está" : "ficaram como estão"}.` : undefined,
+                  });
+                })
+                .catch((e: unknown) => toast.error(friendlyError(e, "Não foi possível desfazer")))
+                .finally(() => onDone("undone")),
+          },
+        });
+      onDone("moved");
+      onOpenChange(false);
+    },
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao transferir")),
+  });
+  const busy = mut.isPending || manyMut.isPending;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" {...keepIfDirty(!!target || !!comment.trim())}>
         <DialogHeader>
-          <DialogTitle>Transferir conversa</DialogTitle>
+          <DialogTitle>{bulk ? `Transferir ${plural(countRef.current, "conversa", "conversas")}` : "Transferir conversa"}</DialogTitle>
+          {bulk && withOthers > 0 && (
+            <DialogDescription>
+              {withOthers === 1 ? "1 delas já é de outro atendente." : `${withOthers} delas já são de outro atendente.`}
+              {mode === "user" && " Ao transferir, o responsável muda."}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <div className="grid gap-3">
           <div className="flex gap-2">
@@ -413,11 +470,11 @@ export function TransferModal({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mut.isPending}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancelar
           </Button>
-          <Button onClick={() => mut.mutate()} disabled={!target || mut.isPending}>
-            {mut.isPending ? "Transferindo…" : "Transferir"}
+          <Button onClick={() => (bulk ? manyMut : mut).mutate()} disabled={!target || busy}>
+            {busy ? "Transferindo…" : "Transferir"}
           </Button>
         </DialogFooter>
       </DialogContent>

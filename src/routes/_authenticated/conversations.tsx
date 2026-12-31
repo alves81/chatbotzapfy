@@ -168,6 +168,8 @@ import {
   listQueuesForSelect,
   claimConversation,
   releaseConversation,
+  claimConversations,
+  releaseConversations,
 } from "@/lib/inbox.functions";
 
 
@@ -433,10 +435,13 @@ function Page() {
   const [convSelectMode, setConvSelectMode] = useState(false);
   const [selectedConvIds, setSelectedConvIds] = useState<Set<string>>(new Set());
   const [deleteConvsOpen, setDeleteConvsOpen] = useState(false);
-  const [bulkAction, setBulkAction] = useState<null | "close" | "delete">(null);
+  const [bulkAction, setBulkAction] = useState<null | "claim" | "close" | "delete">(null);
   const bulkBusy = bulkAction !== null;
   const closeConvsFn = useServerFn(closeConversations);
   const undoCloseFn = useServerFn(undoCloseConversations);
+  const claimManyFn = useServerFn(claimConversations);
+  const releaseManyFn = useServerFn(releaseConversations);
+  const [transferConvsOpen, setTransferConvsOpen] = useState(false);
   const deleteConvsFn = useServerFn(deleteConversations);
   const isSuperAdmin = (profile as any)?.role === "super_admin";
   const canDeleteConvs = hasAnyRole(["super_admin", "admin", "supervisor"]);
@@ -475,6 +480,42 @@ function Page() {
     if (/sem permiss|permission denied|unauthorized|forbidden|403|401/i.test(msg))
       return "Você não tem permissão para esta ação. Peça a um supervisor ou administrador.";
     return msg || fallback;
+  };
+  const undoClaims = async (previous: { id: string; status: "open" | "pending" }[]) => {
+    markOwnChange(previous.map((p) => p.id));
+    try {
+      const { released } = await releaseManyFn({ data: { previous } });
+      const left = previous.length - released;
+      toast.success(`${plural(released, "conversa voltou", "conversas voltaram")} a ficar sem responsável`, {
+        description: left > 0 ? `${plural(left, "já tinha", "já tinham")} mudado depois e ${left === 1 ? "ficou como está" : "ficaram como estão"}.` : undefined,
+      });
+    } catch (e: any) {
+      toast.error(friendlyBulkError(e, "Não foi possível desfazer"));
+    } finally {
+      refreshLists();
+    }
+  };
+  const handleClaimSelected = async () => {
+    if (bulkBusy || selectedConvIds.size === 0) return;
+    setBulkAction("claim");
+    try {
+      const { previous } = await claimManyFn({ data: { ids: Array.from(selectedConvIds) } });
+      const left = selectedConvIds.size - previous.length;
+      const skipped = left > 0 ? `${plural(left, "já tinha responsável ou está fechada e ficou como estava", "já tinham responsável ou estão fechadas e ficaram como estavam")}.` : undefined;
+      if (previous.length)
+        toast.success(`Você pegou ${plural(previous.length, "conversa", "conversas")}`, {
+          description: skipped,
+          duration: UNDO_MS,
+          action: { label: "Desfazer", onClick: () => void undoClaims(previous) },
+        });
+      else toast.info("Nenhuma das selecionadas estava livre", { description: skipped });
+      clearConvSelection();
+    } catch (e: any) {
+      toast.error(friendlyBulkError(e, "Erro ao pegar conversas"));
+    } finally {
+      setBulkAction(null);
+      refreshLists();
+    }
   };
   const handleCloseSelected = async () => {
     if (bulkBusy || selectedConvIds.size === 0) return;
@@ -1992,13 +2033,32 @@ function Page() {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
+                    disabled={selectedConvIds.size === 0 || bulkBusy}
+                    onClick={handleClaimSelected}
+                    aria-label={`Pegar ${plural(selectedConvIds.size, "conversa selecionada", "conversas selecionadas")}`}
+                    title="Pega só as que estão sem responsável"
+                  >
+                    {bulkAction === "claim" && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {bulkAction === "claim" ? "Pegando..." : "Pegar"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={selectedConvIds.size === 0 || bulkBusy}
+                    onClick={() => setTransferConvsOpen(true)}
+                    aria-label={`Transferir ${plural(selectedConvIds.size, "conversa selecionada", "conversas selecionadas")}`}
+                  >
+                    Transferir
+                  </Button>
+                  <Button
+                    size="sm"
                     variant="secondary"
                     disabled={selectedConvIds.size === 0 || bulkBusy}
                     onClick={handleCloseSelected}
                     aria-label={`Fechar ${plural(selectedConvIds.size, "conversa selecionada", "conversas selecionadas")}`}
                   >
                     {bulkAction === "close" && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {bulkAction === "close" ? "Fechando..." : "Fechar selecionadas"}
+                    {bulkAction === "close" ? "Fechando..." : "Fechar"}
                   </Button>
                   {canDeleteConvs && (
                     <Button
@@ -2009,7 +2069,7 @@ function Page() {
                       aria-label={`Apagar ${plural(selectedConvIds.size, "conversa selecionada", "conversas selecionadas")}`}
                     >
                       {bulkAction === "delete" && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {bulkAction === "delete" ? "Apagando..." : "Apagar selecionadas"}
+                      {bulkAction === "delete" ? "Apagando..." : "Apagar"}
                     </Button>
                   )}
                 </div>
@@ -2889,7 +2949,7 @@ function Page() {
         <TransferModal
           open={transferModalOpen}
           onOpenChange={setTransferModalOpen}
-          conversationId={selectedId}
+          conversationIds={[selectedId]}
           users={users as any}
           queues={queues as any}
           onDone={() => {
@@ -2985,6 +3045,20 @@ function Page() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <TransferModal
+        open={transferConvsOpen}
+        onOpenChange={setTransferConvsOpen}
+        conversationIds={Array.from(selectedConvIds)}
+        bulk
+        withOthers={sortedRows.filter((c) => selectedConvIds.has(c.id) && c.assigned_user_id && c.assigned_user_id !== userId).length}
+        users={users as any}
+        queues={queues as any}
+        onDone={(result) => {
+          if (result === "moved") clearConvSelection();
+          refreshLists();
+          qc.invalidateQueries({ queryKey: ["inbox-notes"] });
+        }}
+      />
       <AlertDialog open={deleteConvsOpen} onOpenChange={(o) => { if (!bulkBusy) setDeleteConvsOpen(o); }}>
 
         <AlertDialogContent>

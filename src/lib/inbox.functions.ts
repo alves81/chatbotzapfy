@@ -2,7 +2,8 @@ import { NO_QUEUE } from "@/lib/queue-filter";
 import { mineOrUnownedPending } from "@/lib/mine-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
 import { lastSentRefused } from "@/lib/refused";
-import { claimsOnReopen, claimsOnReply, reopensOnReply } from "@/lib/claim";
+import { canClaim, claimsOnReopen, claimsOnReply, reopensOnReply } from "@/lib/claim";
+import { byOrigin, transferNote, type Moved } from "@/lib/bulk-assign";
 import { chunk, inChunks } from "@/lib/in-chunks";
 import { matchesSearch } from "@/lib/conv-search";
 import { searchExcerpt } from "@/lib/highlight";
@@ -1001,6 +1002,157 @@ export const releaseConversation = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!rows?.length) throw new Error("A conversa já mudou depois disso. Confira o responsável.");
     return { ok: true };
+  });
+
+const BULK_MAX = 1000;
+const bulkIds = z.array(z.string().uuid()).min(1).max(BULK_MAX, "Selecione até 1000 conversas por vez");
+
+/** Pega várias de uma vez: só as que ninguém pegou. As de colegas e as fechadas ficam como estão. */
+export const claimConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { ids: string[] }) => z.object({ ids: bulkIds }).parse(input))
+  .handler(async ({ data, context }) => {
+    const me = String(context.userId);
+    const profile = await getProfile(context.supabase, me);
+    const rows = await inChunks<any>(data.ids, (part) =>
+      context.supabase.from("conversations").select("id, status, is_group, assigned_user_id").in("id", part),
+    );
+    const free = rows.filter(canClaim);
+    const taken = await inChunks<any>(free.map((r) => r.id), (part) =>
+      context.supabase
+        .from("conversations")
+        .update({ assigned_user_id: me, status: "open" })
+        .in("id", part)
+        .is("assigned_user_id", null)
+        .in("status", ["open", "pending"])
+        .select("id"),
+    );
+    const mine = new Set(taken.map((r) => r.id));
+    const previous = free.filter((r) => mine.has(r.id)).map((r) => ({ id: r.id as string, status: r.status as "open" | "pending" }));
+    if (previous.length)
+      await context.supabase.from("activity_logs").insert(
+        previous.map((p) => ({ company_id: profile.company_id, user_id: me, action: "conversation_opened", entity_type: "conversation", entity_id: p.id, details: {} })),
+      );
+    return { previous };
+  });
+
+/** Desfaz o "Pegar" em massa, só nas que continuam abertas com quem pegou. */
+export const releaseConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { previous: { id: string; status: "open" | "pending" }[] }) =>
+    z.object({ previous: z.array(z.object({ id: z.string().uuid(), status: z.enum(["open", "pending"]) })).min(1).max(BULK_MAX) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    let released = 0;
+    for (const status of ["open", "pending"] as const) {
+      const rows = await inChunks<any>(data.previous.filter((p) => p.status === status).map((p) => p.id), (part) =>
+        context.supabase
+          .from("conversations")
+          .update({ assigned_user_id: null, status })
+          .in("id", part)
+          .eq("assigned_user_id", String(context.userId))
+          .eq("status", "open")
+          .select("id"),
+      );
+      released += rows.length;
+    }
+    return { released };
+  });
+
+/** Transfere várias para um atendente ou uma fila. As que já estavam lá não mudam nem ganham nota. */
+export const transferConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { ids: string[]; kind: "user" | "queue"; to: string; comment?: string }) =>
+    z.object({ ids: bulkIds, kind: z.enum(["user", "queue"]), to: z.string().uuid(), comment: z.string().max(1000).optional() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const me = String(context.userId);
+    const profile = await getProfile(context.supabase, me);
+    const isUser = data.kind === "user";
+    const rows = await inChunks<any>(data.ids, (part) =>
+      context.supabase.from("conversations").select("id, assigned_user_id, queue_id").in("id", part),
+    );
+    const moving: Moved[] = rows
+      .map((r) => ({ id: r.id, from: (isUser ? r.assigned_user_id : r.queue_id) ?? null }))
+      .filter((m) => m.from !== data.to);
+    const origins = moving.flatMap((m) => m.from ?? []);
+    const [people, queues] = await Promise.all([
+      inChunks<any>([me, ...(isUser ? [data.to, ...origins] : [])], (part) => context.supabase.from("users").select("id, name").in("id", part)),
+      isUser ? [] : inChunks<any>([data.to, ...origins], (part) => context.supabase.from("queues").select("id, name").in("id", part)),
+    ]);
+    const names = new Map<string, string>([...people, ...queues].map((x) => [x.id, x.name]));
+    const to = names.get(data.to);
+    if (!to) throw new Error(isUser ? "Atendente não encontrado" : "Fila não encontrada");
+
+    const done = await inChunks<any>(moving.map((m) => m.id), (part) =>
+      context.supabase
+        .from("conversations")
+        .update(isUser ? { assigned_user_id: data.to } : { queue_id: data.to })
+        .in("id", part)
+        .select("id"),
+    );
+    const doneIds = new Set(done.map((r) => r.id));
+    const moved = moving.filter((m) => doneIds.has(m.id));
+    if (moved.length) {
+      await context.supabase.from("activity_logs").insert(
+        moved.map((m) => ({
+          company_id: profile.company_id,
+          user_id: me,
+          action: "conversation_transferred",
+          entity_type: "conversation",
+          entity_id: m.id,
+          details: { to_user: isUser ? data.to : null, to_queue: isUser ? null : data.to },
+        })),
+      );
+      await context.supabase.from("internal_notes").insert(
+        moved.map((m) => ({
+          company_id: profile.company_id,
+          conversation_id: m.id,
+          user_id: me,
+          content: transferNote({
+            by: names.get(me) ?? "sistema",
+            kind: data.kind,
+            from: m.from && (names.get(m.from) ?? (isUser ? "atendente" : "fila")),
+            to,
+            comment: data.comment,
+          }),
+        })),
+      );
+    }
+    return { moved };
+  });
+
+/** Devolve cada conversa para onde estava, só se ninguém mexeu nela depois da transferência. */
+export const undoTransfers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { kind: "user" | "queue"; to: string; moved: Moved[] }) =>
+    z
+      .object({
+        kind: z.enum(["user", "queue"]),
+        to: z.string().uuid(),
+        moved: z.array(z.object({ id: z.string().uuid(), from: z.string().uuid().nullable() })).min(1).max(BULK_MAX),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await getProfile(context.supabase, String(context.userId));
+    const back: string[] = [];
+    for (const [from, ids] of byOrigin(data.moved)) {
+      const rows = await inChunks<any>(ids, (part) => {
+        const base = context.supabase.from("conversations");
+        return (
+          data.kind === "user"
+            ? base.update({ assigned_user_id: from }).in("id", part).eq("assigned_user_id", data.to)
+            : base.update({ queue_id: from }).in("id", part).eq("queue_id", data.to)
+        ).select("id");
+      });
+      back.push(...rows.map((r) => r.id));
+    }
+    if (back.length)
+      await context.supabase.from("internal_notes").insert(
+        back.map((id) => ({ company_id: profile.company_id, conversation_id: id, user_id: context.userId, content: "Transferência desfeita." })),
+      );
+    return { undone: back.length };
   });
 
 export const deleteMessages = createServerFn({ method: "POST" })

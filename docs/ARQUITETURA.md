@@ -163,6 +163,11 @@ docs/                      documentação
 - **Avisos:** no Atendimento, abrem sobre o começo das mensagens (ou da lista, no celular), não sobre o cabeçalho: `useToastsBelow` define `--toast-top` e `--toast-right`, usados no `Toaster`. Nas outras telas, no canto de sempre.
 - **Topo da lista:** "Esperando" e as filas ficam numa linha só, que rola para o lado. Ao selecionar conversas, só os filtros ligados continuam à vista.
 
+### Pegar e transferir várias conversas
+- Em "Selecionar conversas". **Pegar** (`claimConversations`) só muda as que `canClaim` aceita e que continuam sem responsável no momento da gravação; as outras ficam como estão, e o aviso diz quantas.
+- **Transferir** (`transferConversations`, mesma janela `TransferModal` com `bulk`) vai para um atendente ou uma fila. A janela avisa quantas já são de outro atendente. Cada uma ganha registro e nota interna, como na transferência de uma só; as que já estavam lá não.
+- **Desfazer:** `releaseConversations` e `undoTransfers` só mexem no que ninguém mudou depois. Até 1000 por vez, em lotes de 50 (`inChunks`). Regras puras em `src/lib/bulk-assign.ts`.
+
 ### Responder numa conversa fechada
 - Enviar texto, áudio, arquivo ou modelo aprovado reabre a conversa (`afterReply` em `inbox.functions.ts`), com `conversation_opened` em `activity_logs`. O responsável continua o mesmo; sem responsável, fica com quem respondeu, menos em grupo.
 - Se o envio falhar, continua fechada. Encaminhar, agendar, campanha e robô não reabrem.
