@@ -6,13 +6,14 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `01e16e0` (aviso de mensagem recusada pelo WhatsApp, publicado em 31/12/2026 às 09:30 UTC, 06:30 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `1ac5a83` (resposta recusada mantém o cliente esperando, publicado em 31/12/2026 às 09:42 UTC, 06:42 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** resposta recusada pelo WhatsApp mantém o cliente em "Esperando resposta", na branch `feat/recusada-mantem-espera`. Sem migration. Falta o OK do usuário para publicar e juntar na `main`.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
+- **Próximo sugerido (sem OK ainda):** itens médios da segunda crítica que não mudam regra: F11 (texto acima de 4.000), F12 (microfone bloqueado), F20 (agendar no passado e rascunho que fica), F32 (barra "Respondendo a" cobre a última mensagem).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
@@ -47,7 +48,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Resposta recusada mantém o cliente esperando (NÃO PUBLICADO)
+### 31/12/2026 — Resposta recusada mantém o cliente esperando (PUBLICADO)
 - **Decisão do usuário em 31/12:** resposta que o WhatsApp recusou não encerra a espera. A contagem segue desde a primeira mensagem sem resposta, não recomeça.
 - **Feito:** `waitingSince` ignora mensagem nossa com status `error`. Vale para a lista, o filtro, a ordem e "Próxima ao fechar".
 - **Testado:** com servidor falso, responder, recusar ao vivo e reenviar. Tipos, 232 testes e build ok.
