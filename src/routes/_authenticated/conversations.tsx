@@ -2,6 +2,7 @@ import { plural } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { lengthNotice } from "@/lib/message-limit";
+import { keepIfDirty } from "@/lib/keep-dialog";
 import { micErrorText } from "@/lib/mic-error";
 import { conversationLabel, listMove } from "@/lib/conversation-label";
 import { PENDING_COLOR, conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
@@ -26,6 +27,7 @@ import {
   StickyNote,
   FileText,
   Paperclip,
+  Zap,
   Image as ImageIcon,
   Video as VideoIcon,
   Keyboard,
@@ -571,7 +573,7 @@ function Page() {
   });
 
 
-  const { data: conv } = useQuery({
+  const { data: conv, isError: convFailed, refetch: refetchConv } = useQuery({
     queryKey: ["inbox-conv", selectedId],
     queryFn: () => getConvFn({ data: { id: selectedId! } }),
     enabled: !!selectedId,
@@ -691,7 +693,7 @@ function Page() {
     [messages, conv],
   );
 
-  const { data: notes = [] } = useQuery({
+  const { data: notes = [], isPending: notesPending } = useQuery({
     queryKey: ["inbox-notes", selectedId],
     queryFn: () => listNotesFn({ data: { conversation_id: selectedId! } }),
     enabled: !!selectedId,
@@ -1034,6 +1036,14 @@ function Page() {
   const qrMatches = qrQuery !== null && !qrDismissed ? filterQuickReplies(quickReplies as QuickReply[], qrQuery) : [];
   const qrOpen = qrQuery !== null && !qrDismissed;
   useEffect(() => { setQrIndex(0); }, [qrQuery]);
+  useEffect(() => {
+    if (qrOpen) document.querySelector('#quick-replies [aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [qrOpen, qrIndex]);
+  const toggleQuickReplies = () => {
+    setQrDismissed(false);
+    setDraft(qrOpen ? "" : "/");
+    focusComposer();
+  };
   useEffect(() => { if (qrQuery === null) setQrDismissed(false); }, [qrQuery]);
   const pickQuickReply = (r: QuickReply) => {
     setDraft(fillQuickReply(r.body, (conv as any)?.contacts?.name && (conv as any)?.contacts?.name !== (conv as any)?.contacts?.phone ? (conv as any).contacts.name : null));
@@ -1045,6 +1055,10 @@ function Page() {
     if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) composerRef.current?.focus({ preventScroll: true });
   };
   useEffect(() => { if (selectedId) focusComposer(); }, [selectedId]);
+  const leaveConvSearch = () => {
+    closeConvSearch();
+    focusComposer();
+  };
   const openConversation = (id: string, message?: string | null) => {
     setOpenAt(message ? { conversation: id, message } : null);
     if (message) {
@@ -1062,7 +1076,7 @@ function Page() {
 
   const submitDraft = () => {
     const text = draft.trim();
-    if (!text || !selectedId || draftSize?.over) return;
+    if (!text || !selectedId || draftSize?.over || (qrOpen && text === "/")) return;
     setDraft("");
     queueSend({ conversationId: selectedId, text, to: currentName, replyToId: replyTo?.id ?? null });
     setReplyTo(null);
@@ -1321,7 +1335,7 @@ function Page() {
         const cv = conv as any;
         if (k === "p" && canClaim(cv)) { e.preventDefault(); claim(); return; }
         if (k === "c" && cv && cv.status !== "closed") { e.preventDefault(); statusMut.mutate("closed"); return; }
-        if (k === "t") { e.preventDefault(); setTransferModalOpen(true); return; }
+        if (k === "t" && cv) { e.preventDefault(); setTransferModalOpen(true); return; }
       }
       if (!typing && e.key === "?") { e.preventDefault(); setShortcutsOpen(true); }
     };
@@ -1639,7 +1653,20 @@ function Page() {
 
 
   // Ao lado da conversa em telas largas; numa gaveta nas menores.
-  const contextPanel = (
+  const contextPanel = !conv ? (
+    convFailed ? (
+      <ErrorState error={null} what="os dados da conversa" onRetry={() => void refetchConv()} />
+    ) : (
+      <div role="status" className="space-y-3">
+        <span className="sr-only">Carregando os dados da conversa…</span>
+        <Skeleton className="h-4 w-2/3 bg-muted" />
+        <Skeleton className="h-3 w-1/2 bg-muted" />
+        <Skeleton className="h-8 w-full bg-muted" />
+        <Skeleton className="h-8 w-full bg-muted" />
+        <Skeleton className="h-16 w-full bg-muted" />
+      </div>
+    )
+  ) : (
     <>
       <ContactDetails
         contact={(conv as any)?.contacts ?? null}
@@ -1689,7 +1716,7 @@ function Page() {
           <StickyNote className="h-3 w-3" /> Notas internas
         </p>
         <div className="mb-2 space-y-2">
-          {notes.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma nota.</p>}
+          {notes.length === 0 && <p className="text-xs text-muted-foreground">{notesPending ? "Carregando notas…" : "Nenhuma nota."}</p>}
           {notes.map((n: any) => (
             <div key={n.id} className="rounded border border-warning/30 bg-warning/5 p-2 text-xs">
               <div className="mb-0.5 flex items-center justify-between text-xs text-muted-foreground">
@@ -2272,12 +2299,18 @@ function Page() {
                         <Users className="h-3 w-3" /> Grupo
                       </Badge>
                     )}
-                    <span className="truncate">
-                      {contactDisplayName((conv as any)?.contacts?.name, (conv as any)?.contacts?.phone) || "…"}
-                    </span>
+                    {conv ? (
+                      <span className="truncate">
+                        {contactDisplayName((conv as any).contacts?.name, (conv as any).contacts?.phone) || "…"}
+                      </span>
+                    ) : convFailed ? (
+                      <span className="truncate font-normal text-muted-foreground">Não foi possível carregar o contato</span>
+                    ) : (
+                      <Skeleton className="h-4 w-36 bg-muted" />
+                    )}
                     {!panelBeside && <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                   </p>
-                  <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+                  <p className={`${conv ? "flex" : "hidden"} min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground`}>
                     <span className="hidden truncate @min-[13rem]:inline">
                       {(conv as any)?.is_group
                         ? ((conv as any)?.remote_jid ?? "")
@@ -2312,11 +2345,11 @@ function Page() {
                             <Clock4 className="h-4 w-4" /> Reabrir
                           </Button>
                         ) : (
-                          <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")} title="Fechar conversa (Alt+C)">
+                          <Button size="sm" variant="outline" onClick={() => statusMut.mutate("closed")} disabled={!cv} title="Fechar conversa (Alt+C)">
                             <CheckCircle2 className="h-4 w-4" /> Fechar
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" className={HEADER_WIDE} onClick={() => setTransferModalOpen(true)} title="Transferir (Alt+T)">
+                        <Button size="sm" variant="outline" className={HEADER_WIDE} onClick={() => setTransferModalOpen(true)} disabled={!cv} title="Transferir (Alt+T)">
                           <ArrowRightLeft className="h-4 w-4" /> <span className="hidden xl:inline">Transferir</span>
                           <span className="sr-only xl:hidden">Transferir</span>
                         </Button>
@@ -2324,7 +2357,7 @@ function Page() {
                           size="icon"
                           variant={convSearchOpen ? "secondary" : "outline"}
                           className={`h-9 w-9 ${HEADER_WIDE}`}
-                          onClick={() => (convSearchOpen ? closeConvSearch() : openConvSearch())}
+                          onClick={() => (convSearchOpen ? leaveConvSearch() : openConvSearch())}
                           aria-label="Buscar nesta conversa"
                           aria-pressed={convSearchOpen}
                           title="Buscar nesta conversa (Ctrl+F)"
@@ -2345,7 +2378,7 @@ function Page() {
                         )}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="outline" className="h-9 w-9" aria-label="Mais ações da conversa">
+                            <Button size="icon" variant="outline" className="h-9 w-9" disabled={!cv} aria-label="Mais ações da conversa">
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -2409,7 +2442,7 @@ function Page() {
                           stepHit(e.shiftKey ? -1 : 1);
                         } else if (e.key === "Escape") {
                           e.preventDefault();
-                          closeConvSearch();
+                          leaveConvSearch();
                         }
                       }}
                       placeholder="Buscar nesta conversa"
@@ -2426,7 +2459,7 @@ function Page() {
                   <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => stepHit(-1)} disabled={hits.length < 2 || !searching} aria-label="Resultado mais recente" title="Mais recente (Shift+Enter)">
                     <ChevronDown className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={closeConvSearch} aria-label="Fechar busca" title="Fechar (Esc)">
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={leaveConvSearch} aria-label="Fechar busca" title="Fechar (Esc)">
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
@@ -2699,9 +2732,9 @@ function Page() {
                       <Textarea
                         ref={composerRef}
                         rows={1}
-                        className={`absolute inset-0 h-full min-h-0 min-w-0 resize-none py-3 pl-11 pr-3 [overflow-wrap:anywhere] ${draft ? "" : "overflow-hidden whitespace-nowrap placeholder:truncate"}`}
+                        className={`absolute inset-0 h-full min-h-0 min-w-0 resize-none py-3 pl-11 [overflow-wrap:anywhere] ${draft ? "pr-3" : "overflow-hidden whitespace-nowrap pr-12 placeholder:truncate"}`}
                         onPaste={onPasteFile}
-                        placeholder={isMobile ? "Mensagem" : "Escreva uma mensagem… ( / para respostas rápidas)"}
+                        placeholder={isMobile ? "Mensagem" : "Escreva uma mensagem…"}
                         aria-label="Mensagem"
                         aria-invalid={!!draftSize?.over}
                         aria-describedby={draftSize ? "composer-size" : undefined}
@@ -2734,8 +2767,23 @@ function Page() {
                           }
                         }}
                       />
+                      {/* Só com o campo vazio: escolher um modelo substitui o que está digitado. */}
+                      {(!draft || qrOpen) && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="absolute bottom-1 right-1 h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={toggleQuickReplies}
+                          aria-label="Respostas rápidas"
+                          aria-expanded={qrOpen}
+                          title="Respostas rápidas ( / )"
+                        >
+                          <Zap className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
-                    {draft.trim() ? (
+                    {draft.trim() && !(qrOpen && draft === "/") ? (
                       <Button
                         size="icon"
                         className="h-11 w-11 shrink-0 rounded-full"
@@ -2772,7 +2820,7 @@ function Page() {
                   }
                 }}
               >
-                <DialogContent>
+                <DialogContent {...keepIfDirty(uploading || !!pendingCaption.trim())}>
                   <DialogHeader>
                     <DialogTitle>
                       Enviar{" "}
@@ -2929,7 +2977,7 @@ function Page() {
         }}
       />
       <Dialog open={!!renameTarget} onOpenChange={(o) => { if (!o && !renameBusy) setRenameTarget(null); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" {...keepIfDirty(!!renameTarget && renameValue !== renameTarget.name)}>
           <DialogHeader>
             <DialogTitle>Renomear conversa</DialogTitle>
           </DialogHeader>

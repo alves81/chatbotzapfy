@@ -151,6 +151,12 @@ docs/                      documentação
 - **Agendar:** data e hora sempre no horário de São Paulo (`src/lib/schedule-when.ts`), inclusive a sugestão inicial. A janela recusa horário que já passou, e `createSchedule` também, para as duas telas que agendam (o servidor tolera 1 minuto a mais). Depois de agendar, o rascunho da conversa é limpo.
 - **"Respondendo a":** fica no fluxo, acima do campo, e empurra as mensagens; não cobre a última.
 
+### Janelas, carregamento, respostas rápidas e busca
+- **Janela com algo digitado:** clicar fora não fecha (`keepIfDirty`, em `src/lib/keep-dialog.ts`). Usada em Nova conversa, contato, Transferir, Agendar, Renomear e anexo com legenda ou em envio. Esc, "x" e Cancelar continuam fechando e descartam.
+- **Conversa carregando:** sem `conv`, cabeçalho e painel mostram esqueleto e as ações ficam desativadas; nunca "Sem responsável" ou "Sem fila" por falta de dado. Se a carga falhar, aparece "Tentar de novo".
+- **Respostas rápidas:** botão de raio no campo vazio, ou "/". Some com texto digitado, porque o modelo substitui o texto. Mostra até 50, e "/" sozinho não é enviado.
+- **Fechar a busca da conversa** (Esc, "x" ou lupa) devolve o cursor ao campo de mensagem.
+
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
 - Consultas com lista de ids: no máximo 50 por vez (`inChunks` e `chunk`, em `src/lib/in-chunks.ts`). Vale para ler, alterar e apagar. Para filtrar por etiqueta, usar a junção `contact_tags!inner`, sem lista de ids. Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.

@@ -8,7 +8,7 @@ export function quickReplyQuery(draft: string): string | null {
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function filterQuickReplies(list: QuickReply[], query: string, limit = 8): QuickReply[] {
+export function filterQuickReplies(list: QuickReply[], query: string, limit = 50): QuickReply[] {
   const q = norm(query);
   const starts = list.filter((r) => norm(r.name).startsWith(q));
   const contains = list.filter((r) => !starts.includes(r) && (norm(r.name).includes(q) || norm(r.body).includes(q)));

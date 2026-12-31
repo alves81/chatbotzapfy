@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { defaultInstance } from "@/lib/default-instance";
+import { keepIfDirty } from "@/lib/keep-dialog";
 import { friendlyError } from "@/lib/friendly-error";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,6 +38,22 @@ import { COUNTRIES, findCountryByDial } from "@/lib/phone";
 import { listApprovedMetaTemplates } from "@/lib/templates.functions";
 
 /* -------------------- Save/Edit Contact Modal -------------------- */
+
+const contactForm = (current: any) => {
+  const c = current?.contact;
+  return {
+    form: {
+      name: c?.name ?? "",
+      email: c?.email ?? "",
+      city: c?.city ?? "",
+      company_name: c?.company_name ?? "",
+      cpf_cnpj: c?.cpf_cnpj ?? "",
+      notes: c?.notes ?? "",
+    },
+    tagIds: (current?.tag_ids ?? []) as string[],
+    customValues: (current?.custom_values ?? {}) as Record<string, string>,
+  };
+};
 
 export function SaveContactModal({
   open,
@@ -86,18 +103,12 @@ export function SaveContactModal({
 
   useEffect(() => {
     if (!current) return;
-    const c = (current as any).contact;
-    setForm({
-      name: c?.name ?? "",
-      email: c?.email ?? "",
-      city: c?.city ?? "",
-      company_name: c?.company_name ?? "",
-      cpf_cnpj: c?.cpf_cnpj ?? "",
-      notes: c?.notes ?? "",
-    });
-    setTagIds(((current as any).tag_ids ?? []) as string[]);
-    setCustomValues(((current as any).custom_values ?? {}) as Record<string, string>);
+    const loaded = contactForm(current);
+    setForm(loaded.form);
+    setTagIds(loaded.tagIds);
+    setCustomValues(loaded.customValues);
   }, [current]);
+  const dirty = !!current && JSON.stringify({ form, tagIds, customValues }) !== JSON.stringify(contactForm(current));
 
   const mut = useMutation({
     mutationFn: () =>
@@ -128,7 +139,7 @@ export function SaveContactModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" {...keepIfDirty(dirty)}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -341,7 +352,7 @@ export function TransferModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" {...keepIfDirty(!!target || !!comment.trim())}>
         <DialogHeader>
           <DialogTitle>Transferir conversa</DialogTitle>
         </DialogHeader>
@@ -548,7 +559,10 @@ export function NewConversationModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        {...keepIfDirty(!!(text.trim() || q.trim() || manualLocal || selectedContact || templateId))}
+      >
         <DialogHeader>
           <DialogTitle>Nova conversa</DialogTitle>
         </DialogHeader>

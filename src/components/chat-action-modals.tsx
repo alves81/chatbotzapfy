@@ -28,6 +28,7 @@ import { contactQuery, recentTargets, searchTargets, type ForwardTarget } from "
 import { createSchedule } from "@/lib/schedules.functions";
 import { describeWhen, isPastWhen, PAST_WHEN_MSG, spInputValue } from "@/lib/schedule-when";
 import { lengthNotice } from "@/lib/message-limit";
+import { keepIfDirty } from "@/lib/keep-dialog";
 
 /* -------------------- Schedule Message Modal -------------------- */
 
@@ -53,9 +54,11 @@ export function ScheduleMessageModal({
   const createFn = useServerFn(createSchedule);
   const [when, setWhen] = useState<string>(inFiveMinutes);
   const [text, setText] = useState<string>(initialText ?? "");
+  const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     if (open) {
+      setTouched(false);
       setWhen(inFiveMinutes());
       setText(initialText ?? "");
     }
@@ -90,7 +93,7 @@ export function ScheduleMessageModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" {...keepIfDirty(touched)}>
         <DialogHeader>
           <DialogTitle>Agendar mensagem</DialogTitle>
         </DialogHeader>
@@ -105,7 +108,7 @@ export function ScheduleMessageModal({
               type="datetime-local"
               value={when}
               min={spInputValue(new Date())}
-              onChange={(e) => setWhen(e.target.value)}
+              onChange={(e) => { setWhen(e.target.value); setTouched(true); }}
               aria-invalid={past}
               aria-describedby="schedule-when-info"
             />
@@ -118,7 +121,7 @@ export function ScheduleMessageModal({
             <Textarea id="schedule-text"
               rows={4}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => { setText(e.target.value); setTouched(true); }}
               placeholder="Escreva a mensagem que será enviada…"
               aria-invalid={!!size?.over}
               aria-describedby={size ? "schedule-text-size" : undefined}
