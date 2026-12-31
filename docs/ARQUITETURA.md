@@ -191,6 +191,7 @@ docs/                      documentação
 - **Atalhos:** "Atalhos do teclado" no menu "⋯" da lista e `Ctrl + /`, que funciona também durante a digitação.
 
 ### Desfazer a transferência e Esc na resposta
+- **Painel do contato:** trocar responsável ou fila ali usa `transferConversation`, com a mesma nota e o mesmo registro da janela "Transferir".
 - **Desfazer:** `undoTransfer` (`src/lib/inbox.functions.ts`) devolve a conversa só se ela ainda estiver com quem recebeu; senão, avisa e não mexe. A nota da transferência fica, e entra outra: "Transferência desfeita.". O evento `conversation_transferred` também fica, então a métrica "Transferidas" conta a que foi desfeita.
 - **Esc:** cancela a resposta citada, mantendo o texto. Respostas rápidas, busca, menus e janelas abertas fecham primeiro.
 - **Textos:** no Atendimento e nos erros de envio, "número de WhatsApp" no lugar de "instância". A tela "Instâncias" e as telas de administração mantêm o nome.
@@ -246,7 +247,7 @@ docs/                      documentação
 
 | Arquivo | Principais funções |
 |---|---|
-| `inbox.functions.ts` (1477 linhas) | listConversations, conversationStatusCounts, getConversation, getMessages, markConversationRead, sendInboxMessage/Media/Audio, assignConversation, setConversationStatus, claimConversation, transferConversation, startNewConversation, forwardMessages, deleteMessages, closeConversations, deleteConversations, renameConversation, listRenameHistory, undoLastRename, scanDuplicateConversations, mergeDuplicateGroup, listConversationAudit, transcribeMessage, searchMessageHistory, notas, listas auxiliares |
+| `inbox.functions.ts` (1477 linhas) | listConversations, conversationStatusCounts, getConversation, getMessages, markConversationRead, sendInboxMessage/Media/Audio, setConversationStatus, claimConversation, transferConversation, startNewConversation, forwardMessages, deleteMessages, closeConversations, deleteConversations, renameConversation, listRenameHistory, undoLastRename, scanDuplicateConversations, mergeDuplicateGroup, listConversationAudit, transcribeMessage, searchMessageHistory, notas, listas auxiliares |
 | `evolution.server.ts` | cliente da Evolution: createInstance, connect, connectionState, logout, delete, sendText, sendMedia, sendWhatsAppAudio, whatsappNumbers, setWebhook. Credenciais: `platform_settings` → fallback `EVOLUTION_API_URL/KEY` |
 | `evolution-errors.ts` | traduz erros da Evolution para pt-BR |
 | `instances.functions.ts` | CRUD de instâncias, QR (`readInstanceQr`: não conecta se já estiver conectada e espera a volta automática antes de abrir conexão; a janela relê o código a cada 4 s e fecha ao conectar), status, configureWebhook (URL = `SUPABASE_URL/functions/v1/evolution-webhook` + token) |

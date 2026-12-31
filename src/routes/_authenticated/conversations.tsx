@@ -161,7 +161,8 @@ import {
   sendInboxAudio,
   transcribeMessage,
   markConversationRead,
-  assignConversation,
+  transferConversation,
+  undoTransfer,
   setConversationStatus,
   listNotes,
   addNote,
@@ -293,7 +294,8 @@ function Page() {
       .catch((e: any) => toast.error(friendlyError(e, "Falha ao transcrever"), { id }));
   };
   const markReadFn = useServerFn(markConversationRead);
-  const assignFn = useServerFn(assignConversation);
+  const transferFn = useServerFn(transferConversation);
+  const undoTransferFn = useServerFn(undoTransfer);
   const statusFn = useServerFn(setConversationStatus);
   const listNotesFn = useServerFn(listNotes);
   const addNoteFn = useServerFn(addNote);
@@ -1178,35 +1180,28 @@ function Page() {
     qc.invalidateQueries({ queryKey: ["inbox-conv", id] });
     qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     qc.invalidateQueries({ queryKey: ["inbox-counts"] });
+    qc.invalidateQueries({ queryKey: ["inbox-notes", id] });
   };
-  // Troca de responsável/fila/status com "Desfazer" no aviso (volta ao valor anterior).
+  // Trocar responsável ou fila pelo painel deixa a mesma nota e o mesmo registro de "Transferir".
   const assignMut = useMutation({
-    mutationFn: (vars: { user_id?: string | null; queue_id?: string | null; undo?: boolean }) =>
-      assignFn({ data: { id: selectedId!, user_id: vars.user_id, queue_id: vars.queue_id } }),
-    onMutate: () => ({
-      id: selectedId,
-      prevUser: ((conv as any)?.assigned_user_id ?? null) as string | null,
-      prevQueue: ((conv as any)?.queue_id ?? null) as string | null,
-    }),
-    onSuccess: (_r, vars, ctx) => {
-      refreshConv(ctx?.id ?? selectedId);
-      if (vars.undo || !ctx?.id) return;
-      const isQueue = "queue_id" in vars && vars.queue_id !== undefined;
-      const target = isQueue
-        ? (queues as any[]).find((q) => q.id === vars.queue_id)?.name
-        : (users as any[]).find((u) => u.id === vars.user_id)?.name;
+    mutationFn: (v: { id: string; kind: "user" | "queue"; to: string | null }) =>
+      transferFn({ data: { id: v.id, ...(v.kind === "user" ? { target_user_id: v.to } : { target_queue_id: v.to }) } }),
+    onSuccess: ({ previous }, { id, kind, to }) => {
+      refreshConv(id);
+      const isQueue = kind === "queue";
+      const target = ((isQueue ? queues : users) as any[]).find((x) => x.id === to)?.name;
       const text = isQueue
         ? (target ? `Conversa movida para a fila ${target}` : "Conversa sem fila")
         : (target ? `Conversa atribuída a ${target}` : "Conversa sem responsável");
-      const convId = ctx.id;
       toast.success(text, {
         duration: UNDO_MS,
         action: {
           label: "Desfazer",
           onClick: () =>
-            assignFn({ data: { id: convId, ...(isQueue ? { queue_id: ctx.prevQueue } : { user_id: ctx.prevUser }) } })
-              .then(() => refreshConv(convId))
-              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer"))),
+            undoTransferFn({ data: { id, kind, from: isQueue ? previous.queue_id : previous.user_id, to } })
+              .then(() => toast.success("Troca desfeita"))
+              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")))
+              .finally(() => refreshConv(id)),
         },
       });
     },
@@ -1791,7 +1786,7 @@ function Page() {
         <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Responsável</p>
         <Select
           value={(conv as any)?.assigned_user_id ?? "__none"}
-          onValueChange={(v) => assignMut.mutate({ user_id: v === "__none" ? null : v })}
+          onValueChange={(v) => selectedId && assignMut.mutate({ id: selectedId, kind: "user", to: v === "__none" ? null : v })}
         >
           <SelectTrigger className="h-8" aria-label="Responsável">
             <SelectValue placeholder="Atribuir…" />
@@ -1808,7 +1803,7 @@ function Page() {
         <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Fila</p>
         <Select
           value={(conv as any)?.queue_id ?? "__none"}
-          onValueChange={(v) => assignMut.mutate({ queue_id: v === "__none" ? null : v })}
+          onValueChange={(v) => selectedId && assignMut.mutate({ id: selectedId, kind: "queue", to: v === "__none" ? null : v })}
         >
           <SelectTrigger className="h-8" aria-label="Fila">
             <SelectValue placeholder="Fila…" />

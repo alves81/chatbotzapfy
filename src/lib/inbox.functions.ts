@@ -556,26 +556,6 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
     return { ok: true, message_id: messageId, ...(await afterReply(context.supabase, conv, String(context.userId))) };
   });
 
-export const assignConversation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; user_id?: string | null; queue_id?: string | null }) =>
-    z
-      .object({
-        id: z.string().uuid(),
-        user_id: z.string().uuid().nullable().optional(),
-        queue_id: z.string().uuid().nullable().optional(),
-      })
-      .parse(input)
-  )
-  .handler(async ({ data, context }) => {
-    const patch: any = {};
-    if (data.user_id !== undefined) patch.assigned_user_id = data.user_id;
-    if (data.queue_id !== undefined) patch.queue_id = data.queue_id;
-    const { error } = await context.supabase.from("conversations").update(patch).eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });
-
 export const setConversationStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; status: "open" | "pending" | "closed" }) =>
@@ -787,23 +767,24 @@ await logConvEvent(context.supabase, profile.company_id, String(context.userId),
 /** Devolve a conversa a quem estava, só se ninguém mexeu nela depois da transferência. */
 export const undoTransfer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; kind: "user" | "queue"; from: string | null; to: string }) =>
+  .inputValidator((input: { id: string; kind: "user" | "queue"; from: string | null; to: string | null }) =>
     z
       .object({
         id: z.string().uuid(),
         kind: z.enum(["user", "queue"]),
         from: z.string().uuid().nullable(),
-        to: z.string().uuid(),
+        to: z.string().uuid().nullable(),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
     const profile = await getProfile(context.supabase, String(context.userId));
-    const base = context.supabase.from("conversations");
-    const { data: rows, error } = await (data.kind === "user"
-      ? base.update({ assigned_user_id: data.from }).eq("id", data.id).eq("assigned_user_id", data.to)
-      : base.update({ queue_id: data.from }).eq("id", data.id).eq("queue_id", data.to)
-    ).select("id");
+    const field = data.kind === "user" ? "assigned_user_id" : "queue_id";
+    const back = context.supabase
+      .from("conversations")
+      .update(data.kind === "user" ? { assigned_user_id: data.from } : { queue_id: data.from })
+      .eq("id", data.id);
+    const { data: rows, error } = await (data.to ? back.eq(field, data.to) : back.is(field, null)).select("id");
     if (error) throw new Error(error.message);
     if (!rows?.length) throw new Error("A conversa já mudou depois da transferência. Confira o responsável e a fila.");
     // A nota da transferência continua no histórico; esta explica que ela não valeu.

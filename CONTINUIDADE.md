@@ -12,8 +12,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Em decisão com o usuário:** F18, trocar responsável ou fila pelo painel não deixa nota nem registro (sugestão: gravar o mesmo que "Transferir"). É o último que muda regra.
+- **Pronto e não publicado:** branch `feat/painel-registra-troca` (F18). Falta o OK para publicar e juntar na `main`. O banco e as funções não mudam.
 - **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F18. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
@@ -49,6 +48,13 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 31/12/2026 — Trocar responsável ou fila pelo painel deixa registro (NÃO PUBLICADO)
+- **Decisão do usuário em 31/12:** o painel grava a mesma nota interna e o mesmo `conversation_transferred` de "Transferir" (F18). As trocas passam a contar em "Transferidas" no relatório e a aparecer em Notificações.
+- **Como:** o painel usa `transferConversation` e `undoTransfer`, que agora também desfaz quando a troca foi para "sem responsável" ou "sem fila". `assignConversation` ficou sem uso e saiu.
+- **Desfazer** só vale se ninguém mexeu depois; senão, avisa.
+- **Testado:** com servidor falso, trocar responsável e fila, tirar a fila, desfazer cada um, mudança no meio, notas e registros. Tipos, 261 testes e build ok.
+- **Não testado:** no banco real.
+
 ### 31/12/2026 — Responder também inicia a pendente transferida (PUBLICADO)
 - **Decisão do usuário em 31/12:** quando o responsável responde a uma pendente que já é dele, ela vai para Abertas, com "Desfazer", como já acontecia com a sem responsável.
 - **Não inicia:** se o envio falhar, se a conversa já passou para outro ou se quem responde não é o responsável.
