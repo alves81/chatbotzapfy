@@ -25,6 +25,11 @@ const LOOKS_TECHNICAL = /\b(error|failed|invalid|cannot|undefined|null|exception
 export function friendlyError(e: unknown, fallback: string): string {
   const msg = String((e as { message?: unknown } | null)?.message ?? (typeof e === "string" ? e : "")).trim();
   if (!msg) return fallback;
+  // Validação do servidor (zod) chega como uma lista em JSON: nunca mostrar crua.
+  if (/^\[\s*\{/.test(msg)) {
+    const max = /"too_big"/.test(msg) && /"string"/.test(msg) ? /"maximum":\s*(\d+)/.exec(msg) : null;
+    return max ? `Texto longo demais. O limite é de ${Number(max[1]).toLocaleString("pt-BR")} caracteres.` : fallback;
+  }
   for (const [re, text] of RULES) if (re.test(msg)) return text;
   if (LOOKS_TECHNICAL.test(msg) && !/[À-ú]/.test(msg)) return fallback;
   return msg;

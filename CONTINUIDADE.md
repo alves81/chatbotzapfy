@@ -12,8 +12,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Próximo sugerido (sem OK ainda):** itens médios da segunda crítica que não mudam regra: F11 (texto acima de 4.000), F12 (microfone bloqueado), F20 (agendar no passado e rascunho que fica), F32 (barra "Respondendo a" cobre a última mensagem).
+- **Pronto e não publicado:** branch `fix/limite-microfone-agendar-resposta` (F11, F12, F20 e F32 da segunda crítica). Sem mudança no banco. Falta o OK do usuário para publicar e juntar na `main`.
+- **Próximo sugerido (sem OK ainda):** itens médios da segunda crítica que não mudam regra: F21 (foco ao fechar a busca), F24 (clicar fora apaga o texto da janela), F27 (botão de respostas rápidas) e F30 (dados falsos enquanto a conversa carrega).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
@@ -25,7 +25,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (232 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (244 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -48,6 +48,13 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 31/12/2026 — Limite de texto, microfone, agendamento e barra de resposta (NÃO PUBLICADO)
+- **Feito:** aviso e bloqueio acima de 4.000 caracteres (F11); orientação para liberar o microfone (F12); agendamento recusa horário que já passou, confirma com dia e hora e limpa o rascunho (F20); "Respondendo a" não cobre mais a última mensagem (F32).
+- **Mudança na tela Agendamentos:** a recusa no servidor vale lá também. Antes, "uma vez" com horário passado era aceito e saía na próxima execução.
+- **Testado:** com servidor falso, os quatro pontos, com recusa também no servidor, tema escuro e celular. Tipos, 244 testes e build ok.
+- **Não testado:** microfone realmente bloqueado (o erro foi simulado) e a tela Agendamentos com data passada.
+- **Não feito:** botão "Editar" no balão de envio que falhou, sugerido em F11.
+
 ### 31/12/2026 — Resposta recusada mantém o cliente esperando (PUBLICADO)
 - **Decisão do usuário em 31/12:** resposta que o WhatsApp recusou não encerra a espera. A contagem segue desde a primeira mensagem sem resposta, não recomeça.
 - **Feito:** `waitingSince` ignora mensagem nossa com status `error`. Vale para a lista, o filtro, a ordem e "Próxima ao fechar".

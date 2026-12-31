@@ -1,6 +1,8 @@
 import { plural } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
+import { lengthNotice } from "@/lib/message-limit";
+import { micErrorText } from "@/lib/mic-error";
 import { conversationLabel, listMove } from "@/lib/conversation-label";
 import { PENDING_COLOR, conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -362,6 +364,7 @@ function Page() {
   // Texto, citação e nota ficam presos à conversa em que começaram: trocar de cliente nunca os leva junto.
   const [drafts, setDrafts] = useState<Record<string, string>>(() => resume?.drafts ?? {});
   const draft = (selectedId && drafts[selectedId]) || "";
+  const draftSize = lengthNotice(draft);
   const setDraft = (text: string) => { if (selectedId) setDrafts((m) => withEntry(m, selectedId, text)); };
   const [replies, setReplies] = useState<Record<string, ReplyTarget>>(() => resume?.replies ?? {});
   const replyTo = (selectedId && replies[selectedId]) || null;
@@ -1059,7 +1062,7 @@ function Page() {
 
   const submitDraft = () => {
     const text = draft.trim();
-    if (!text || !selectedId) return;
+    if (!text || !selectedId || draftSize?.over) return;
     setDraft("");
     queueSend({ conversationId: selectedId, text, to: currentName, replyToId: replyTo?.id ?? null });
     setReplyTo(null);
@@ -1506,7 +1509,8 @@ function Page() {
       setRecStart(Date.now());
       setRecElapsed(0);
     } catch (e: any) {
-      toast.error(friendlyError(e, "Não foi possível acessar o microfone"));
+      const { title, help } = micErrorText(e);
+      toast.error(title, { description: help, duration: 10_000 });
     }
   };
 
@@ -2552,7 +2556,7 @@ function Page() {
                 {(unseen > 0 || landedIn === selectedId) && (
                   <Button
                     size="sm"
-                    className={`absolute left-1/2 h-8 -translate-x-1/2 rounded-full shadow-md ${replyTo ? "bottom-20" : "bottom-3"}`}
+                    className="absolute bottom-3 left-1/2 h-8 -translate-x-1/2 rounded-full shadow-md"
                     onClick={goToEnd}
                   >
                     <ArrowDown className="h-4 w-4" aria-hidden="true" /> {unseen === 0 ? "Ir para a última" : unseen === 1 ? "1 nova" : `${unseen} novas`}
@@ -2582,8 +2586,22 @@ function Page() {
                   className="hidden"
                   onChange={onPickFile}
                 />
-                {recordingHere && replyTo && (
-                  <QuotePreview quote={replyTo} prefix="Respondendo a " className="mb-2 rounded-md border bg-accent px-3 py-2" />
+                {/* Fica no fluxo: empurra as mensagens para cima, sem cobrir a última. */}
+                {replyTo && (
+                  <div className="mb-2 flex items-start gap-2 rounded-md border bg-accent px-3 py-2 text-xs">
+                    <QuotePreview quote={replyTo} prefix="Respondendo a " className="min-w-0 flex-1" />
+                    {!recordingHere && (
+                      <button
+                        type="button"
+                        className="-my-0.5 -mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label="Cancelar resposta"
+                        title="Cancelar resposta (Esc)"
+                        onClick={() => setReplyTo(null)}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 )}
                 {recordingHere ? (
                   <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
@@ -2640,20 +2658,6 @@ function Page() {
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {replyTo && !qrOpen && (
-                        <div className="absolute bottom-full left-0 right-0 z-10 mb-2 flex items-start gap-2 rounded-md border bg-accent px-3 py-2 text-xs shadow-sm">
-                          <QuotePreview quote={replyTo} prefix="Respondendo a " className="flex-1" />
-                          <button
-                            type="button"
-                            className="-my-0.5 -mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            aria-label="Cancelar resposta"
-                            title="Cancelar resposta (Esc)"
-                            onClick={() => setReplyTo(null)}
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                      )}
                       {qrOpen && (
                         <div
                           id="quick-replies"
@@ -2699,6 +2703,8 @@ function Page() {
                         onPaste={onPasteFile}
                         placeholder={isMobile ? "Mensagem" : "Escreva uma mensagem… ( / para respostas rápidas)"}
                         aria-label="Mensagem"
+                        aria-invalid={!!draftSize?.over}
+                        aria-describedby={draftSize ? "composer-size" : undefined}
                         aria-controls={qrOpen ? "quick-replies" : undefined}
                         aria-expanded={qrOpen}
                         value={draft}
@@ -2734,6 +2740,7 @@ function Page() {
                         size="icon"
                         className="h-11 w-11 shrink-0 rounded-full"
                         onClick={submitDraft}
+                        disabled={draftSize?.over}
                         aria-label="Enviar"
                       >
                         <Send className="h-4 w-4" />
@@ -2750,8 +2757,9 @@ function Page() {
                       </Button>
                     )}
                   </div>
-
-
+                )}
+                {draftSize && !recordingHere && (
+                  <p id="composer-size" role="status" className={`mt-1.5 text-xs ${draftSize.over ? "text-destructive" : "text-muted-foreground"}`}>{draftSize.text}</p>
                 )}
               </div>
               <Dialog
@@ -3016,6 +3024,7 @@ function Page() {
             "Contato"
           }
           initialText={draft}
+          onScheduled={() => setDraft("")}
         />
       )}
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>

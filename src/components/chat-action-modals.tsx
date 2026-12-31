@@ -26,14 +26,12 @@ import {
 import { mediaKind } from "@/components/last-message";
 import { contactQuery, recentTargets, searchTargets, type ForwardTarget } from "@/lib/forward-targets";
 import { createSchedule } from "@/lib/schedules.functions";
+import { describeWhen, isPastWhen, PAST_WHEN_MSG, spInputValue } from "@/lib/schedule-when";
+import { lengthNotice } from "@/lib/message-limit";
 
 /* -------------------- Schedule Message Modal -------------------- */
 
-function nowLocalIso() {
-  const d = new Date(Date.now() + 5 * 60000); // +5 min
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+const inFiveMinutes = () => spInputValue(new Date(Date.now() + 5 * 60_000));
 
 export function ScheduleMessageModal({
   open,
@@ -42,6 +40,7 @@ export function ScheduleMessageModal({
   instanceId,
   contactLabel,
   initialText,
+  onScheduled,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -49,21 +48,26 @@ export function ScheduleMessageModal({
   instanceId: string;
   contactLabel: string;
   initialText?: string;
+  onScheduled?: () => void;
 }) {
   const createFn = useServerFn(createSchedule);
-  const [when, setWhen] = useState<string>(nowLocalIso());
+  const [when, setWhen] = useState<string>(inFiveMinutes);
   const [text, setText] = useState<string>(initialText ?? "");
 
   useEffect(() => {
     if (open) {
-      setWhen(nowLocalIso());
+      setWhen(inFiveMinutes());
       setText(initialText ?? "");
     }
   }, [open, initialText]);
 
+  const past = isPastWhen(when);
+  const size = lengthNotice(text);
+
   const mut = useMutation({
     mutationFn: () => {
-      // "YYYY-MM-DDTHH:MM" local
+      if (isPastWhen(when)) throw new Error(PAST_WHEN_MSG);
+      // "YYYY-MM-DDTHH:MM" em São Paulo
       const [date, time] = when.split("T");
       return createFn({
         data: {
@@ -77,8 +81,9 @@ export function ScheduleMessageModal({
       });
     },
     onSuccess: () => {
-      toast.success("Mensagem agendada");
+      toast.success("Mensagem agendada", { description: `${contactLabel}: ${describeWhen(when)}` });
       onOpenChange(false);
+      onScheduled?.();
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao agendar")),
   });
@@ -99,8 +104,14 @@ export function ScheduleMessageModal({
             <Input id="schedule-when"
               type="datetime-local"
               value={when}
+              min={spInputValue(new Date())}
               onChange={(e) => setWhen(e.target.value)}
+              aria-invalid={past}
+              aria-describedby="schedule-when-info"
             />
+            <p id="schedule-when-info" role="status" className={`mt-1 text-xs ${past ? "text-destructive" : "text-muted-foreground"}`}>
+              {past ? PAST_WHEN_MSG : when ? `Envia ${describeWhen(when)}` : "Escolha a data e a hora."}
+            </p>
           </div>
           <div>
             <Label htmlFor="schedule-text" className="text-xs">Mensagem</Label>
@@ -109,7 +120,12 @@ export function ScheduleMessageModal({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Escreva a mensagem que será enviada…"
+              aria-invalid={!!size?.over}
+              aria-describedby={size ? "schedule-text-size" : undefined}
             />
+            {size && (
+              <p id="schedule-text-size" role="status" className={`mt-1 text-xs ${size.over ? "text-destructive" : "text-muted-foreground"}`}>{size.text}</p>
+            )}
           </div>
         </div>
         <DialogFooter>
@@ -118,7 +134,7 @@ export function ScheduleMessageModal({
           </Button>
           <Button
             onClick={() => mut.mutate()}
-            disabled={!text.trim() || !when || mut.isPending}
+            disabled={!text.trim() || !when || past || !!size?.over || mut.isPending}
           >
             {mut.isPending ? "Agendando…" : "Agendar"}
           </Button>

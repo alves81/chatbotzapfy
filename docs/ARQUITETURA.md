@@ -145,6 +145,12 @@ docs/                      documentação
 - O motivo da recusa não é guardado em `messages`: precisaria de coluna nova.
 - A recusada não conta como resposta em `waiting_since`: o cliente continua em "Esperando resposta", desde quando já esperava.
 
+### Limite de texto, microfone, agendamento e barra de resposta
+- **Texto longo:** o servidor aceita até 4.000 caracteres (`MESSAGE_MAX`, em `src/lib/message-limit.ts`). O campo mostra a contagem a partir de 3.800 e, acima do limite, diz quanto tirar e não envia. Erro de validação do servidor nunca aparece em JSON (`friendlyError`).
+- **Microfone:** `micErrorText` (`src/lib/mic-error.ts`) separa bloqueio do navegador, bloqueio do sistema, falta de microfone e uso por outro programa.
+- **Agendar:** data e hora sempre no horário de São Paulo (`src/lib/schedule-when.ts`), inclusive a sugestão inicial. A janela recusa horário que já passou, e `createSchedule` também, para as duas telas que agendam (o servidor tolera 1 minuto a mais). Depois de agendar, o rascunho da conversa é limpo.
+- **"Respondendo a":** fica no fluxo, acima do campo, e empurra as mensagens; não cobre a última.
+
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
 - Consultas com lista de ids: no máximo 50 por vez (`inChunks` e `chunk`, em `src/lib/in-chunks.ts`). Vale para ler, alterar e apagar. Para filtrar por etiqueta, usar a junção `contact_tags!inner`, sem lista de ids. Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.

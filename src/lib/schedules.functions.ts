@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isPastWhen, PAST_WHEN_MSG } from "./schedule-when";
 
 const scheduleSchema = z.object({
   contact_id: z.string().uuid(),
@@ -115,6 +116,9 @@ export const createSchedule = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => scheduleSchema.parse(input))
   .handler(async ({ data, context }) => {
     const profile = await getProfile(context.supabase, String(context.userId));
+    if (data.schedule_type === "once" && data.scheduled_date && isPastWhen(`${data.scheduled_date}T${data.scheduled_time}`, new Date(), 60_000)) {
+      throw new Error(PAST_WHEN_MSG);
+    }
     if (!data.template_id && !data.message) {
       throw new Error("Selecione um modelo ou digite uma mensagem");
     }
