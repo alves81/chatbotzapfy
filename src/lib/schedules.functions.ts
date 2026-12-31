@@ -193,12 +193,34 @@ export const cancelSchedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: z.string().uuid().parse(input.id) }))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    // Só o que ainda não saiu: o envio reserva o agendamento por instantes (locked_until).
+    const { data: rows, error } = await context.supabase
       .from("schedules")
       .update({ status: "cancelled", next_run_at: null })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("status", "pending")
+      .or(`locked_until.is.null,locked_until.lt.${new Date().toISOString()}`)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Não deu para cancelar: a mensagem já saiu, está saindo agora ou já foi cancelada.");
     return { ok: true };
+  });
+
+/** Agendamentos de um contato que ainda vão sair, para o painel do Atendimento. */
+export const listContactSchedules = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { contact_id: string }) => ({ contact_id: z.string().uuid().parse(input.contact_id) }))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await context.supabase
+      .from("schedules")
+      .select("id, message, schedule_type, scheduled_date, scheduled_time, weekly_days, monthly_day, next_run_at, templates(name), creator:users!schedules_created_by_fkey(name)")
+      .eq("contact_id", data.contact_id)
+      .eq("status", "pending")
+      .is("campaign_id", null)
+      .order("next_run_at", { ascending: true, nullsFirst: false })
+      .limit(20);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
   });
 
 export const listScheduleExecutions = createServerFn({ method: "POST" })

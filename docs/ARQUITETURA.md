@@ -157,6 +157,12 @@ docs/                      documentação
 - **Respostas rápidas:** botão de raio no campo vazio, ou "/". Some com texto digitado, porque o modelo substitui o texto. Mostra até 50, e "/" sozinho não é enviado.
 - **Fechar a busca da conversa** (Esc, "x" ou lupa) devolve o cursor ao campo de mensagem.
 
+### Vários arquivos, agendadas, avisos e topo da lista
+- **Vários arquivos:** escolher, colar ou arrastar até 10 de uma vez, 50 MB cada (`src/lib/attachments.ts`, `AttachmentDialog`). Cada um tem a própria legenda e vira uma mensagem, na ordem; a citação vai só no primeiro. Se um falhar, o envio para, e ele e os seguintes ficam na janela.
+- **Agendadas:** o painel do contato lista o que ainda vai sair (`ContactSchedules`, `listContactSchedules`), com cancelar. Campanha não aparece ali. `cancelSchedule` só cancela o que está pendente e não está sendo enviado naquele instante.
+- **Avisos:** no Atendimento, abrem sobre o começo das mensagens (ou da lista, no celular), não sobre o cabeçalho: `useToastsBelow` define `--toast-top` e `--toast-right`, usados no `Toaster`. Nas outras telas, no canto de sempre.
+- **Topo da lista:** "Esperando" e as filas ficam numa linha só, que rola para o lado. Ao selecionar conversas, só os filtros ligados continuam à vista.
+
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
 - Consultas com lista de ids: no máximo 50 por vez (`inChunks` e `chunk`, em `src/lib/in-chunks.ts`). Vale para ler, alterar e apagar. Para filtrar por etiqueta, usar a junção `contact_tags!inner`, sem lista de ids. Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.

@@ -3,6 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { friendlyError } from "@/lib/friendly-error";
 import { lengthNotice } from "@/lib/message-limit";
 import { keepIfDirty } from "@/lib/keep-dialog";
+import { selectFiles, type Attachment, type AttachmentKind } from "@/lib/attachments";
+import { useToastsBelow } from "@/hooks/use-toasts-below";
+import { AttachmentDialog } from "@/components/attachment-dialog";
+import { ContactSchedules, contactSchedulesKey } from "@/components/contact-schedules";
 import { micErrorText } from "@/lib/mic-error";
 import { conversationLabel, listMove } from "@/lib/conversation-label";
 import { PENDING_COLOR, conversationStatusLabel, isAutomatedOrigin, messageOriginLabel, messageStatusLabel } from "@/lib/labels";
@@ -524,19 +528,19 @@ function Page() {
 
 
   // Attachment (image/video/document/audio file) preview state
-  const [pending, setPending] = useState<{
-    file: File;
-    kind: "image" | "video" | "document" | "audio";
-    previewUrl: string;
-  } | null>(null);
-  const [pendingCaption, setPendingCaption] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [sendingFile, setSendingFile] = useState<{ current: number; total: number } | null>(null);
+  const uploading = sendingFile !== null;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const pickKindRef = useRef<"image" | "video" | "document" | "audio">("image");
-
-  useEffect(() => () => {
-    if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
-  }, [pending]);
+  const pickKindRef = useRef<AttachmentKind>("image");
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
+  useEffect(() => () => attachmentsRef.current.forEach((a) => URL.revokeObjectURL(a.previewUrl)), []);
+  const dropAttachments = (list: Attachment[]) => {
+    const ids = new Set(list.map((a) => a.id));
+    list.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+    setAttachments((all) => all.filter((a) => !ids.has(a.id)));
+  };
 
   // Live audio recording state
   const recRef = useRef<{ mr: MediaRecorder; chunks: Blob[]; stream: MediaStream; conversationId: string; name: string } | null>(null);
@@ -808,7 +812,7 @@ function Page() {
       setResending((s) => new Set([...s].filter((x) => x !== m.id)));
     }
   };
-  useUpdateGuard(recording || uploading || !!pending || !!replyTo || selectMode || convSelectMode, () => {
+  useUpdateGuard(recording || uploading || attachments.length > 0 || !!replyTo || selectMode || convSelectMode, () => {
     saveResume(authId, { ...work, reloading: true });
     // O endereço pode apontar para outra conversa, aberta antes por um link.
     window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -1241,6 +1245,25 @@ function Page() {
   const sortedConvs = useMemo(() => filterByQueue(sortedAll, queueFilter?.id ?? null), [sortedAll, queueFilter]);
   const waitingCount = useMemo(() => sortedConvs.filter((c) => c.waiting_since).length, [sortedConvs]);
   const queueSegments = useMemo(() => segmentsByQueue(sortedAll, queueFilter), [sortedAll, queueFilter]);
+  // Ao selecionar conversas, ficam só os filtros ligados: a barra de ações precisa do espaço.
+  const showWaiting = canFilterWaiting && (waitingActive || (waitingCount > 0 && !convSelectMode));
+  const showQueues = !!queueFilter || (queueSegments.length > 1 && !convSelectMode);
+  const waitingPill = (
+    <button
+      type="button"
+      aria-pressed={waitingActive}
+      aria-label={`Esperando resposta: ${waitingCount}`}
+      onClick={() => setWaitingOnly((v) => !v)}
+      title={waitingActive ? "Mostrar todas as conversas" : "Mostrar só quem espera resposta, da espera mais longa para a mais curta"}
+      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        waitingActive ? "border-primary bg-primary/10 text-foreground dark:bg-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      }`}
+    >
+      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+      {showQueues ? "Esperando" : "Esperando resposta"} <span className="font-semibold tabular-nums text-foreground">{waitingCount}</span>
+      {waitingActive && <X className="h-3.5 w-3.5" aria-hidden="true" />}
+    </button>
+  );
   // Resultados da busca que a aba ou a fila escolhida esconderia.
   const otherConvs = useMemo(() => {
     if (!listTerm) return [];
@@ -1250,6 +1273,7 @@ function Page() {
   const listed = useMemo(() => [...sortedConvs, ...otherConvs], [sortedConvs, otherConvs]);
   // A lista é uma parada só no Tab; as setas andam nela sem abrir (abrir marca como lida).
   const listRef = useRef<HTMLDivElement>(null);
+  useToastsBelow(selectedId ? scrollRef : isMobile ? listRef : null);
   const [listFocusId, setListFocusId] = useState<string | null>(null);
   const inList = (id: string | null) => !!id && listed.some((c) => c.id === id);
   const tabStopId = inList(listFocusId) ? listFocusId : inList(selectedId) ? selectedId : (listed[0]?.id ?? null);
@@ -1344,7 +1368,7 @@ function Page() {
   });
 
   // --- Attachment / audio helpers ------------------------------------------------
-  const openPicker = (kind: "image" | "video" | "document" | "audio") => {
+  const openPicker = (kind: AttachmentKind) => {
     pickKindRef.current = kind;
     const el = fileInputRef.current;
     if (!el) return;
@@ -1361,38 +1385,31 @@ function Page() {
   };
 
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) previewFile(file, pickKindRef.current);
+    previewFiles(Array.from(e.target.files ?? []), pickKindRef.current);
   };
 
-  const previewFile = (file: File, kind: "image" | "video" | "document" | "audio") => {
-    if (file.size > 50 * 1024 * 1024) {
-      toast.error("Arquivo maior que 50MB.");
-      return;
-    }
-    const previewUrl = URL.createObjectURL(file);
-    setPending({ file, kind, previewUrl });
-    setPendingCaption("");
+  const previewFiles = (files: File[], kind?: AttachmentKind) => {
+    if (uploading || !files.length) return;
+    const { accepted, warnings } = selectFiles(files);
+    warnings.forEach((w) => toast.warning(w));
+    setAttachments(
+      accepted.map((file) => ({
+        id: crypto.randomUUID(), file, kind: kind ?? kindOfFile(file.type), previewUrl: URL.createObjectURL(file), caption: "",
+      })),
+    );
   };
 
   const onPasteFile = (e: React.ClipboardEvent) => {
     const files = pastedFiles(e.clipboardData);
     if (!files.length) return;
     e.preventDefault();
-    previewFirst(files);
-  };
-
-  const previewFirst = (files: File[]) => {
-    if (uploading) return;
-    const kind = kindOfFile(files[0].type);
-    if (files.length > 1) toast.info(`Só o primeiro dos ${files.length} arquivos entrou. Envie um por vez.`);
-    previewFile(files[0], kind);
+    previewFiles(files);
   };
 
   // Arrastar arquivo do computador para a conversa aberta.
   const [dropping, setDropping] = useState(false);
   const innerDragRef = useRef(false);
-  const canDrop = !!selectedId && !recordingHere && !uploading && !pending;
+  const canDrop = !!selectedId && !recordingHere && !uploading && !attachments.length;
   const isFileDrag = (e: { dataTransfer: DataTransfer | null }) => !innerDragRef.current && !!e.dataTransfer?.types.includes("Files");
   useEffect(() => {
     // Fora da conversa, soltar um arquivo abriria ele no lugar do Zapin e perderia os rascunhos.
@@ -1432,7 +1449,7 @@ function Page() {
       setDropping(false);
       if (hasFolder(e.dataTransfer.items)) return void toast.info("Não dá para enviar uma pasta. Arraste o arquivo.");
       const files = Array.from(e.dataTransfer.files);
-      if (files.length) previewFirst(files);
+      previewFiles(files);
     },
   };
 
@@ -1456,46 +1473,43 @@ function Page() {
   const clearReply = (conversationId: string, id: string | undefined) =>
     setReplies((m) => (m[conversationId]?.id === id ? withEntry(m, conversationId, null) : m));
 
-  const sendPending = async () => {
-    if (!pending || !selectedId) return;
-    setUploading(true);
+  const sendAttachments = async () => {
+    const id = selectedId;
+    if (!attachments.length || !id || uploading) return;
+    const list = attachments;
+    let sent = 0;
+    // A citação vai só no primeiro arquivo.
+    let quoted = replyTo?.id;
     try {
-      const path = await uploadToBucket(pending.file, pending.kind);
-      if (pending.kind === "audio") {
-        const r: any = await sendAudioFn({
-          data: {
-            conversation_id: selectedId,
-            storage_path: path,
-            mime_type: pending.file.type || undefined,
-            reply_to_message_id: replyTo?.id ?? null,
-          },
-        });
-        autoTranscribe(r?.message_id, selectedId);
-        claimedByReply(r, selectedId, currentName);
-      } else {
-        const r = await sendMediaFn({
-          data: {
-            conversation_id: selectedId,
-            storage_path: path,
-            mediatype: pending.kind,
-            caption: pendingCaption.trim() || undefined,
-            file_name: pending.file.name,
-            mime_type: pending.file.type || undefined,
-            reply_to_message_id: replyTo?.id ?? null,
-          },
-        });
-        claimedByReply(r, selectedId, currentName);
+      for (const a of list) {
+        setSendingFile({ current: sent + 1, total: list.length });
+        const path = await uploadToBucket(a.file, a.kind);
+        const common = { conversation_id: id, storage_path: path, mime_type: a.file.type || undefined, reply_to_message_id: quoted ?? null };
+        if (a.kind === "audio") {
+          const r: any = await sendAudioFn({ data: common });
+          autoTranscribe(r?.message_id, id);
+          claimedByReply(r, id, currentName);
+        } else {
+          const r = await sendMediaFn({ data: { ...common, mediatype: a.kind, caption: a.caption.trim() || undefined, file_name: a.file.name } });
+          claimedByReply(r, id, currentName);
+        }
+        sent++;
+        clearReply(id, quoted);
+        quoted = undefined;
+        dropAttachments([a]);
       }
-      clearReply(selectedId, replyTo?.id);
-      URL.revokeObjectURL(pending.previewUrl);
-      setPending(null);
-      setPendingCaption("");
-      qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
-      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
     } catch (e: any) {
-      toast.error(friendlyError(e, "Falha ao enviar arquivo"));
+      // O que já saiu sai da janela; o que falhou e os seguintes ficam para tentar de novo.
+      const { name } = list[sent].file;
+      toast.error(friendlyError(e, "Falha ao enviar arquivo"), {
+        description: list.length > 1 ? `Parou em "${name}": ${sent} de ${list.length} enviados. Os que faltam continuam na janela.` : undefined,
+      });
     } finally {
-      setUploading(false);
+      setSendingFile(null);
+      if (sent) {
+        qc.invalidateQueries({ queryKey: ["inbox-msgs", id] });
+        qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+      }
     }
   };
 
@@ -1711,6 +1725,7 @@ function Page() {
         </Select>
       </div>
 
+      {(conv as any).contact_id && <ContactSchedules key={(conv as any).contact_id} contactId={(conv as any).contact_id} />}
       <div className="border-t pt-3">
         <p className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-muted-foreground">
           <StickyNote className="h-3 w-3" /> Notas internas
@@ -1987,40 +2002,32 @@ function Page() {
             )}
 
 
-            {(mine || (canFilterWaiting && (waitingActive || waitingCount > 0))) && (
-            <div className="mb-0! flex flex-wrap gap-1.5">
-            {/* Filtro lembrado entre visitas: sempre à vista, para ninguém achar que a lista está vazia. */}
-            {mine && (
-              <button
-                type="button"
-                aria-pressed
-                onClick={() => chooseMine(false)}
-                title="Mostrar também as conversas dos outros e as sem responsável"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/20"
-              >
-                <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                Só as minhas <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+            {(mine || (showWaiting && !showQueues)) && (
+              <div className="mb-0! flex flex-wrap gap-1.5">
+                {/* Filtro lembrado entre visitas: sempre à vista, para ninguém achar que a lista está vazia. */}
+                {mine && (
+                  <button
+                    type="button"
+                    aria-pressed
+                    onClick={() => chooseMine(false)}
+                    title="Mostrar também as conversas dos outros e as sem responsável"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/20"
+                  >
+                    <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                    Só as minhas <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+                {showWaiting && !showQueues && waitingPill}
+              </div>
             )}
-            {canFilterWaiting && (waitingActive || waitingCount > 0) && (
-              <button
-                type="button"
-                aria-pressed={waitingActive}
-                onClick={() => setWaitingOnly((v) => !v)}
-                title={waitingActive ? "Mostrar todas as conversas" : "Mostrar só quem espera resposta, da espera mais longa para a mais curta"}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  waitingActive ? "border-primary bg-primary/10 text-foreground dark:bg-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                Esperando resposta <span className="font-semibold tabular-nums text-foreground">{waitingCount}</span>
-                {waitingActive && <X className="h-3.5 w-3.5" aria-hidden="true" />}
-              </button>
-            )}
-            </div>
-            )}
-            {(queueSegments.length > 1 || queueFilter) && (
-              <QueueFiberBar segments={queueSegments} selectedId={queueFilter?.id ?? null} onSelect={chooseQueue} className="mt-3" />
+            {showQueues && (
+              <QueueFiberBar
+                segments={queueSegments}
+                selectedId={queueFilter?.id ?? null}
+                onSelect={chooseQueue}
+                lead={showWaiting ? waitingPill : undefined}
+                className="mt-2.5"
+              />
             )}
           </div>
           <div
@@ -2616,6 +2623,7 @@ function Page() {
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   className="hidden"
                   onChange={onPickFile}
                 />
@@ -2810,93 +2818,15 @@ function Page() {
                   <p id="composer-size" role="status" className={`mt-1.5 text-xs ${draftSize.over ? "text-destructive" : "text-muted-foreground"}`}>{draftSize.text}</p>
                 )}
               </div>
-              <Dialog
-                open={!!pending}
-                onOpenChange={(o) => {
-                  if (!o && pending) {
-                    URL.revokeObjectURL(pending.previewUrl);
-                    setPending(null);
-                    setPendingCaption("");
-                  }
-                }}
-              >
-                <DialogContent {...keepIfDirty(uploading || !!pendingCaption.trim())}>
-                  <DialogHeader>
-                    <DialogTitle>
-                      Enviar{" "}
-                      {pending?.kind === "image"
-                        ? "imagem"
-                        : pending?.kind === "video"
-                          ? "vídeo"
-                          : pending?.kind === "audio"
-                            ? "áudio"
-                            : "documento"}
-                    </DialogTitle>
-                  </DialogHeader>
-                  {replyTo && <QuotePreview quote={replyTo} prefix="Respondendo a " className="rounded-md border bg-accent px-3 py-2" />}
-                  {pending?.kind === "image" && (
-                    <img
-                      src={pending.previewUrl}
-                      alt=""
-                      className="max-h-72 w-full rounded object-contain"
-                    />
-                  )}
-                  {pending?.kind === "video" && (
-                    <video
-                      src={pending.previewUrl}
-                      controls
-                      className="max-h-72 w-full rounded"
-                    />
-                  )}
-                  {pending?.kind === "audio" && (
-                    <div className="space-y-2 rounded border p-3">
-                      <p className="truncate text-sm font-medium" title={pending.file.name}>{pending.file.name}</p>
-                      <AudioPlayer src={pending.previewUrl} />
-                      <p className="text-xs text-muted-foreground">O WhatsApp não aceita legenda em áudio.</p>
-                    </div>
-                  )}
-                  {pending?.kind === "document" && (
-                    <div className="flex items-center gap-2 rounded border p-3 text-sm">
-                      <FileText className="h-5 w-5" />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{pending.file.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {(pending.file.size / 1024).toFixed(1)} KB
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {(pending?.kind === "image" || pending?.kind === "video") && (
-                    <Textarea
-                      rows={2}
-                      placeholder="Legenda (opcional)"
-                      value={pendingCaption}
-                      onChange={(e) => setPendingCaption(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-                        e.preventDefault();
-                        if (!uploading) void sendPending();
-                      }}
-                    />
-                  )}
-                  <DialogFooter>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        if (pending) URL.revokeObjectURL(pending.previewUrl);
-                        setPending(null);
-                        setPendingCaption("");
-                      }}
-                      disabled={uploading}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button onClick={sendPending} disabled={uploading}>
-                      {uploading ? "Enviando…" : "Enviar"}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <AttachmentDialog
+                items={attachments}
+                sending={sendingFile}
+                replyTo={replyTo}
+                onCaption={(id, caption) => setAttachments((l) => l.map((a) => (a.id === id ? { ...a, caption } : a)))}
+                onRemove={(id) => dropAttachments(attachments.filter((a) => a.id === id))}
+                onCancel={() => dropAttachments(attachments)}
+                onSend={() => void sendAttachments()}
+              />
             </>
           )}
         </div>
@@ -3072,7 +3002,10 @@ function Page() {
             "Contato"
           }
           initialText={draft}
-          onScheduled={() => setDraft("")}
+          onScheduled={() => {
+            setDraft("");
+            qc.invalidateQueries({ queryKey: contactSchedulesKey((conv as any).contact_id) });
+          }}
         />
       )}
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>

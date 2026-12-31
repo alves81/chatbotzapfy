@@ -25,3 +25,20 @@ export function describeWhen(when: string, now = new Date()): string {
 }
 
 export const PAST_WHEN_MSG = "Essa data e hora já passaram. Escolha um horário futuro.";
+
+const WEEK = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** Quando a mensagem agendada sai, também para as que se repetem. */
+export function scheduleLabel(
+  s: { schedule_type: string; scheduled_date?: string | null; scheduled_time?: string | null; weekly_days?: unknown; monthly_day?: number | null },
+  now = new Date(),
+): string {
+  const time = (s.scheduled_time ?? "").slice(0, 5);
+  if (s.schedule_type === "daily") return `todo dia, às ${time}`;
+  if (s.schedule_type === "weekly") {
+    const days = Array.isArray(s.weekly_days) ? s.weekly_days.map((d) => WEEK[Number(d)]).filter(Boolean) : [];
+    return `toda semana${days.length ? ` (${days.join(", ")})` : ""}, às ${time}`;
+  }
+  if (s.schedule_type === "monthly") return `todo dia ${s.monthly_day ?? 1} do mês, às ${time}`;
+  return s.scheduled_date ? describeWhen(`${s.scheduled_date}T${time}`, now) : `às ${time}`;
+}

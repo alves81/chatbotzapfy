@@ -127,6 +127,10 @@ function Page() {
       toast.success("Cancelado");
       qc.invalidateQueries({ queryKey: ["schedules"] });
     },
+    onError: (e) => {
+      toast.error(friendlyError(e, "Não foi possível cancelar"));
+      qc.invalidateQueries({ queryKey: ["schedules"] });
+    },
   });
 
   const fmtDate = (iso: string | null) =>

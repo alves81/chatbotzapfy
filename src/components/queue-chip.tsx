@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { QueueSegment } from "@/lib/queue-filter";
 import { cn } from "@/lib/utils";
@@ -23,15 +24,44 @@ export function QueueFiberBar({
   segments,
   selectedId,
   onSelect,
+  lead,
   className,
 }: {
   segments: QueueSegment[];
   selectedId: string | null;
   onSelect: (segment: QueueSegment | null) => void;
+  /** Outro filtro, antes das filas, na mesma linha. */
+  lead?: ReactNode;
   className?: string;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  // Uma linha só: as filas que não cabem ficam à direita, ao rolar, com o fim esmaecido.
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const measure = () => setMore(row.scrollWidth - row.scrollLeft - row.clientWidth > 4);
+    const wheel = (e: WheelEvent) => {
+      if (e.deltaX || row.scrollWidth <= row.clientWidth) return;
+      e.preventDefault();
+      row.scrollLeft += e.deltaY;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    row.addEventListener("scroll", measure);
+    row.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      observer.disconnect();
+      row.removeEventListener("scroll", measure);
+      row.removeEventListener("wheel", wheel);
+    };
+  }, [segments]);
+  useEffect(() => {
+    rowRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedId]);
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn("space-y-1.5", className)}>
       <div className="flex h-1.5 gap-0.5" aria-hidden="true">
         {segments.filter((s) => s.count > 0).map((s) => (
           <span
@@ -41,7 +71,18 @@ export function QueueFiberBar({
           />
         ))}
       </div>
-      <div className="-mx-1.5 flex flex-wrap" role="group" aria-label="Filtrar por fila">
+      <div className="flex items-center gap-1">
+      {lead}
+      <div
+        ref={rowRef}
+        className={cn(
+          "-mr-1.5 flex min-w-0 flex-1 overflow-x-auto py-0.5 [scrollbar-width:none]",
+          !lead && "-ml-1.5",
+          more && "[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]",
+        )}
+        role="group"
+        aria-label="Filtrar por fila"
+      >
         {segments.map((s) => {
           const on = s.id === selectedId;
           return (
@@ -52,7 +93,7 @@ export function QueueFiberBar({
               title={on ? "Mostrar todas as filas" : `Mostrar só ${s.name}`}
               onClick={() => onSelect(on ? null : s)}
               className={cn(
-                "inline-flex min-h-6 max-w-full items-center gap-1 rounded-md px-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex min-h-6 max-w-full shrink-0 items-center gap-1 rounded-md px-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
@@ -62,6 +103,7 @@ export function QueueFiberBar({
             </button>
           );
         })}
+      </div>
       </div>
     </div>
   );

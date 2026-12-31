@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeWhen, isPastWhen, spInputValue } from "./schedule-when";
+import { describeWhen, isPastWhen, scheduleLabel, spInputValue } from "./schedule-when";
 
 const now = new Date("2026-12-31T17:30:40Z"); // 14:30:40 em São Paulo
 
@@ -20,6 +20,13 @@ describe("agendamento no horário de São Paulo", () => {
   });
   it("não acusa campo vazio como passado", () => {
     expect(isPastWhen("", now)).toBe(false);
+  });
+  it("descreve os que se repetem", () => {
+    const base = { scheduled_time: "09:00:00" };
+    expect(scheduleLabel({ ...base, schedule_type: "once", scheduled_date: "2026-12-31" }, now)).toBe("quinta-feira, 31/12, às 09:00");
+    expect(scheduleLabel({ ...base, schedule_type: "daily" })).toBe("todo dia, às 09:00");
+    expect(scheduleLabel({ ...base, schedule_type: "weekly", weekly_days: [1, 3] })).toBe("toda semana (seg, qua), às 09:00");
+    expect(scheduleLabel({ ...base, schedule_type: "monthly", monthly_day: 5 })).toBe("todo dia 5 do mês, às 09:00");
   });
   it("descreve o dia, com o ano só quando muda", () => {
     expect(describeWhen("2026-12-31T15:00", now)).toBe("quinta-feira, 31/12, às 15:00");

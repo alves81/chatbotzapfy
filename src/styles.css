@@ -162,3 +162,8 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Com uma janela aberta, os avisos voltam para o canto, para não cobrir o título e o "x" dela. */
+:root:has([role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]) {
+  --toast-right: 24px !important;
+}

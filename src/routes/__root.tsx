@@ -132,7 +132,13 @@ function RootComponent() {
         <AuthProvider>
           <TooltipProvider>
             <Outlet />
-            <Toaster richColors position="top-right" />
+            {/* A tela pode descer os avisos para não cobrir o próprio cabeçalho (useToastsBelow). */}
+            <Toaster
+              richColors
+              position="top-right"
+              offset={{ top: "var(--toast-top, 24px)", right: "var(--toast-right, 24px)" }}
+              mobileOffset={{ top: "var(--toast-top, 16px)" }}
+            />
           </TooltipProvider>
         </AuthProvider>
       </ThemeProvider>
