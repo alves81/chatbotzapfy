@@ -6,13 +6,13 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `5ba37eb` (troca pelo painel deixa registro, publicado em 31/12/2026 às 18:50 UTC, 15:50 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `ef63144` (clique duplo, busca e janela de transferir, publicado em 31/12/2026 às 19:01 UTC, 16:01 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** branch `feat/itens-leves-1` (F10, F35, F36 e F40). Falta o OK para publicar e juntar na `main`. O banco e as funções não mudam.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
 - **Próximo sugerido (sem OK ainda):** os itens que mudam regra acabaram. Restam os leves da segunda crítica: F28, F37, F38, F39, F41 e F62.
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
@@ -48,7 +48,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Clique duplo, busca e janela de transferir (NÃO PUBLICADO)
+### 31/12/2026 — Clique duplo, busca e janela de transferir (PUBLICADO)
 - **Clique duplo (F10):** o botão principal do cabeçalho ignora cliques por 800 ms depois de trocar de ação na mesma conversa. Pegar e Iniciar ficam travados até a tela mostrar a situação nova. Alt+C não tem espera.
 - **Busca (F35, F36):** o campo diz "Nome, nº, mensagem", com reticências quando não cabe e a frase inteira na dica. Durante a busca, as abas contam os resultados.
 - **Transferir (F40):** filas com a cor; responsável e fila atuais aparecem marcados e não podem ser escolhidos. Em massa, não há marca.
