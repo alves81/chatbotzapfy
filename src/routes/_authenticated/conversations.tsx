@@ -559,10 +559,12 @@ function Page() {
   // Com o tempo real conectado, a tela é atualizada pelos eventos; a consulta periódica vira só reserva.
   const [live, setLive] = useState(false);
   const online = useSyncExternalStore((cb) => onlineManager.subscribe(cb), () => onlineManager.isOnline(), () => true);
+  // Pendente quase nunca tem responsável: com "Apenas as minhas", esta aba mostra também as sem responsável.
+  const withUnowned = mine && filter === "pending";
   const convsQuery = useQuery({
     // Com busca, vêm as conversas de todas as abas; a tela separa as que estão fora da aba aberta.
-    queryKey: ["inbox-convs", listTerm ? "all" : filter, mine, listTerm, showGroups],
-    queryFn: () => listFn({ data: { status: listTerm ? "all" : filter, mine, q: listTerm, show_groups: showGroups } }),
+    queryKey: ["inbox-convs", listTerm ? "all" : filter, mine, listTerm, showGroups, withUnowned],
+    queryFn: () => listFn({ data: { status: listTerm ? "all" : filter, mine, with_unowned: withUnowned, q: listTerm, show_groups: showGroups } }),
     refetchInterval: live ? LIVE_POLL_MS : 5000,
   });
   const convs = convsQuery.data ?? [];
@@ -2009,11 +2011,11 @@ function Page() {
                     type="button"
                     aria-pressed
                     onClick={() => chooseMine(false)}
-                    title="Mostrar também as conversas dos outros e as sem responsável"
+                    title={withUnowned ? "Mostrar também as conversas dos outros" : "Mostrar também as conversas dos outros e as sem responsável"}
                     className="inline-flex h-7 items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/20"
                   >
                     <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    Só as minhas <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    {withUnowned ? "Minhas e sem responsável" : "Só as minhas"} <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
                 {showWaiting && !showQueues && waitingPill}
@@ -2059,7 +2061,9 @@ function Page() {
               <div className="space-y-1 p-6 text-center text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">Nenhuma conversa encontrada</p>
                 <p>
-                  {mine
+                  {withUnowned
+                    ? "A busca olhou as suas conversas e as pendentes sem responsável. Toque em “Minhas e sem responsável” para procurar em todas."
+                    : mine
                     ? "A busca olhou só as suas conversas. Toque em “Só as minhas” para procurar em todas."
                     : "Procurei em todas as abas. Confira o nome ou o número digitado."}
                 </p>
@@ -2089,7 +2093,9 @@ function Page() {
                   </Button>
                 )}
                 <p className={queueFilter || waitingActive ? "hidden" : undefined}>
-                  {mine
+                  {withUnowned
+                    ? "Nenhuma pendente sua nem sem responsável."
+                    : mine
                     ? "A lista está mostrando só as conversas em que você é responsável."
                     : filter === "pending"
                     ? "Ninguém esperando atendimento agora."
@@ -2137,7 +2143,7 @@ function Page() {
                     waiting: wait !== null ? formatWait(wait) : null,
                     lastAt: formatListTime(c.last_message_at),
                     lastMessage: c.last_message ? lastMessageText(c.last_message) : null,
-                    owner: c.assigned_user_id && !mine ? (c.assigned_user_id === userId ? "você" : (ownerNames.get(c.assigned_user_id) ?? "outro atendente")) : null,
+                    owner: c.assigned_user_id && (!mine || withUnowned) ? (c.assigned_user_id === userId ? "você" : (ownerNames.get(c.assigned_user_id) ?? "outro atendente")) : null,
                     unowned: c.status === "open" && canClaim(c),
                     queue: c.queues?.name,
                   })}
@@ -2215,7 +2221,7 @@ function Page() {
                         <LastMessage text={c.last_message} />
                       )}
                       <span className="flex shrink-0 items-center gap-1.5">
-                      {c.assigned_user_id && !mine && (
+                      {c.assigned_user_id && (!mine || withUnowned) && (
                         <span
                           className="inline-flex max-w-[6.5rem] items-center gap-1 text-xs text-muted-foreground"
                           title={`Responsável: ${c.assigned_user_id === userId ? "você" : ((users as any[]).find((u) => u.id === c.assigned_user_id)?.name ?? "outro atendente")}`}

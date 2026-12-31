@@ -1,4 +1,5 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
+import { mineOrUnownedPending } from "@/lib/mine-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
 import { lastSentRefused } from "@/lib/refused";
 import { claimsOnReply } from "@/lib/claim";
@@ -43,12 +44,14 @@ async function logConvEvent(supabase: any, companyId: string, userId: string, ac
 export const listConversations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { status?: string; q?: string; mine?: boolean; show_groups?: boolean } | undefined) =>
+    (input: { status?: string; q?: string; mine?: boolean; with_unowned?: boolean; show_groups?: boolean } | undefined) =>
       z
         .object({
           status: z.enum(["open", "pending", "closed", "all"]).optional(),
           q: z.string().optional(),
           mine: z.boolean().optional(),
+          /** Aba Pendentes: com "mine", traz também as pendentes sem responsável. */
+          with_unowned: z.boolean().optional(),
           show_groups: z.boolean().optional(),
         })
         .parse(input ?? {}),
@@ -63,7 +66,7 @@ export const listConversations = createServerFn({ method: "GET" })
       // A busca filtra aqui no servidor, então pode olhar mais conversas sem pesar na tela.
       .limit(data.q?.trim() ? 1000 : 300);
     if (data.status && data.status !== "all") q = q.eq("status", data.status);
-    if (data.mine) q = q.eq("assigned_user_id", context.userId);
+    if (data.mine) q = data.with_unowned ? q.or(mineOrUnownedPending(context.userId)) : q.eq("assigned_user_id", context.userId);
     if (!data.show_groups) q = q.eq("is_group", false);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
@@ -171,23 +174,25 @@ export const conversationStatusCounts = createServerFn({ method: "GET" })
         .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const base = () => {
+    const base = (withUnowned = false) => {
       let q = context.supabase.from("conversations").select("id", { count: "exact", head: true });
-      if (data.mine) q = q.eq("assigned_user_id", context.userId);
+      if (data.mine) q = withUnowned ? q.or(mineOrUnownedPending(context.userId)) : q.eq("assigned_user_id", context.userId);
       if (!data.show_groups) q = q.eq("is_group", false);
       if (data.queue_id) q = data.queue_id === NO_QUEUE ? q.is("queue_id", null) : q.eq("queue_id", data.queue_id);
       return q;
     };
-    const [open, pending, closed] = await Promise.all([
+    const [open, pending, closed, ownPending] = await Promise.all([
       base().eq("status", "open"),
-      base().eq("status", "pending"),
+      base(true).eq("status", "pending"),
       base().eq("status", "closed"),
+      // "Todas" continua só com as da pessoa, então soma as pendentes dela, sem as sem responsável.
+      data.mine ? base().eq("status", "pending") : null,
     ]);
     return {
       open: open.count ?? 0,
       pending: pending.count ?? 0,
       closed: closed.count ?? 0,
-      all: (open.count ?? 0) + (pending.count ?? 0) + (closed.count ?? 0),
+      all: (open.count ?? 0) + ((ownPending ?? pending).count ?? 0) + (closed.count ?? 0),
     };
   });
 

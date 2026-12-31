@@ -136,7 +136,7 @@ docs/                      documentação
 - **Trecho encontrado:** na busca, `listConversations` devolve `match_text`, o trecho da mensagem mais recente que bateu, por texto ou transcrição de áudio (`searchExcerpt` em `src/lib/highlight.ts`). A lista mostra esse trecho marcado no lugar da última mensagem. Se o nome ou o telefone bateu, mostra a última mensagem, mesmo que alguma mensagem também contenha o termo.
 - **Abrir na mensagem:** junto vem `match_id`. O clique no resultado abre a conversa nessa mensagem (`openAt`), buscando as páginas anteriores se preciso. "Ir para a última" aparece enquanto a tela está parada nela. Quem bateu pelo nome ou telefone abre no fim, como sempre.
 - **Limpar:** botão "x" no campo ou Esc com o cursor nele.
-- **"Apenas as minhas"** é lembrado por usuário e navegador (`inbox:mine:<id>`). Enquanto está ligado, o botão "Só as minhas" fica à vista na lista, porque Pendentes não têm responsável e a aba fica vazia.
+- **"Apenas as minhas"** é lembrado por usuário e navegador (`inbox:mine:<id>`). Enquanto está ligado, o botão "Só as minhas" fica à vista na lista. Na aba Pendentes ele vira "Minhas e sem responsável": a lista, a contagem e a busca feita nessa aba trazem também as pendentes sem responsável (`with_unowned`, `src/lib/mine-filter.ts`). As de outro atendente ficam de fora. Abertas, Fechadas e Todas mostram só as da pessoa, então "Todas" pode ser menor que a soma das abas.
 
 ### Mensagem recusada pelo WhatsApp
 - `failed` é a que nem saiu do Zapin; `error` é a que saiu e o WhatsApp avisou depois que não entregou (gravado por `updateMessageStatus`). Regras em `src/lib/refused.ts`.
@@ -206,7 +206,7 @@ docs/                      documentação
 - **Apagar:** toda confirmação de exclusão usa o botão vermelho (`buttonVariants({ variant: "destructive" })`). Em conversas, mostra a quantidade e até 5 nomes.
 
 ### Responsável, filtro por fila e datas no Atendimento
-- **Responsável:** aparece em cada linha da lista ("Você" ou o nome curto, de `src/lib/owner-name.ts`). Some com "Apenas as minhas" ligado.
+- **Responsável:** aparece em cada linha da lista ("Você" ou o nome curto, de `src/lib/owner-name.ts`). Some com "Apenas as minhas" ligado, menos em Pendentes.
 - **Filtro por fila:** a legenda da barra filtra a lista e os números das abas (`src/lib/queue-filter.ts`, `queue_id` em `conversationStatusCounts`). Fica em `localStorage` (`inbox:queue:<usuário>`), por navegador. A barra só aparece com conversas em mais de uma fila, contando "Sem fila", ou com filtro ativo.
 - **Datas:** `groupByDay` em `src/lib/conversation-time.ts` separa as mensagens por dia, no horário do navegador; o nome do dia acompanha a rolagem.
 
