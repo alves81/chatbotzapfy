@@ -6,13 +6,14 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `f910ff7` ("Iniciar atendimento" na pendente transferida, publicado em 31/12/2026 às 18:18 UTC, 15:18 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `1e6f436` (responder inicia a pendente transferida, publicado em 31/12/2026 às 18:38 UTC, 15:38 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** branch `feat/responder-inicia`. Falta o OK para publicar e juntar na `main`. O banco e as funções não mudam.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
+- **Em decisão com o usuário:** F18, trocar responsável ou fila pelo painel não deixa nota nem registro (sugestão: gravar o mesmo que "Transferir"). É o último que muda regra.
 - **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F18. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
@@ -48,7 +49,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Responder também inicia a pendente transferida (NÃO PUBLICADO)
+### 31/12/2026 — Responder também inicia a pendente transferida (PUBLICADO)
 - **Decisão do usuário em 31/12:** quando o responsável responde a uma pendente que já é dele, ela vai para Abertas, com "Desfazer", como já acontecia com a sem responsável.
 - **Não inicia:** se o envio falhar, se a conversa já passou para outro ou se quem responde não é o responsável.
 - **Testado:** com servidor falso, cada caso acima, dois textos seguidos, desfazer e o botão "Iniciar". Tipos, 261 testes e build ok.
