@@ -6,13 +6,14 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 `CLAUDE.md` (regras, valem para qualquer agente), `AGENTS.md`, `docs/ARQUITETURA.md`, `docs/BANCO_DE_DADOS.md`, `docs/PROBLEMAS_E_PENDENCIAS.md` e `docs/AVALIACAO_ARQUITETURA.md`.
 
 ## Estado atual (31/12/2026 UTC)
-- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `52b40e6` (filtro "Esperando" lembrado, publicado em 31/12/2026 às 17:17 UTC, 14:17 em Brasília), já na `main`.
+- **Produção:** https://zapin.superitelecom.com.br, com o código do commit `f06369e` (pegar e transferir várias conversas, publicado em 31/12/2026 às 17:53 UTC, 14:53 em Brasília), já na `main`.
 - **Banco:** migrations aplicadas até `0017_login_duas_etapas`.
 - **Lovable:** não é mais usado.
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Pronto e não publicado:** branch `feat/pegar-transferir-em-massa` (F17). Falta o OK para publicar e juntar na `main`. O banco e as funções não mudam.
+- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
+- **Em decisão com o usuário:** F19, pendente transferida a um atendente (sugestão: botão "Iniciar atendimento" para o novo responsável, que leva a conversa para Abertas).
 - **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F19 e F18. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
@@ -48,7 +49,7 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
-### 31/12/2026 — Pegar e transferir várias conversas de uma vez (NÃO PUBLICADO)
+### 31/12/2026 — Pegar e transferir várias conversas de uma vez (PUBLICADO)
 - **Decisão do usuário em 31/12:** "Pegar" em massa só as sem responsável; "Transferir" em massa para atendente ou fila; os dois com "Desfazer" (F17). Responder em massa ficou para depois, pelo risco de o WhatsApp bloquear o número.
 - **Pendente transferida a alguém** continua em Pendentes, sem "Pegar" para o novo dono, igual à transferência de uma só. É o F19, próxima decisão.
 - **Testado:** com servidor falso, pegar com mistura de livre, minha, de colega e fechada; só de colega; transferir para atendente e para fila; já estava lá; desfazer de cada um; Esc mantém a seleção; transferência de uma conversa só; celular e tema escuro. Tipos, 260 testes e build ok.
