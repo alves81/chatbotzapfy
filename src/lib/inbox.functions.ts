@@ -1,5 +1,6 @@
 import { NO_QUEUE } from "@/lib/queue-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
+import { lastSentRefused } from "@/lib/refused";
 import { claimsOnReply } from "@/lib/claim";
 import { chunk, inChunks } from "@/lib/in-chunks";
 import { matchesSearch } from "@/lib/conv-search";
@@ -95,7 +96,14 @@ export const listConversations = createServerFn({ method: "GET" })
       }) as typeof list;
     }
     const waiting = await waitingContexts(context.supabase, list as any[]);
-    return list.map((c: any) => ({ ...c, waiting_since: waitingSince(c, waiting.get(c.id)) }));
+    return list.map((c: any) => {
+      const ctx = waiting.get(c.id);
+      return {
+        ...c,
+        waiting_since: waitingSince(c, ctx),
+        refused: !!ctx && lastSentRefused(ctx.messages, ctx.closedAt, c.last_inbound_at),
+      };
+    });
   });
 
 /** Trecho da última mensagem, se a busca bateu nela. Mídia fica como "[audio]" e tem prévia própria. */
@@ -118,7 +126,7 @@ async function waitingContexts(supabase: any, list: any[]): Promise<Map<string, 
       const [msgs, logs] = await Promise.all([
         supabase
           .from("conversations")
-          .select("id, messages(timestamp, from_me, origin, message_type)")
+          .select("id, messages(timestamp, from_me, origin, message_type, status)")
           .in("id", part)
           .order("timestamp", { referencedTable: "messages", ascending: false })
           .limit(WAITING_MESSAGES, { referencedTable: "messages" }),

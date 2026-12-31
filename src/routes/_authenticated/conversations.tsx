@@ -83,6 +83,7 @@ import { friendlyText, mapUrl } from "@/lib/message-text";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { nextConversation } from "@/lib/next-conversation";
 import { onlyWaiting, waitingFirst } from "@/lib/waiting";
+import { isRefused, resendKind } from "@/lib/refused";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { hasFolder, kindOfFile, pastedFiles } from "@/lib/paste-file";
 import { shortNames } from "@/lib/owner-name";
@@ -141,6 +142,7 @@ import {
   deleteConversations,
   conversationStatusCounts,
   getConversation,
+  forwardMessages,
   getMessages,
   searchMessageHistory,
   sendInboxMessage,
@@ -174,6 +176,7 @@ type ConvRow = {
   last_message: string | null;
   last_message_at: string | null;
   waiting_since: string | null;
+  refused?: boolean;
   assigned_user_id: string | null;
   queue_id: string | null;
   is_group?: boolean | null;
@@ -277,6 +280,7 @@ function Page() {
 
   const getConvFn = useServerFn(getConversation);
   const getMsgsFn = useServerFn(getMessages);
+  const forwardFn = useServerFn(forwardMessages);
   const sendFn = useServerFn(sendInboxMessage);
   const sendMediaFn = useServerFn(sendInboxMedia);
   const sendAudioFn = useServerFn(sendInboxAudio);
@@ -777,6 +781,27 @@ function Page() {
   const retrySend = (p: PendingSend) => {
     outbox.patch(p.tempId, { state: "sending" });
     dispatchSend({ ...p, state: "sending" });
+  };
+  // Recusada pelo WhatsApp: o texto volta pela fila de envio; o arquivo, que já está guardado, sai pelo encaminhar.
+  const [resending, setResending] = useState<Set<string>>(() => new Set());
+  const resendRefused = async (m: InboxMessage, kind: "text" | "media") => {
+    const id = selectedId;
+    if (!id || !conv) return;
+    if (kind === "text") {
+      queueSend({ conversationId: id, text: m.content!, to: currentName, replyToId: m.reply_to_message_id ?? null });
+      return;
+    }
+    setResending((s) => new Set(s).add(m.id));
+    try {
+      const { contact_id, instance_id } = conv as any;
+      await forwardFn({ data: { message_ids: [m.id], contact_ids: [contact_id], instance_id } });
+      await qc.refetchQueries({ queryKey: ["inbox-msgs", id] });
+      qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+    } catch (e) {
+      toast.error(friendlyError(e, "Não foi possível enviar de novo"));
+    } finally {
+      setResending((s) => new Set([...s].filter((x) => x !== m.id)));
+    }
   };
   useUpdateGuard(recording || uploading || !!pending || !!replyTo || selectMode || convSelectMode, () => {
     saveResume(authId, { ...work, reloading: true });
@@ -1545,6 +1570,8 @@ function Page() {
         if (m.sent_by_user_id && m.sent_by_user_id === (profile as any)?.id) m.sender = { name: (profile as any)?.name ?? null };
         qc.setQueryData(["inbox-msgs", m.conversation_id], (list: InboxMessage[] | undefined) => applyMessageChange(list, m, type));
       }
+      // A recusa muda só a mensagem; sem isto, a marca na lista esperaria a próxima releitura.
+      if (type === "UPDATE" && isRefused(m)) refreshList();
       if (type === "INSERT") {
         if (open) {
           clearTimeout(msgsTimer);
@@ -2068,6 +2095,7 @@ function Page() {
                     isNew,
                     status: showStatus ? conversationStatusLabel(c.status) : null,
                     failed: failedIn.has(c.id),
+                    refused: !!c.refused,
                     unread: c.unread_count,
                     waiting: wait !== null ? formatWait(wait) : null,
                     lastAt: formatListTime(c.last_message_at),
@@ -2140,6 +2168,8 @@ function Page() {
                         </span>
                       ) : failedIn.has(c.id) ? (
                         <span className="min-w-0 truncate font-medium text-destructive dark:text-red-300">Mensagem não enviada</span>
+                      ) : c.refused ? (
+                        <span className="min-w-0 truncate font-medium text-destructive dark:text-red-300">Mensagem não entregue</span>
                       ) : !active && drafts[c.id]?.trim() ? (
                         <span className="min-w-0 truncate">
                           <span className="font-medium text-success">Rascunho:</span> {drafts[c.id]}
@@ -2471,6 +2501,7 @@ function Page() {
                     (prev.participant_jid ?? null) === (m.participant_jid ?? null) &&
                     (prev.origin ?? null) === (m.origin ?? null) &&
                     (prev.sent_by_user_id ?? null) === (m.sent_by_user_id ?? null);
+                  const again = isRefused(m) ? resendKind(shownMessages, shownMessages.indexOf(m)) : null;
                   return (
                     <div
                       key={m.id}
@@ -2494,6 +2525,8 @@ function Page() {
                       onToggleSelect={() => toggleMsgSelected(m.id)}
                       onRetry={m.pending?.state === "failed" ? () => retrySend(m.pending) : undefined}
                       onDiscard={m.pending?.state === "failed" ? () => outbox.remove(m.pending.tempId) : undefined}
+                      onResend={again ? () => void resendRefused(m, again) : undefined}
+                      resending={resending.has(m.id)}
                     />
                     </div>
                   );
@@ -3058,6 +3091,8 @@ function MessageBubble({
   onToggleSelect,
   onRetry,
   onDiscard,
+  onResend,
+  resending = false,
   highlight,
 }: {
   m: InboxMessage;
@@ -3073,7 +3108,10 @@ function MessageBubble({
   onToggleSelect?: () => void;
   onRetry?: () => void;
   onDiscard?: () => void;
+  onResend?: () => void;
+  resending?: boolean;
 }) {
+  const refused = isRefused(m);
   const sending = m.status === "sending";
   const failed = m.status === "failed";
   const mine = isOutbound(m.from_me);
@@ -3083,7 +3121,7 @@ function MessageBubble({
   const automated = mine && isAutomatedOrigin(m.origin);
   const quotable = (m.content ?? m.caption ?? "").toString();
   const edited = !!m.edited_at;
-  const canReply = !!onReply && (!!quotable || !!mediaKind(m.message_type)) && !sending && !failed;
+  const canReply = !!onReply && (!!quotable || !!mediaKind(m.message_type)) && !sending && !failed && !refused;
   const canForward = !!onForward && m.message_type !== "unknown" && (!!quotable || isForwardableMedia(m)) && !sending && !failed;
   // 28px com mouse; no toque, 36 x 44px.
   const actionClass = "grid h-7 w-7 place-items-center rounded text-muted-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-9 hover:bg-black/10 dark:hover:bg-white/10";
@@ -3118,6 +3156,8 @@ function MessageBubble({
         <Clock className="h-3 w-3" role="img" aria-label="Enviando" />
       ) : failed ? (
         <span className="font-medium text-destructive dark:text-red-300">· Não enviada</span>
+      ) : refused ? (
+        <span className="font-medium text-destructive dark:text-red-300">· Não entregue</span>
       ) : (
         mine && m.status && <span>· {messageStatusLabel(m.status)}</span>
       )}
@@ -3216,6 +3256,14 @@ function MessageBubble({
           <p className="mt-1 text-xs italic text-muted-foreground dark:text-white/75">Editada: veja o texto novo no celular</p>
         )}
         {!metaInline && meta}
+        {onResend && (
+          <div className="mt-1.5 flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+            <p className="text-xs">O WhatsApp não entregou ao cliente.</p>
+            <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onResend} disabled={resending}>
+              {resending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <RotateCw className="h-3 w-3" aria-hidden />} Enviar de novo
+            </Button>
+          </div>
+        )}
         {failed && (onRetry || onDiscard) && (
           <div className="mt-1.5 flex justify-end gap-1">
             {onDiscard && (

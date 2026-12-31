@@ -7,18 +7,18 @@ type Row = {
   last_inbound_at: string | null;
 };
 
-type Message = { timestamp: string | null; from_me: boolean; origin: string | null; message_type: string };
+type Message = { timestamp: string | null; from_me: boolean; origin: string | null; message_type: string; status?: string | null };
 
 /** O que o servidor lê para saber a espera: as últimas mensagens e quando a conversa foi fechada pela última vez. */
 export type WaitingContext = { messages: Message[]; closedAt: string | null };
 
 /** Origens que não contam como resposta de uma pessoa. */
-const AUTOMATIC_ORIGINS = ["bot", "automation", "ai", "campaign"];
+export const AUTOMATIC_ORIGINS = ["bot", "automation", "ai", "campaign"];
 
 const at = (v: string | null | undefined) => (v ? Date.parse(v) : NaN);
 
-/** Conversas em que é preciso olhar as mensagens. Em grupo vale a não lida, e fechada não espera. */
-export const needsWaitingContext = (c: Row) => c.status !== "closed" && !c.is_group && !!c.last_inbound_at;
+/** Conversas em que é preciso olhar as mensagens: para a espera e para saber se a última nossa foi recusada. */
+export const needsWaitingContext = (c: Row) => c.status !== "closed";
 
 /**
  * Desde quando o cliente espera: a primeira mensagem dele que ninguém respondeu. Insistir não zera a espera.
