@@ -174,7 +174,7 @@ docs/                      documentação
 - "Aguardando há mais tempo" (padrão em Pendentes) segue essa espera (`waitingFirst`); as já respondidas ficam depois.
 - A espera termina quando uma pessoa responde (Zapin ou celular) ou a conversa é fechada. Abrir a conversa não termina. Mensagens de robô, resposta automática, IA e campanha ou agendada não contam como resposta.
 - Conta desde a última mensagem do cliente. "Próxima ao fechar" usa a mesma regra. Em grupo vale a não lida, como antes.
-- **Filtro "Esperando resposta":** botão abaixo das abas, com a quantidade na aba e na fila abertas; ordena da espera mais longa para a mais curta (`onlyWaiting`). Some em Fechadas, durante a busca e quando ninguém espera. Não fica salvo entre visitas.
+- **Filtro "Esperando resposta":** botão abaixo das abas, com a quantidade na aba e na fila abertas; ordena da espera mais longa para a mais curta (`onlyWaiting`). Some em Fechadas, durante a busca e quando ninguém espera (ligado, continua à vista mesmo com zero). Lembrado por atendente neste navegador (`inbox:waiting:<usuário>`).
 
 ### Lista compacta e dados do contato
 - **Lista:** quem espera resposta mostra "há 14 min" no lugar do horário (o horário fica ao passar o mouse). Cor em `waitTone`: até 5 min neutro, até 1 h laranja, depois selo vermelho. "Pendente" e "Fechada" só aparecem na aba Todas e em "Em outras abas"; "Novo" continua. A terceira linha existe só quando há fila.

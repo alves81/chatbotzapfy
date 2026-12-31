@@ -203,6 +203,7 @@ type SortMode = "recent" | "oldest" | "unread" | "name";
 const SORT_KEY = "inbox:sort";
 const QUEUE_KEY = "inbox:queue:";
 const MINE_KEY = "inbox:mine:";
+const WAITING_KEY = "inbox:waiting:";
 function readQueueFilter(userId: string): Omit<QueueSegment, "count"> | null {
   try {
     return JSON.parse(window.localStorage.getItem(QUEUE_KEY + userId) ?? "null");
@@ -315,12 +316,19 @@ function Page() {
     if (!userId) return;
     setQueueFilter(readQueueFilter(userId));
     setMine(window.localStorage.getItem(MINE_KEY + userId) === "1");
+    setWaitingOnly(window.localStorage.getItem(WAITING_KEY + userId) === "1");
   }, [userId]);
   const chooseMine = (on: boolean) => {
     setMine(on);
     if (!userId) return;
     if (on) window.localStorage.setItem(MINE_KEY + userId, "1");
     else window.localStorage.removeItem(MINE_KEY + userId);
+  };
+  const chooseWaiting = (on: boolean) => {
+    setWaitingOnly(on);
+    if (!userId) return;
+    if (on) window.localStorage.setItem(WAITING_KEY + userId, "1");
+    else window.localStorage.removeItem(WAITING_KEY + userId);
   };
   const chooseQueue = (s: Omit<QueueSegment, "count"> | null) => {
     const next = s && { id: s.id, name: s.name, color: s.color };
@@ -1260,7 +1268,7 @@ function Page() {
       type="button"
       aria-pressed={waitingActive}
       aria-label={`Esperando resposta: ${waitingCount}`}
-      onClick={() => setWaitingOnly((v) => !v)}
+      onClick={() => chooseWaiting(!waitingOnly)}
       title={waitingActive ? "Mostrar todas as conversas" : "Mostrar só quem espera resposta, da espera mais longa para a mais curta"}
       className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         waitingActive ? "border-primary bg-primary/10 text-foreground dark:bg-primary/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -2089,7 +2097,7 @@ function Page() {
                   </Button>
                 )}
                 {waitingActive && (
-                  <Button size="sm" variant="outline" className="my-1" onClick={() => setWaitingOnly(false)}>
+                  <Button size="sm" variant="outline" className="my-1" onClick={() => chooseWaiting(false)}>
                     Mostrar todas as conversas
                   </Button>
                 )}
