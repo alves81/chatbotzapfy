@@ -2,7 +2,7 @@ import { NO_QUEUE } from "@/lib/queue-filter";
 import { mineOrUnownedPending } from "@/lib/mine-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
 import { lastSentRefused } from "@/lib/refused";
-import { canClaim, claimsOnReopen, claimsOnReply, reopensOnReply } from "@/lib/claim";
+import { canClaim, canStart, claimsOnReopen, claimsOnReply, reopensOnReply } from "@/lib/claim";
 import { byOrigin, transferNote, type Moved } from "@/lib/bulk-assign";
 import { chunk, inChunks } from "@/lib/in-chunks";
 import { matchesSearch } from "@/lib/conv-search";
@@ -365,9 +365,26 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
  * Depois de enviar: a fechada reabre, e a sem dono passa a ser de quem respondeu. Nunca toma a conversa que
  * alguém pegou nesse meio tempo, e uma falha aqui não invalida a mensagem, que já saiu.
  */
-async function afterReply(supabase: any, conv: any, userId: string): Promise<{ claimed: boolean; reopened: boolean }> {
+type ReplyEffect = { claimed: boolean; reopened: boolean; started?: boolean };
+async function afterReply(supabase: any, conv: any, userId: string): Promise<ReplyEffect> {
   if (reopensOnReply(conv)) return reopenOnReply(supabase, conv, userId);
+  if (canStart(conv, userId)) return { claimed: false, reopened: false, started: await startOwn(supabase, conv.id, conv.company_id, userId).catch(() => false) };
   return { claimed: await claimOnReply(supabase, conv, userId), reopened: false };
+}
+
+/** Pendente que já é da pessoa vai para Abertas, se ninguém a transferiu nesse meio tempo. */
+async function startOwn(supabase: any, id: string, companyId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("conversations")
+    .update({ status: "open" })
+    .eq("id", id)
+    .eq("status", "pending")
+    .eq("assigned_user_id", userId)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) return false;
+  await logConvEvent(supabase, companyId, userId, "conversation_opened", id);
+  return true;
 }
 
 async function reopenOnReply(supabase: any, conv: any, userId: string) {
@@ -991,18 +1008,8 @@ export const startConversation = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const me = String(context.userId);
-    const { data: rows, error } = await context.supabase
-      .from("conversations")
-      .update({ status: "open" })
-      .eq("id", data.id)
-      .eq("status", "pending")
-      .eq("assigned_user_id", me)
-      .select("id");
-    if (error) throw new Error(error.message);
-    if (!rows?.length) return { ok: false };
     const profile = await getProfile(context.supabase, me);
-    await logConvEvent(context.supabase, profile.company_id, me, "conversation_opened", data.id);
-    return { ok: true };
+    return { ok: await startOwn(context.supabase, data.id, profile.company_id, me) };
   });
 
 /** Desfaz o "Pegar": a conversa volta a ficar sem dono, se ainda for de quem pegou. */

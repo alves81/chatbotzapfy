@@ -290,6 +290,7 @@ Regras de quem atende (`src/lib/claim.ts`):
 - **Iniciar atendimento** aparece, no lugar do Pegar, para o responsável de uma conversa ainda pendente (transferida a ele). `startConversation` só abre se ela continuar pendente e com ele; "Desfazer" devolve para Pendentes, com o mesmo responsável (`canStart` em `src/lib/claim.ts`).
 - **Pegar** aparece em toda conversa sem responsável, pendente ou aberta (o robô transfere para a fila como aberta). Grupo só quando pendente. Em Abertas, a linha mostra "Sem dono".
 - Só pega se ninguém pegou: a condição vai no próprio UPDATE. Quem perde a disputa vê o nome de quem pegou.
+- **Responder a uma pendente que já é da pessoa também inicia** (`startOwn`, o mesmo do botão), com "Desfazer". Resposta de quem não é o responsável não muda nada.
 - **Responder a uma pendente sem dono já pega** (texto, áudio, arquivo e template), depois de a mensagem sair (`claimOnReply`). Em aberta sem dono, responder não pega.
 - Os dois têm "Desfazer" (`releaseConversation`), que só vale se a conversa ainda for de quem pegou. No template da Meta não há aviso nem Desfazer.
 

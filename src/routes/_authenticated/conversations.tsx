@@ -786,10 +786,29 @@ function Page() {
         },
       },
     });
-  const changedByReply = (r: { claimed?: boolean; reopened?: boolean } | undefined, id: string, to?: string) => {
-    if (!r?.claimed && !r?.reopened) return;
+  // Já era da pessoa: desfazer devolve para Pendentes sem mexer no responsável.
+  const startedToast = (id: string, description?: string) =>
+    toast.success("Atendimento iniciado", {
+      description,
+      duration: UNDO_MS,
+      action: {
+        label: "Desfazer",
+        onClick: () => {
+          markOwnChange([id]);
+          statusFn({ data: { id, status: "pending" } })
+            .then(() => {
+              toast.success("A conversa voltou para Pendentes");
+              refreshOwner(id);
+            })
+            .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
+        },
+      },
+    });
+  const changedByReply = (r: { claimed?: boolean; reopened?: boolean; started?: boolean } | undefined, id: string, to?: string) => {
+    if (!r?.claimed && !r?.reopened && !r?.started) return;
     const replied = `Você respondeu${to ? ` ${to}` : ""}${r.claimed ? " e agora é o responsável" : ""}.`;
-    if (!r.reopened) claimedToast(id, "Atendimento iniciado", "pending", replied);
+    if (r.started) startedToast(id, replied);
+    else if (!r.reopened) claimedToast(id, "Atendimento iniciado", "pending", replied);
     else
       toast.success("Conversa reaberta", {
         description: replied,
@@ -1269,21 +1288,7 @@ function Page() {
         toast.info("A conversa mudou antes de você iniciar", { description: "Confira o responsável e a situação." });
         return;
       }
-      toast.success("Atendimento iniciado", {
-        duration: UNDO_MS,
-        action: {
-          label: "Desfazer",
-          onClick: () => {
-            markOwnChange([id]);
-            statusFn({ data: { id, status: "pending" } })
-              .then(() => {
-                toast.success("A conversa voltou para Pendentes");
-                refreshOwner(id);
-              })
-              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
-          },
-        },
-      });
+      startedToast(id);
       if (selectedIdRef.current === id) focusComposer();
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao iniciar o atendimento")),
