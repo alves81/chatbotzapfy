@@ -12,9 +12,9 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Em decisão com o usuário:** F31, faixa "Conversa fechada" e reabrir ao enviar.
-- **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F15, F17, F18, F19, F31 e F34. Sem mexer em regra, há os leves (F35 a F41).
+- **Pronto e não publicado:** branch `feat/conversa-fechada` (F31 da segunda crítica). Sem mudança no banco. Falta o OK do usuário para publicar e juntar na `main`.
+- **Em decisão com o usuário:** F34, quando tocar som e mostrar aviso de mensagem nova.
+- **Próximo sugerido (sem OK ainda):** os médios que restam na segunda crítica mexem em regra de atendimento e pedem decisão do usuário, um por vez: F15, F17, F18, F19 e F34. Sem mexer em regra, há os leves (F35 a F41).
 - **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
@@ -26,7 +26,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (250 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (252 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -49,6 +49,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 31/12/2026 — Responder numa conversa fechada reabre (NÃO PUBLICADO)
+- **Decisão do usuário em 31/12:** faixa "Conversa fechada" acima do campo, e enviar reabre. O responsável continua; sem responsável, fica com quem respondeu (F31).
+- **Não reabrem:** encaminhar, agendar, campanha e robô. Reenviar um arquivo recusado usa o encaminhar, então também não reabre.
+- **Testado:** com servidor falso, conversa de outro, sem dono e própria; falha no envio (continua fechada), dois textos seguidos, dois arquivos, "Fechar de novo", celular e tema escuro. Tipos, 252 testes e build ok.
+- **Não testado:** envio real pelo WhatsApp, áudio, modelo da Meta e grupo fechado (só a regra, nos testes automáticos).
+
 ### 31/12/2026 — Pendentes sem responsável aparecem com "Apenas as minhas" (PUBLICADO)
 - **Decisão do usuário em 31/12:** com o filtro ligado, a aba Pendentes (lista, contagem e busca feita nela) mostra as da pessoa e as sem responsável (F26). As de outro atendente continuam escondidas, e as outras abas não mudam.
 - **Por quê:** as 11 pendentes da MarAzul estavam todas sem responsável, e o filtro mostrava "Pendentes 0".

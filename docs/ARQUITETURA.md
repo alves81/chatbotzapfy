@@ -163,6 +163,11 @@ docs/                      documentação
 - **Avisos:** no Atendimento, abrem sobre o começo das mensagens (ou da lista, no celular), não sobre o cabeçalho: `useToastsBelow` define `--toast-top` e `--toast-right`, usados no `Toaster`. Nas outras telas, no canto de sempre.
 - **Topo da lista:** "Esperando" e as filas ficam numa linha só, que rola para o lado. Ao selecionar conversas, só os filtros ligados continuam à vista.
 
+### Responder numa conversa fechada
+- Enviar texto, áudio, arquivo ou modelo aprovado reabre a conversa (`afterReply` em `inbox.functions.ts`), com `conversation_opened` em `activity_logs`. O responsável continua o mesmo; sem responsável, fica com quem respondeu, menos em grupo.
+- Se o envio falhar, continua fechada. Encaminhar, agendar, campanha e robô não reabrem.
+- A faixa "Conversa fechada", acima do campo, diz com quem ela fica (`reopenHint` em `src/lib/claim.ts`). O aviso "Conversa reaberta" traz "Fechar de novo".
+
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
 - Consultas com lista de ids: no máximo 50 por vez (`inChunks` e `chunk`, em `src/lib/in-chunks.ts`). Vale para ler, alterar e apagar. Para filtrar por etiqueta, usar a junção `contact_tags!inner`, sem lista de ids. Com cerca de 90, o cabeçalho `Content-Location` passa do limite do nginx e vem erro 502.

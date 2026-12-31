@@ -2,7 +2,7 @@ import { NO_QUEUE } from "@/lib/queue-filter";
 import { mineOrUnownedPending } from "@/lib/mine-filter";
 import { needsWaitingContext, waitingSince, type WaitingContext } from "@/lib/waiting";
 import { lastSentRefused } from "@/lib/refused";
-import { claimsOnReply } from "@/lib/claim";
+import { claimsOnReopen, claimsOnReply, reopensOnReply } from "@/lib/claim";
 import { chunk, inChunks } from "@/lib/in-chunks";
 import { matchesSearch } from "@/lib/conv-search";
 import { searchExcerpt } from "@/lib/highlight";
@@ -302,7 +302,7 @@ export const sendInboxMessage = createServerFn({ method: "POST" })
       if (upErr) throw upErr;
     });
 
-    return { ok: true, retries, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
+    return { ok: true, retries, ...(await afterReply(context.supabase, conv, String(context.userId))) };
   });
 
 export const sendInboxTemplate = createServerFn({ method: "POST" })
@@ -335,7 +335,7 @@ export const sendInboxTemplate = createServerFn({ method: "POST" })
       .from("conversations")
       .update({ last_message: body.slice(0, 200), last_message_at: now })
       .eq("id", data.conversation_id);
-    return { ok: true, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
+    return { ok: true, ...(await afterReply(context.supabase, conv, String(context.userId))) };
   });
 
 /** Carrega a conversa (RLS), o remetente do provedor e aplica a janela de 24h da Meta. */
@@ -361,9 +361,33 @@ async function loadConvForSend(supabase: any, conversation_id: string, opts: { t
 }
 
 /**
- * Depois de enviar: a pendente sem dono passa a ser de quem respondeu. Nunca toma a conversa que
+ * Depois de enviar: a fechada reabre, e a sem dono passa a ser de quem respondeu. Nunca toma a conversa que
  * alguém pegou nesse meio tempo, e uma falha aqui não invalida a mensagem, que já saiu.
  */
+async function afterReply(supabase: any, conv: any, userId: string): Promise<{ claimed: boolean; reopened: boolean }> {
+  if (reopensOnReply(conv)) return reopenOnReply(supabase, conv, userId);
+  return { claimed: await claimOnReply(supabase, conv, userId), reopened: false };
+}
+
+async function reopenOnReply(supabase: any, conv: any, userId: string) {
+  const { data, error } = await supabase
+    .from("conversations")
+    .update({ status: "open" })
+    .eq("id", conv.id)
+    .eq("status", "closed")
+    .select("id");
+  if (error || !data?.length) return { claimed: false, reopened: false };
+  await logConvEvent(supabase, conv.company_id, userId, "conversation_opened", conv.id);
+  if (!claimsOnReopen(conv)) return { claimed: false, reopened: true };
+  const { data: mine } = await supabase
+    .from("conversations")
+    .update({ assigned_user_id: userId })
+    .eq("id", conv.id)
+    .is("assigned_user_id", null)
+    .select("id");
+  return { claimed: !!mine?.length, reopened: true };
+}
+
 async function claimOnReply(supabase: any, conv: any, userId: string): Promise<boolean> {
   if (!claimsOnReply(conv)) return false;
   const { data, error } = await supabase
@@ -472,7 +496,7 @@ export const sendInboxMedia = createServerFn({ method: "POST" })
       .from("conversations")
       .update({ last_message: preview, last_message_at: new Date().toISOString() })
       .eq("id", data.conversation_id);
-    return { ok: true, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
+    return { ok: true, ...(await afterReply(context.supabase, conv, String(context.userId))) };
   });
 
 export const sendInboxAudio = createServerFn({ method: "POST" })
@@ -511,7 +535,7 @@ export const sendInboxAudio = createServerFn({ method: "POST" })
       .from("conversations")
       .update({ last_message: "[audio]", last_message_at: new Date().toISOString() })
       .eq("id", data.conversation_id);
-    return { ok: true, message_id: messageId, claimed: await claimOnReply(context.supabase, conv, String(context.userId)) };
+    return { ok: true, message_id: messageId, ...(await afterReply(context.supabase, conv, String(context.userId))) };
   });
 
 export const assignConversation = createServerFn({ method: "POST" })

@@ -85,7 +85,7 @@ import { outbox, useOutbox } from "@/lib/outbox";
 import { readResume, resumeConversation, saveResume, type InboxFilter, type ReplyTarget } from "@/lib/inbox-resume";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
-import { canClaim } from "@/lib/claim";
+import { canClaim, reopenHint } from "@/lib/claim";
 import { countNewAfter } from "@/lib/conv-search";
 import { friendlyText, mapUrl } from "@/lib/message-text";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -746,9 +746,27 @@ function Page() {
         },
       },
     });
-  const claimedByReply = (r: { claimed?: boolean } | undefined, id: string, to?: string) => {
-    if (!r?.claimed) return;
-    claimedToast(id, "Atendimento iniciado", "pending", `Você respondeu${to ? ` ${to}` : ""} e agora é o responsável.`);
+  const changedByReply = (r: { claimed?: boolean; reopened?: boolean } | undefined, id: string, to?: string) => {
+    if (!r?.claimed && !r?.reopened) return;
+    const replied = `Você respondeu${to ? ` ${to}` : ""}${r.claimed ? " e agora é o responsável" : ""}.`;
+    if (!r.reopened) claimedToast(id, "Atendimento iniciado", "pending", replied);
+    else
+      toast.success("Conversa reaberta", {
+        description: replied,
+        duration: UNDO_MS,
+        action: {
+          label: "Fechar de novo",
+          onClick: () => {
+            markOwnChange([id]);
+            statusFn({ data: { id, status: "closed" } })
+              .then(() => {
+                toast.success("Conversa fechada");
+                refreshOwner(id);
+              })
+              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível fechar")));
+          },
+        },
+      });
     refreshOwner(id);
   };
   const dispatchSend = (p: PendingSend) =>
@@ -767,11 +785,11 @@ function Page() {
             },
           });
           autoTranscribe(r?.message_id, p.conversationId);
-          claimedByReply(r, p.conversationId, p.to);
+          changedByReply(r, p.conversationId, p.to);
         } else {
           const res: any = await sendFn({ data: { conversation_id: p.conversationId, text: p.text, reply_to_message_id: p.replyToId } });
           if (res?.retries) toast.success(`Enviada após ${plural(res.retries, "nova tentativa automática", "novas tentativas automáticas")}`);
-          claimedByReply(res, p.conversationId, p.to);
+          changedByReply(res, p.conversationId, p.to);
         }
         await qc.refetchQueries({ queryKey: ["inbox-msgs", p.conversationId] });
         qc.invalidateQueries({ queryKey: ["inbox-convs"] });
@@ -1489,10 +1507,10 @@ function Page() {
         if (a.kind === "audio") {
           const r: any = await sendAudioFn({ data: common });
           autoTranscribe(r?.message_id, id);
-          claimedByReply(r, id, currentName);
+          changedByReply(r, id, currentName);
         } else {
           const r = await sendMediaFn({ data: { ...common, mediatype: a.kind, caption: a.caption.trim() || undefined, file_name: a.file.name } });
-          claimedByReply(r, id, currentName);
+          changedByReply(r, id, currentName);
         }
         sent++;
         clearReply(id, quoted);
@@ -2614,6 +2632,15 @@ function Page() {
                     <UserPlus className="h-4 w-4" /> Pegar atendimento
                   </Button>
                 )}
+                {(conv as any)?.status === "closed" && (
+                  <div role="note" className="mb-2 flex items-start gap-2 rounded-md border bg-muted px-3 py-2 text-sm">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <p className="min-w-0">
+                      <span className="font-medium">Conversa fechada.</span>{" "}
+                      {reopenHint(conv as any, userId, ownerNames.get((conv as any).assigned_user_id))}
+                    </p>
+                  </div>
+                )}
                 {(conv as any)?.instances?.provider === "meta" &&
                   !canSendFreeform("meta", (conv as any)?.last_inbound_at) && (
                     <MetaTemplateSender
@@ -2621,7 +2648,7 @@ function Page() {
                       instanceId={(conv as any).instance_id}
                       onSent={() => {
                         qc.invalidateQueries({ queryKey: ["inbox-msgs", selectedId] });
-                        qc.invalidateQueries({ queryKey: ["inbox-convs"] });
+                        refreshOwner(selectedId!);
                       }}
                     />
                   )}
