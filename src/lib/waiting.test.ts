@@ -22,6 +22,11 @@ describe("waitingSince", () => {
   it("o robô não conta como resposta, nem no meio nem no fim", () => {
     expect(waitingSince(row({ last_message_at: T(13) }), ctx([nos(13, "bot"), cli(12), nos(11, "automation"), cli(10)]))).toBe(T(10));
   });
+  it("resposta recusada pelo WhatsApp não encerra a espera; a reenviada, sim", () => {
+    const refused = { ...nos(13), status: "error" };
+    expect(waitingSince(row({ last_message_at: T(13) }), ctx([refused, cli(12), cli(11), nos(10)]))).toBe(T(11));
+    expect(waitingSince(row({ last_message_at: T(14) }), ctx([{ ...nos(14), status: "sent" }, refused, cli(12)]))).toBeNull();
+  });
   it("conversa reaberta não herda o que ficou sem resposta antes de fechar", () => {
     expect(waitingSince(row(), ctx([cli(12), cli(11), cli(5)], T(6)))).toBe(T(11));
     expect(waitingSince(row({ status: "closed" }), ctx([cli(12)]))).toBeNull();

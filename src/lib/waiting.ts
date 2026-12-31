@@ -22,7 +22,8 @@ export const needsWaitingContext = (c: Row) => c.status !== "closed";
 
 /**
  * Desde quando o cliente espera: a primeira mensagem dele que ninguém respondeu. Insistir não zera a espera.
- * Abrir a conversa também não: só a resposta de uma pessoa (Zapin ou celular) ou o fechamento. O robô não conta.
+ * Abrir a conversa também não: só a resposta de uma pessoa (Zapin ou celular) ou o fechamento. O robô não conta,
+ * nem a resposta que o WhatsApp recusou (`error`), porque o cliente não a recebeu.
  * Reação só conta se não houver outra mensagem. Sem `ctx` (a consulta falhou), usa a última do cliente.
  */
 export function waitingSince(c: Row, ctx?: WaitingContext): string | null {
@@ -32,7 +33,7 @@ export function waitingSince(c: Row, ctx?: WaitingContext): string | null {
 
   let from = -Infinity;
   for (const m of ctx.messages) {
-    if (m.from_me && !AUTOMATIC_ORIGINS.includes(m.origin ?? "")) from = Math.max(from, at(m.timestamp) || -Infinity);
+    if (m.from_me && m.status !== "error" && !AUTOMATIC_ORIGINS.includes(m.origin ?? "")) from = Math.max(from, at(m.timestamp) || -Infinity);
   }
   if (from >= at(c.last_inbound_at)) return null;
   // Reaberta por mensagem nova: o que ficou para trás já foi encerrado. Fechamento desfeito não muda a espera.

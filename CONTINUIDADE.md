@@ -12,8 +12,8 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 - **Backup externo:** ativo desde 14/12/2026 (`zapin-backup-externo.timer`, 04:30 UTC) para o servidor de e-mail, 189.91.142.130. Como usar e restaurar: `docs/INSTALACAO_DEPLOY.md`. O usuário confirmou que guardou a senha fora do servidor.
 
 ## Como retomar (atualizado em 31/12/2026)
-- **Nenhum código pela metade:** tudo o que foi pedido está publicado e na `main`.
-- **Decisões em aberto do usuário:** mensagem recusada deve voltar a contar como "cliente esperando"? (hoje conta como resposta); guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
+- **Pronto e não publicado:** resposta recusada pelo WhatsApp mantém o cliente em "Esperando resposta", na branch `feat/recusada-mantem-espera`. Sem migration. Falta o OK do usuário para publicar e juntar na `main`.
+- **Decisões em aberto do usuário:** guardar o motivo da recusa pede coluna nova em `messages`; responder em conversa aberta sem dono também deve pegar o atendimento? (hoje só em pendente).
 - **Limite conhecido, não corrigido:** o banco devolve no máximo 1000 linhas por consulta (`PGRST_DB_MAX_ROWS`). Campanha para "todos" ou por etiqueta com mais de 1000 contatos pegaria só os 1000 primeiros, sem aviso. A maior empresa tem 150 contatos em 30/12.
 - **Aguardando o usuário:** servidor novo para a rádio (ver `../radio-canais/CONTINUIDADE.md`); ver no celular do cliente como aparece a resposta a uma foto; testar resposta a um áudio; ativar as duas etapas no login.
 - **Segunda crítica do Atendimento (30/12/2026):** nota 25/40 (era 22), 66 achados em `.impeccable/critique/2026-12-30T19-19-30Z__src-routes-authenticated-conversations-tsx.md` (só neste PC, fora do Git). Os números F desta são outros, não os da primeira. Corrigidos e publicados: F5, F6, F8 e F13. Também publicados: F2, F3, F4, F7, F9 (Desfazer), F16 e F22. Graves que faltam: "Pegar" ausente ou disputado por dois (F2, F3, F7) e espera que zera quando o cliente insiste (F4), que mexem em regra de negócio e pedem OK; entrega recusada que parece enviada (F1, sem casos em 30 dias; publicada em 31/12).
@@ -24,7 +24,7 @@ Ponto de retomada para Claude e Codex. Atualize ao fim de cada tarefa, com o reg
 Publicar em produção, push na `main`, mudar o banco, regra de negócio ou dependência, e remover arquivos. Migrations só aditivas.
 
 ## Comandos
-- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (231 testes).
+- **Testar:** copie `src` e `supabase` para `E:\dev\zapin-build` e, lá, rode `node node_modules/typescript/bin/tsc --noEmit` e `node node_modules/vitest/vitest.mjs run` (232 testes).
 - **Publicar:** `powershell -ExecutionPolicy Bypass -File deploy\build-local.ps1` (já envia ao servidor) e depois, no servidor, `bash /opt/zapin/deploy/install-zapin.sh` (aplica migrations pendentes e reinicia).
 - **Servidor:** `root@189.91.128.237`, por chave SSH. App no serviço `zapin`; banco no contêiner `zapin-db`; webhooks em `zapin-functions`.
 - **Detalhes:** `docs/INSTALACAO_DEPLOY.md`.
@@ -47,6 +47,12 @@ Publicar em produção, push na `main`, mudar o banco, regra de negócio ou depe
 5. Backup externo do NEXOP e do OLT Manager (opcional, precisa de OK). **Pediu para ser lembrado.**
 
 ## Histórico
+### 31/12/2026 — Resposta recusada mantém o cliente esperando (NÃO PUBLICADO)
+- **Decisão do usuário em 31/12:** resposta que o WhatsApp recusou não encerra a espera. A contagem segue desde a primeira mensagem sem resposta, não recomeça.
+- **Feito:** `waitingSince` ignora mensagem nossa com status `error`. Vale para a lista, o filtro, a ordem e "Próxima ao fechar".
+- **Testado:** com servidor falso, responder, recusar ao vivo e reenviar. Tipos, 232 testes e build ok.
+- **Não testado:** recusa real do WhatsApp (não há nenhuma no banco).
+
 ### 31/12/2026 — Aviso de mensagem recusada pelo WhatsApp (PUBLICADO)
 - **Causa:** o webhook grava `error` quando o WhatsApp recusa a entrega, mas a tela só tratava `failed`; a recusada aparecia em cinza, como uma enviada.
 - **Feito:** `src/lib/refused.ts`; "Não entregue" e "Enviar de novo" no balão; "Mensagem não entregue" na lista, também para leitor de tela e ao vivo.

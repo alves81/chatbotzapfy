@@ -143,7 +143,7 @@ docs/                      documentação
 - **Balão:** "Não entregue" em vermelho e "Enviar de novo". Texto volta pela fila de envio; foto, vídeo, áudio e documento saem por `forwardMessages` para o mesmo contato e número. A recusada fica na conversa, e o botão some quando a mesma mensagem é enviada outra vez. Robô, campanha e template mostram só "Não entregue".
 - **Lista:** `listConversations` devolve `refused` quando a última mensagem enviada por uma pessoa foi recusada (nas 30 últimas da conversa). A marca sai quando outra mensagem é enviada ou a conversa é fechada.
 - O motivo da recusa não é guardado em `messages`: precisaria de coluna nova.
-- A recusada ainda conta como resposta em `waiting_since`.
+- A recusada não conta como resposta em `waiting_since`: o cliente continua em "Esperando resposta", desde quando já esperava.
 
 ### Espera do cliente até a resposta
 - `listConversations` devolve `waiting_since`, calculado em `src/lib/waiting.ts`: a **primeira** mensagem do cliente que ninguém respondeu. Insistir não zera a espera. Olha as 30 últimas mensagens de cada conversa e o último fechamento em `activity_logs`, porque conversa reaberta não herda o que ficou para trás. Reação não puxa a espera. Se a consulta falhar, vale a última mensagem do cliente (`[espera]` no log). Sem coluna nova.
