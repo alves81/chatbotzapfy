@@ -40,6 +40,7 @@ import {
   X,
   Music,
   UserPlus,
+  Play,
   UserRound,
   UserCog,
   ArrowRightLeft,
@@ -87,7 +88,7 @@ import { outbox, useOutbox } from "@/lib/outbox";
 import { readResume, resumeConversation, saveResume, type InboxFilter, type ReplyTarget } from "@/lib/inbox-resume";
 import { applyMessageChange } from "@/lib/realtime-messages";
 import { withEntry } from "@/lib/by-conversation";
-import { canClaim, reopenHint } from "@/lib/claim";
+import { canClaim, canStart, reopenHint } from "@/lib/claim";
 import { countNewAfter } from "@/lib/conv-search";
 import { friendlyText, mapUrl } from "@/lib/message-text";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -168,6 +169,7 @@ import {
   listQueuesForSelect,
   claimConversation,
   releaseConversation,
+  startConversation,
   claimConversations,
   releaseConversations,
 } from "@/lib/inbox.functions";
@@ -298,6 +300,7 @@ function Page() {
   const usersFn = useServerFn(listTeamUsers);
   const queuesFn = useServerFn(listQueuesForSelect);
   const claimFn = useServerFn(claimConversation);
+  const startFn = useServerFn(startConversation);
   const releaseFn = useServerFn(releaseConversation);
 
 
@@ -1257,10 +1260,43 @@ function Page() {
     },
     onError: (e: any) => toast.error(friendlyError(e, "Falha ao atender")),
   });
+  // Transferida para a pessoa e ainda pendente: já é dela, falta começar.
+  const startMut = useMutation({
+    mutationFn: (id: string) => startFn({ data: { id } }),
+    onSuccess: (r, id) => {
+      refreshOwner(id);
+      if (!r.ok) {
+        toast.info("A conversa mudou antes de você iniciar", { description: "Confira o responsável e a situação." });
+        return;
+      }
+      toast.success("Atendimento iniciado", {
+        duration: UNDO_MS,
+        action: {
+          label: "Desfazer",
+          onClick: () => {
+            markOwnChange([id]);
+            statusFn({ data: { id, status: "pending" } })
+              .then(() => {
+                toast.success("A conversa voltou para Pendentes");
+                refreshOwner(id);
+              })
+              .catch((e: any) => toast.error(friendlyError(e, "Não foi possível desfazer")));
+          },
+        },
+      });
+      if (selectedIdRef.current === id) focusComposer();
+    },
+    onError: (e: any) => toast.error(friendlyError(e, "Falha ao iniciar o atendimento")),
+  });
   const claimable = canClaim(conv as any);
-  const claim = () => {
-    if (selectedId && claimable && !claimMut.isPending) claimMut.mutate({ id: selectedId, was: (conv as any).status });
+  const beginLabel = claimable ? "Pegar atendimento" : canStart(conv as any, userId) ? "Iniciar atendimento" : null;
+  const beginBusy = claimMut.isPending || startMut.isPending;
+  const begin = () => {
+    if (!selectedId || !beginLabel || beginBusy) return;
+    if (claimable) claimMut.mutate({ id: selectedId, was: (conv as any).status });
+    else startMut.mutate(selectedId);
   };
+  const beginIcon = claimable ? <UserPlus className="h-4 w-4" /> : <Play className="h-4 w-4" />;
 
   // Em Pendentes, o padrão é quem espera há mais tempo primeiro.
   const effectiveSort: SortMode = filter === "pending" && sort === "recent" ? "oldest" : sort;
@@ -1413,7 +1449,7 @@ function Page() {
       if (e.altKey && !e.ctrlKey && selectedIdRef.current) {
         const k = e.key.toLowerCase();
         const cv = conv as any;
-        if (k === "p" && canClaim(cv)) { e.preventDefault(); claim(); return; }
+        if (k === "p" && beginLabel) { e.preventDefault(); begin(); return; }
         if (k === "c" && cv && cv.status !== "closed") { e.preventDefault(); statusMut.mutate("closed"); return; }
         if (k === "t" && cv) { e.preventDefault(); setTransferModalOpen(true); return; }
       }
@@ -2422,9 +2458,9 @@ function Page() {
                     const ct = cv?.contacts;
                     return (
                       <>
-                        {claimable ? (
-                          <Button size="sm" className={HEADER_WIDE} onClick={claim} disabled={claimMut.isPending} title="Pegar atendimento (Alt+P)">
-                            <UserPlus className="h-4 w-4" /> Pegar atendimento
+                        {beginLabel ? (
+                          <Button size="sm" className={HEADER_WIDE} onClick={begin} disabled={beginBusy} title={`${beginLabel} (Alt+P)`}>
+                            {beginIcon} {beginLabel}
                           </Button>
                         ) : isClosed ? (
                           <Button size="sm" variant="outline" onClick={() => statusMut.mutate("open")} title="Reabrir conversa">
@@ -2501,7 +2537,7 @@ function Page() {
                                 <CheckSquare className="h-4 w-4" /> Selecionar mensagens
                               </DropdownMenuItem>
                             )}
-                            {claimable && (
+                            {beginLabel && (
                               <DropdownMenuItem onSelect={() => statusMut.mutate("closed")}>
                                 <CheckCircle2 className="h-4 w-4" /> Fechar conversa
                               </DropdownMenuItem>
@@ -2683,9 +2719,9 @@ function Page() {
                 )}
               </div>
               <div className="border-t p-3">
-                {claimable && (
-                  <Button className={`mb-2 flex w-full ${HEADER_NARROW}`} onClick={claim} disabled={claimMut.isPending}>
-                    <UserPlus className="h-4 w-4" /> Pegar atendimento
+                {beginLabel && (
+                  <Button className={`mb-2 flex w-full ${HEADER_NARROW}`} onClick={begin} disabled={beginBusy}>
+                    {beginIcon} {beginLabel}
                   </Button>
                 )}
                 {(conv as any)?.status === "closed" && (
@@ -3121,7 +3157,7 @@ function Page() {
               ["Ctrl + F", "Buscar nesta conversa"],
               ["Alt + ↓ / ↑", "Próxima / anterior conversa"],
               ["↓ / ↑", "Andar pela lista de conversas (Enter abre)"],
-              ["Alt + P", "Pegar atendimento"],
+              ["Alt + P", "Pegar ou iniciar atendimento"],
               ["Alt + C", "Fechar conversa"],
               ["Alt + T", "Transferir"],
               ["Alt + N", "Ir para os avisos na tela"],

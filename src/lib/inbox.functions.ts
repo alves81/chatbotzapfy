@@ -985,6 +985,26 @@ export const claimConversation = createServerFn({ method: "POST" })
     return { ok: true as const, takenBy: null };
   });
 
+/** Começa a pendente que transferiram para a pessoa. Se já mudou de responsável, não mexe. */
+export const startConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const me = String(context.userId);
+    const { data: rows, error } = await context.supabase
+      .from("conversations")
+      .update({ status: "open" })
+      .eq("id", data.id)
+      .eq("status", "pending")
+      .eq("assigned_user_id", me)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!rows?.length) return { ok: false };
+    const profile = await getProfile(context.supabase, me);
+    await logConvEvent(context.supabase, profile.company_id, me, "conversation_opened", data.id);
+    return { ok: true };
+  });
+
 /** Desfaz o "Pegar": a conversa volta a ficar sem dono, se ainda for de quem pegou. */
 export const releaseConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

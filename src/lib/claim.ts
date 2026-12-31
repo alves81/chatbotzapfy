@@ -4,6 +4,9 @@ type Conv = { status?: string | null; assigned_user_id?: string | null; is_group
 export const canClaim = (c: Conv) =>
   !!c && !c.assigned_user_id && (c.status === "pending" || (c.status === "open" && !c.is_group));
 
+/** Pendente que transferiram para a pessoa: já é dela, falta começar. */
+export const canStart = (c: Conv, me: string | null | undefined) => !!c && !!me && c.assigned_user_id === me && c.status === "pending";
+
 /** Responder a uma pendente sem dono já é pegar o atendimento. */
 export const claimsOnReply = (c: Conv) => !!c && !c.assigned_user_id && !c.is_group && c.status === "pending";
 

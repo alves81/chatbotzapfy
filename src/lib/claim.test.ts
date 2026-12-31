@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canClaim, claimsOnReopen, claimsOnReply, reopenHint, reopensOnReply } from "./claim";
+import { canClaim, canStart, claimsOnReopen, claimsOnReply, reopenHint, reopensOnReply } from "./claim";
 
 const c = (status: string, assigned_user_id: string | null = null, is_group = false) => ({ status, assigned_user_id, is_group });
 
@@ -14,6 +14,13 @@ describe("pegar atendimento", () => {
   it("grupo aberto fica sem dono normalmente", () => {
     expect(canClaim(c("open", null, true))).toBe(false);
     expect(canClaim(c("pending", null, true))).toBe(true);
+  });
+  it("inicia só a pendente que já é da pessoa", () => {
+    expect(canStart(c("pending", "eu"), "eu")).toBe(true);
+    expect(canStart(c("pending", "ana"), "eu")).toBe(false);
+    expect(canStart(c("pending"), "eu")).toBe(false);
+    expect(canStart(c("open", "eu"), "eu")).toBe(false);
+    expect(canStart(c("pending", null), undefined)).toBe(false);
   });
   it("responder só pega a pendente sem dono", () => {
     expect(claimsOnReply(c("pending"))).toBe(true);
